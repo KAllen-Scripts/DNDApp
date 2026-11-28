@@ -273,6 +273,15 @@ export function renderTerrain() {
         for (const p of raisedHandles(a)) svg.append(svgEl('circle', { cx: p.x, cy: p.y, r: p.insert ? r * 0.6 : r, class: `raised-handle${p.insert ? ' add' : ''}` }));
       }
     }
+    // Roofs and ceilings (flying): dashed outlines with their heights.
+    for (const a of map.roofs ?? []) {
+      svg.append(svgEl('polygon', { points: pts(a.points), 'data-roof': '', class: 'roof' }));
+      const xs = a.points.map((p) => p[0]);
+      const ys = a.points.map((p) => p[1]);
+      const label = svgEl('text', { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 + font * 1.2, class: 'raised-label roof-label', 'font-size': font, 'text-anchor': 'middle', 'dominant-baseline': 'middle' });
+      label.textContent = `roof ${a.height} ft`;
+      svg.append(label);
+    }
     // Stairs and ladders: a line up each, with a dot at the top.
     for (const c of map.climbs ?? []) {
       const cls = `climb ${c.kind}${c.source === 'ai' ? ' ai' : ''}`;
@@ -281,7 +290,7 @@ export function renderTerrain() {
   }
   if (state.terrainDraw) {
     const r = fogRect(map, state.terrainDraw.a, state.terrainDraw.b);
-    svg.append(svgEl('polygon', { points: pts([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]]), class: state.wallMode === 'raised' ? 'raised' : 'difficult' }));
+    svg.append(svgEl('polygon', { points: pts([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]]), class: state.wallMode === 'raised' ? 'raised' : state.wallMode === 'roof' ? 'roof' : 'difficult' }));
   }
 }
 
@@ -289,6 +298,22 @@ export function renderTerrain() {
 export function raisedHeight() {
   const n = Math.round(Number($('#map-raised-height').value));
   return Number.isFinite(n) ? Math.max(-1000, Math.min(1000, n)) : 15;
+}
+
+/** The height a new roof gets (the box next to Roof), in feet above the ground. */
+export function roofHeight() {
+  const n = Math.round(Number($('#map-roof-height')?.value));
+  return Number.isFinite(n) && n >= 1 ? Math.min(1000, n) : 10;
+}
+
+/** Roofs and ceilings (DM): see PATCH .../roofs. */
+export async function roofs(body) {
+  try {
+    const saved = await state.guarded(() => api('PATCH', `${base()}/${state.current.id}/roofs`, body));
+    if (saved) onMap(saved);
+  } catch (err) {
+    report(err);
+  }
 }
 
 export async function raised(body) {
@@ -562,6 +587,9 @@ export function wallUp(e) {
     if (state.wallMode === 'erase' && near) walls({ remove: near.id });
     else if (state.wallMode === 'erase' && (map.terrain ?? []).some((a) => pointInPolygon(at.x, at.y, a.points))) {
       terrain({ remove: map.terrain.findLast((a) => pointInPolygon(at.x, at.y, a.points)).id });
+    }
+    else if (state.wallMode === 'erase' && (map.roofs ?? []).some((a) => pointInPolygon(at.x, at.y, a.points))) {
+      roofs({ remove: map.roofs.findLast((a) => pointInPolygon(at.x, at.y, a.points)).id });
     }
     else if (state.wallMode === 'erase' && (map.raised ?? []).some((a) => pointInPolygon(at.x, at.y, a.points))) {
       raised({ remove: map.raised.findLast((a) => pointInPolygon(at.x, at.y, a.points)).id });

@@ -32,6 +32,7 @@ export const TOOLS = [
   ['place', 'Place', 'A', 'Click to put down the thing picked in Things (Shift: off the grid; R turns it first).'],
   ['scatter', 'Scatter', 'K', 'Drag a rectangle to scatter the picked thing over it: a wood, a field of stones.'],
   ['height', 'Height', 'H', 'Click inside a building, tower or wall-walk to raise all of it to the height in the panel, up to its walls, or drag a rectangle. On the map, players see onto it but not past it.'],
+  ['roof', 'Roof', 'U', "Click inside a building to put a roof over all of it at the height in the panel, up to its walls, or drag a rectangle. On the map, flyers under it go no higher and can't fly over its walls."],
   ['area', 'Area', 'S', 'Drag a rectangle to copy, cut or clear a piece of the map, or keep it as a stamp.'],
 ];
 
@@ -239,6 +240,16 @@ function options(c, act) {
         onchange: (e) => { const n = Math.round(Number(e.target.value)); c.height = Number.isFinite(n) ? Math.max(-1000, Math.min(1000, n)) : 0; },
       })),
       h('p', { class: 'muted small' }, 'Roofs, wall-walks, tower tops and cliffs. Click inside one to raise it all (up to its walls; a round tower stays round), or drag a rectangle (on half squares). 0 puts squares back on the ground; negative for a pit. Shown only while this tool is picked. Add Stairs or a Ladder (in Things) to get up there.'),
+    ];
+  }
+  if (t === 'roof') {
+    return [
+      heading('Roof'),
+      field('Roof height (feet above the ground)', h('input', {
+        type: 'number', id: 'creator-roof', class: 'map-num', min: 0, max: 1000, step: 5, value: c.roof,
+        onchange: (e) => { const n = Math.round(Number(e.target.value)); c.roof = Number.isFinite(n) ? Math.max(0, Math.min(1000, n)) : 0; },
+      })),
+      h('p', { class: 'muted small' }, "Buildings, caves and covered halls, for flying: a flyer under a roof goes no higher than it and can't fly over the walls under it (out in the open it flies over walls it's higher than). Click inside a building to roof it all (up to its walls, doors and windows), or drag a rectangle. 0 takes the roof off. Shown only while this tool is picked."),
     ];
   }
   if (t === 'fill') return [heading('Fill with'), ...floorPalette(c, act, { tool: 'fill' }), fillAll];

@@ -1356,3 +1356,32 @@ test('sheet: options open when asked (adding a spell, spell levels with no slots
     assert.match(page.text(toggle), /7 with no slots/);
   });
 });
+
+test('sheet: flying (owner, 2026-11-28): wings a race always has, a flying item or the Fly spell switched on, and the map token flies at it', async () => {
+  await withPage(sheetPage({
+    before: async (t) => {
+      t.sheets.save(t.campaign.id, t.sam.id, { ...emptySheet({ name: 'Thorin' }), race: 'Human', inventory: [{ name: 'Wings of Flying', equipped: 1 }] });
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+      const map = (await t.request('POST', `/campaigns/${t.campaign.id}/maps`, { body: { filename: 'm.png', data: png.toString('base64') } })).json();
+      await t.request('POST', `/campaigns/${t.campaign.id}/maps/${map.id}/tokens`, { body: { kind: 'pc', name: 'Thorin', user_id: t.sam.id } });
+      return { map };
+    },
+  }), async (page, t, { map }) => {
+    const fly = () => byLabel(page, 'Flying speed (feet)').value;
+    const tokenFly = async () => (await t.request('GET', `/campaigns/${t.campaign.id}/maps/${map.id}`)).json().tokens[0].fly_speed;
+    assert.equal(fly(), '');
+    const by = byLabel(page, 'Flying by');
+    assert.deepEqual([...by.options].map((o) => o.textContent), ['Not flying', 'Wings of Flying (60 ft)', 'Fly (the spell) (60 ft)']);
+    page.type(by, 'wings_of_flying');
+    assert.equal(fly(), '60');
+    await saved(page);
+    assert.equal(await tokenFly(), 60);
+    page.type(by, '');
+    await saved(page);
+    assert.equal(await tokenFly(), null);
+    // A winged tiefling always flies (30 ft).
+    page.type(byLabel(page, 'Race'), 'Tiefling (winged)');
+    assert.equal(fly(), '30');
+    assert.equal(by.options[0].textContent, 'Winged tiefling (bat wings) only');
+  });
+});

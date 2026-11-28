@@ -9,7 +9,7 @@
  * Positions are in the map image's own pixels; a token's x/y is its centre.
  */
 import { normalizeDesign } from './map-design.js';
-import { MAX_HEIGHT_FT, normalizeClimbs, normalizeRaised } from './map-height.js';
+import { MAX_HEIGHT_FT, WALL_HEIGHT_FT, normalizeClimbs, normalizeRaised, normalizeRoofs } from './map-height.js';
 import { normalizeWalls, pointInPolygon, wallBetween } from './map-sight.js';
 import { normalizeEncounters, normalizeJourney, normalizePlaces, normalizeRoads } from './map-world.js';
 export * from './map-world.js';
@@ -130,6 +130,10 @@ export function normalizeToken(t = {}, map) {
     height: t.height == null ? null : round(num(t.height, { min: 0.5, max: MAX_HEIGHT_FT, fallback: 6 }), 1),
     // Feet above the ground under it (flying, climbing, levitating); 0 standing on it.
     elevation: round(num(t.elevation, { min: -MAX_HEIGHT_FT, max: MAX_HEIGHT_FT, fallback: 0 }), 1),
+    // Flying speed in feet when set by hand (the Fly spell, a homebrew flyer); null for its sheet's, form's or stat block's (0: it can't fly).
+    fly: num(t.fly, { min: 0, max: 10_000, fallback: null }),
+    // How high it can fly (feet above the ground) when set by hand; null for its stat block's, or no limit.
+    fly_max: t.fly_max == null ? null : round(num(t.fly_max, { min: 0, max: MAX_HEIGHT_FT, fallback: 0 }), 1),
     // Under a bridge rather than on it, where it stands in one (owner, 2026-10-18); set as it moves (see levelWalker).
     under: t.under === true,
     // A picture the DM gave an NPC, enemy or companion (a player character shows its player's own token picture instead).
@@ -374,6 +378,12 @@ export function normalizeMap(input = {}) {
     terrain: normalizeTerrain(m.terrain, image),
     raised: normalizeRaised(m.raised, image),
     climbs: normalizeClimbs(m.climbs, image),
+    // Roofs and ceilings (feet above the ground): flyers can't go over the walls under them (see moveBlocked).
+    roofs: normalizeRoofs(m.roofs, image),
+    // A ceiling over the whole map (a dungeon, a cave), in feet; null for open sky outside the roofs.
+    ceiling: m.ceiling == null ? null : round(num(m.ceiling, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1),
+    // How tall its walls are (feet) for flyers going over them; null: WALL_HEIGHT_FT.
+    wall_height: m.wall_height == null ? null : round(num(m.wall_height, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1),
     // The AI drafting walls from the picture (the DM's; players never get it).
     wall_draft: {
       status: pick(m.wall_draft?.status, ['', 'pending', 'done', 'failed'], ''),

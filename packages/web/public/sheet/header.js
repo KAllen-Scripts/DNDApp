@@ -137,10 +137,23 @@ export function sheetHeader(ctx) {
   state.renders.push(() => (inspiration.checked = state.sheet.inspiration));
   const dc = stat(auto('spell_dc', { label: 'Spell save DC' }), 'Spell DC', 'spell-dc');
   state.renders.push(() => (dc.hidden = state.calc.values.spell_dc == null && !('spell_dc' in state.sheet.overrides)));
+  // Flying (owner, 2026-11-28): the speed from wings, a flying item or the Fly spell, and which one is on now (flight.js).
+  const flyingBy = h('select', { class: 'fly-by', 'aria-label': 'Flying by', title: 'What you fly by now: wings you switch on, a flying item or the Fly spell (wings you always have count by themselves)' });
+  flyingBy.addEventListener('change', () => { state.sheet.flying = flyingBy.value; changed(); });
+  const flyStat = h('div', { class: 'stat fly' }, auto('fly_speed', { label: 'Flying speed (feet)' }), h('span', { class: 'lbl' }, 'Fly'), flyingBy);
+  state.renders.push(() => {
+    const sources = state.calc.values.fly_sources ?? [];
+    const choices = sources.filter((s) => !s.always);
+    const always = sources.filter((s) => s.always);
+    flyingBy.replaceChildren(new Option(always.length ? `${always.map((s) => s.name).join(', ')} only` : 'Not flying', ''), ...choices.map((s) => new Option(`${s.name} (${s.speed} ft${s.hover ? ', hover' : ''})`, s.id)));
+    flyingBy.value = choices.some((s) => s.id === state.sheet.flying) ? state.sheet.flying : '';
+    flyStat.title = [state.calc.values.fly_from, ...sources.filter((s) => s.note && (s.always || s.id === state.sheet.flying)).map((s) => `${s.name}: ${s.note}`)].filter(Boolean).join('. ');
+  });
   const numbers = h('div', { class: 'sh-numbers' },
     stat(auto('ac', { label: 'Armour class' }), 'AC', 'big'),
     stat(auto('initiative', { kind: 'bonus', label: 'Initiative' }), 'Initiative', 'big', () => ({ ...check('initiative', 'Initiative', { ability: 'dex', initiative: true })(), advantage: ctx.rollAdvantage(state.calc, { initiative: true }), initiative: true })),
     stat(auto('speed', { label: 'Speed (feet)' }), 'Speed', 'big'),
+    flyStat,
     stat(auto('proficiency_bonus', { kind: 'bonus', label: 'Proficiency bonus' }), 'Prof', 'big'),
     dc,
     h('label', { class: 'stat inspiration', title: 'Inspiration: spend it for advantage' }, inspiration, h('span', { class: 'lbl' }, 'Inspiration')),

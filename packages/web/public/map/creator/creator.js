@@ -58,6 +58,7 @@ export async function openCreator(map = null) {
     door: 'door', // the door tool: 'door' | 'secret' | 'window' | 'arch'
     circleFloor: true,
     height: 10, // the height tool: feet above the ground (negative: lower)
+    roof: 10, // the roof tool: how high the roof is, in feet above the ground (0: open sky)
     roomWalls: true, // the room tool: walled all round, or only its floor
     pathKind: 'road',
     pathWidth: PATH_KINDS.road.w,
@@ -570,6 +571,7 @@ function drawNow() {
   drawOpenings(ctx, px);
   drawLinks(ctx, px);
   if (c.tool === 'height') drawHeights(ctx, px);
+  if (c.tool === 'roof') drawHeights(ctx, px, 'roofs');
   drawPicked(ctx, px);
   drawWorking(ctx, px);
 }
@@ -634,19 +636,20 @@ function drawOpenings(ctx, px) {
 }
 
 /** Things that lead to another map (stairs, a trapdoor) get a small badge. */
-/** The squares given a height (the height tool shows them): blue up, brown down, each area with its height. */
-function drawHeights(ctx, px) {
+/** The squares given a height (the height tool shows them): blue up, brown down, each area with its height; or (`key` 'roofs') the roofs, purple. */
+function drawHeights(ctx, px, key = 'heights') {
   ctx.save();
-  for (const r of heightAreas(c.design)) {
+  const roof = key === 'roofs';
+  for (const r of heightAreas(c.design, key)) {
     const xs = r.points.map((q) => q[0] * px);
     const ys = r.points.map((q) => q[1] * px);
     const [x, y, w, hgt] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
     ctx.beginPath();
     r.points.forEach(([qx, qy], i) => (i ? ctx.lineTo(qx * px, qy * px) : ctx.moveTo(qx * px, qy * px)));
     ctx.closePath();
-    ctx.fillStyle = r.height > 0 ? 'rgba(70, 130, 200, 0.3)' : 'rgba(120, 80, 40, 0.35)';
+    ctx.fillStyle = roof ? 'rgba(160, 60, 160, 0.25)' : r.height > 0 ? 'rgba(70, 130, 200, 0.3)' : 'rgba(120, 80, 40, 0.35)';
     ctx.fill();
-    ctx.strokeStyle = r.height > 0 ? '#4a90d9' : '#a0703a';
+    ctx.strokeStyle = roof ? '#b05ab0' : r.height > 0 ? '#4a90d9' : '#a0703a';
     ctx.lineWidth = 2;
     ctx.stroke();
     if (w >= px * 0.9 && hgt >= px * 0.5) {
@@ -656,7 +659,7 @@ function drawHeights(ctx, px) {
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
       ctx.fillStyle = '#ffffff';
-      const text = `${r.height > 0 ? '↑' : '↓'}${Math.abs(r.height)} ft`;
+      const text = roof ? `roof ${r.height} ft` : `${r.height > 0 ? '↑' : '↓'}${Math.abs(r.height)} ft`;
       ctx.strokeText(text, x + w / 2, y + hgt / 2);
       ctx.fillText(text, x + w / 2, y + hgt / 2);
     }
@@ -848,8 +851,8 @@ function down(e) {
     }
     c.drag = { kind: 'box', a: p, b: p, add: e.shiftKey };
     if (!e.shiftKey) select([]);
-  } else if (t === 'room' || t === 'scatter' || t === 'area' || t === 'height' || (t === 'floor' && c.floorShape === 'rect')) {
-    const a = t === 'scatter' || t === 'height' ? { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 } : snapCorner(p, false);
+  } else if (t === 'room' || t === 'scatter' || t === 'area' || t === 'height' || t === 'roof' || (t === 'floor' && c.floorShape === 'rect')) {
+    const a = t === 'scatter' || t === 'height' || t === 'roof' ? { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 } : snapCorner(p, false);
     c.drag = { kind: 'rect', a, b: a, click: p };
     if (t === 'area') c.area = null;
   } else if (t === 'wall' || t === 'door') {
@@ -908,7 +911,7 @@ function move(e) {
     d.b = snapCorner(p, c.tool === 'curve' || e.shiftKey);
     redraw();
   } else if (d.kind === 'rect' || d.kind === 'box') {
-    d.b = d.kind === 'box' || c.tool === 'scatter' || c.tool === 'height' ? (d.kind === 'box' ? p : { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 }) : snapCorner(p, false);
+    d.b = d.kind === 'box' || c.tool === 'scatter' || c.tool === 'height' || c.tool === 'roof' ? (d.kind === 'box' ? p : { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 }) : snapCorner(p, false);
     redraw();
   } else if (d.kind === 'circle') {
     d.r = Math.round(Math.hypot(p.x - d.a.x, p.y - d.a.y) * 2) / 2;
@@ -954,11 +957,14 @@ function up(e) {
     if (c.tool === 'door' && b.x === d.a.x && b.y === d.a.y) return doorAt(d.click);
     change(addWall(c.design, { x1: d.a.x, y1: d.a.y, x2: b.x, y2: b.y, type: c.tool === 'door' ? c.door : c.wallType, style: c.wallStyle }));
   } else if (d.kind === 'rect') {
-    const r = rectOf(d.a, d.kind === 'rect' && (c.tool === 'scatter' || c.tool === 'height') ? { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 } : snapCorner(p, false));
+    const r = rectOf(d.a, d.kind === 'rect' && (c.tool === 'scatter' || c.tool === 'height' || c.tool === 'roof') ? { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 } : snapCorner(p, false));
     // The height tool: a click raises the whole room (or floor) under it, up to its walls; a drag, the squares in the rectangle.
     if (c.tool === 'height' && Math.hypot(p.x - d.click.x, p.y - d.click.y) < 0.3) return change(fillHeight(c.design, d.click.x, d.click.y, c.height));
+    // The roof tool (flying): the same, for the roof over a building (up to its walls, doors and windows).
+    if (c.tool === 'roof' && Math.hypot(p.x - d.click.x, p.y - d.click.y) < 0.3) return change(fillHeight(c.design, d.click.x, d.click.y, c.roof, 'roofs'));
     if (r.x2 - r.x1 < 0.5 || r.y2 - r.y1 < 0.5) return redraw();
     if (c.tool === 'height') return change(paintHeightRect(c.design, r, c.height));
+    if (c.tool === 'roof') return change(paintHeightRect(c.design, r, c.roof, 'roofs'));
     if (c.tool === 'room') change(c.roomWalls ? addRoom(c.design, r, c.floor, c.wallStyle) : paintFloor(c.design, rectCells(c.design, r), c.floor));
     else if (c.tool === 'floor') change(paintFloor(c.design, rectCells(c.design, r), c.floor));
     else if (c.tool === 'area') {
