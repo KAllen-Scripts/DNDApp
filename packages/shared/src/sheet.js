@@ -20,6 +20,7 @@ import { normalizeCompanions } from './companions.js';
 import { d20Rule, featsOf } from './feats.js';
 import { str, int, newId } from './clean.js';
 import { conditionEffects, normalizeConditions } from './conditions.js';
+import { sheetFlight } from './flight.js';
 
 export { WEAPONS };
 
@@ -100,6 +101,7 @@ export const DERIVED = {
   initiative: 'int',
   ac: 'int',
   speed: 'int',
+  fly_speed: 'int',
   hp_max: 'int',
   hit_dice: 'text',
   spell_ability: 'ability',
@@ -204,6 +206,7 @@ export function emptySheet({ name = '', player_name = '' } = {}) {
     conditions: [], // conditions the character has now (conditions.js SHEET_CONDITIONS)
     exhaustion: 0, // exhaustion level, 0 to 6
     concentration: '', // the spell the character is concentrating on, '' for none
+    flying: '', // what they're flying by now (flight.js: a source's id, e.g. 'wings_of_flying'), '' for none
     level_log: [], // each level up taken with Level up: { class, level, die, hp (the die rolled, null: the average), asi, feat, at } (level-up.js)
     overrides: {},
   };
@@ -347,6 +350,7 @@ export function normalizeSheet(input = {}) {
   out.class_features = normalizeClassFeatures(s.class_features);
   out.combat = normalizeCombat(s.combat);
   Object.assign(out, normalizeConditions(s));
+  out.flying = /^[a-z_]{1,40}$/.test(String(s.flying ?? '')) ? String(s.flying) : '';
   // Sheets from before the class features box kept Wild Shape uses spent with the forms.
   const oldUses = int(s.wild_shape?.uses_spent, { min: 0, max: 20, fallback: 0 });
   if (oldUses && s.class_features?.spent?.wild_shape == null) out.class_features.spent.wild_shape = oldUses;
@@ -639,12 +643,19 @@ export function computeSheet(sheet, { weight = 'capacity', edition = '2014' } = 
   const load = encumbrance(carriedWeight(sheet.inventory, sheet.coins), scores.str, weight, { bigger: POWERFUL_BUILD.test(sheet.race ?? '') });
   let speed = raceSpeed(sheet.race, ed) + monkSpeed + fast + sum('speed') - (tooHeavy ? 10 : 0);
   if (load) speed = load.speed == null ? 5 : speed + load.speed;
+  const walkSpeed = Math.max(0, speed);
   // Conditions and exhaustion (conditions.js): speed 0 (grappled, restrained...), halved, or less.
   const cond = conditionEffects(sheet, ed);
   if (cond.speed.zero) speed = 0;
   else if (cond.speed.half) speed = Math.floor(speed / 2);
   else if (cond.speed.minus) speed -= cond.speed.minus;
   set('speed', Math.max(0, speed));
+  // Flying (flight.js): a race's wings, wings switched on, a flying item or the Fly spell; 0 while their speed is 0.
+  const flight = sheetFlight(sheet, { walk: walkSpeed, edition: ed, level, armour: worn?.armor?.armor.type ?? null });
+  set('fly_speed', flight.speed == null ? null : cond.speed.zero ? 0 : flight.speed);
+  values.fly_hover = flight.hover;
+  values.fly_from = flight.from;
+  values.fly_sources = flight.sources;
 
   // Rolls made with disadvantage: Stealth in noisy armour; Strength, Dexterity and Constitution when heavily encumbered.
   const disadvantage = [];

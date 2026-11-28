@@ -101,6 +101,10 @@ export function settingsDialog() {
   const per = h('select', {}, new Option('per square', 'square'), new Option('across the whole map', 'width'));
   per.value = map.scale?.per ?? (map.grid ? 'square' : 'width');
   const gridFields = h('div', { class: 'map-row' }, field('Square size (px)', size), field('Offset across', gx), field('Offset down', gy));
+  // Flying (owner, 2026-11-28): how tall the walls are, and a ceiling over the whole map (a dungeon, a cave).
+  const wallHeight = h('input', { type: 'number', min: '1', max: '1000', step: '1', value: map.wall_height ?? '', placeholder: '10', 'aria-label': 'Wall height in feet' });
+  const ceiling = h('input', { type: 'number', min: '1', max: '1000', step: '1', value: map.ceiling ?? '', placeholder: 'open sky', 'aria-label': 'Ceiling height in feet' });
+  const feetOrNull = (el) => (Number(el.value) >= 1 ? Math.min(1000, Number(el.value)) : null);
 
   const draft = () => (hasGrid.checked && Number(size.value) >= 4 ? { size: Number(size.value), x: Number(gx.value) || 0, y: Number(gy.value) || 0 } : null);
   const preview = () => {
@@ -159,7 +163,7 @@ export function settingsDialog() {
     const d = Number(distance.value);
     const scale = d > 0 && (per.value === 'width' || grid) ? { distance: d, unit: unit.value, per: per.value } : null;
     const seen = who.read();
-    const saved = await api('PATCH', `${base()}/${map.id}`, { name: name.value.trim() || map.name, kind: kind.value, shown: seen.shown, shown_to: seen.to, grid, scale, ...(PIN_MAP_KINDS.includes(kind.value) && { encounters: enc.read() }) });
+    const saved = await api('PATCH', `${base()}/${map.id}`, { name: name.value.trim() || map.name, kind: kind.value, shown: seen.shown, shown_to: seen.to, grid, scale, wall_height: feetOrNull(wallHeight), ceiling: feetOrNull(ceiling), ...(PIN_MAP_KINDS.includes(kind.value) && { encounters: enc.read() }) });
     onMap(saved);
   };
   dialog.replaceChildren(
@@ -178,6 +182,9 @@ export function settingsDialog() {
       h('p', { class: 'muted small' }, 'The grid is drawn over the map while this is open, so you can line it up.'),
       h('h3', {}, 'Scale'),
       h('div', { class: 'map-row' }, field('Distance', distance), field('Unit', unit), field('Measured', per)),
+      h('h3', {}, 'Flying'),
+      h('div', { class: 'map-row' }, field('Walls are (ft tall)', wallHeight), field('Ceiling over the whole map (ft)', ceiling)),
+      h('p', { class: 'muted small' }, "Flyers go over walls they're higher than (obstacles are 5 ft). A ceiling (or a Roof in Edit map, for part of the map) keeps them below it and stops them flying over the walls under it. Leave the ceiling empty for open sky."),
       encSection,
       h('h3', {}, 'Other pictures'),
       h('p', { class: 'muted small' }, 'The same map at night, after a fire, with a secret door showing… Each is stretched to fit this map, so everything stays in place. Pick which one everyone sees in the map bar.'),

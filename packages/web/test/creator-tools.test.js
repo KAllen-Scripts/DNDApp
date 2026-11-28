@@ -450,3 +450,33 @@ test('creator tools: the height tool raises a walled room with a click and a rec
     ]);
   });
 });
+
+test('creator tools: the roof tool roofs a walled room with a click and a rectangle with a drag; the map gets them as roofs', async () => {
+  await withPage(dm(), async (page, t) => {
+    const design = await startBlank(page);
+    tool(page, 'room');
+    drag(page, [2, 2], [8, 6]);
+    tool(page, 'roof');
+    assert.ok(pressed(page, '[data-creator-tool="roof"]'));
+    page.type('#creator-roof', '12');
+    // A click inside the room: all of it, up to its walls.
+    click(page, [4.5, 4.5]);
+    const d = design();
+    assert.deepEqual(d.roofs[6].slice(2, 18), [0, 0, ...Array(12).fill(12), 0, 0]);
+    assert.equal(d.roofs[2][8], 0);
+    assert.equal(d.heights[6][6], 0, 'the floor stays on the ground');
+    // A drag: a covered hall; 0 takes some of it off again.
+    page.type('#creator-roof', '20');
+    drag(page, [20, 10], [23, 12]);
+    page.type('#creator-roof', '0');
+    drag(page, [22.5, 10], [23, 12]);
+    assert.deepEqual(design().roofs[22].slice(39, 47), [0, 20, 20, 20, 20, 20, 0, 0]);
+
+    await saveAndClose(page, 'Keep');
+    const map = t.maps.list(t.campaign.id)[0];
+    assert.deepEqual(map.roofs.map(({ points, height, source }) => ({ points, height, source })), [
+      { points: [[280, 280], [1120, 280], [1120, 840], [280, 840]], height: 12, source: 'creator' },
+      { points: [[2800, 1400], [3150, 1400], [3150, 1680], [2800, 1680]], height: 20, source: 'creator' },
+    ]);
+  });
+});

@@ -551,6 +551,8 @@
 .sh-numbers .stat { padding: 0.25rem 0.45rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); min-width: 4.2rem; }
 .sh-numbers .stat .auto input { width: 3.2rem; height: 2rem; font-size: 1.2rem; font-weight: 700; text-align: center; }
 .sh-numbers .stat.inspiration { justify-content: center; }
+.sh-numbers .stat.fly { display: flex; flex-direction: column; align-items: center; }
+.sh-numbers .stat.fly .fly-by { width: 100%; max-width: 5.5rem; font-size: 0.62rem; padding: 0 0.1rem; min-height: 0; }
 .sh-header-buttons { display: flex; gap: 0.35rem; margin-left: auto; }
 .sh-header-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.8rem; }
 .sh-header-status .sheet-warn { margin: 0; }

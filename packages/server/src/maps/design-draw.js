@@ -10,6 +10,10 @@
 import path from 'node:path';
 import { parentPort } from 'node:worker_threads';
 import sharp from 'sharp';
+
+// Loading sharp in this worker sets libvips' (process-wide) cache back to keeping files open, so Windows couldn't
+// delete a map's pictures (images.js turns it off for the same reason).
+sharp.cache({ files: 0 });
 import { GlobalFonts, createCanvas, loadImage } from '@napi-rs/canvas';
 import { artFiles, artRef } from '@dndapp/shared/map-art-library.js';
 import { drawDesign } from '@dndapp/shared/map-art.js';

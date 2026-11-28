@@ -180,6 +180,11 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-28: Flying
+- Kenny asked for flying for player characters, enemies and companions. Every token has a flying speed (the token bar's Fly box, else the sheet's race or Wild Shape form, else the stat block) and an optional highest height (Max, the DM's). Up above 0 with a flying speed, a token flies over walls, obstacles and closed doors it's higher than (Map settings → Flying sets the wall height, 10 ft by default), but not under a roof: Edit map's new **Roof** tool, the map's **Ceiling**, and the map creator's **Roof** tool (U) keep flyers below them and stop them crossing the walls beneath. A flyer keeps its height above the ground as it moves, moves at its flying speed in a fight, and pays for flying up or down. Shared rules in `shared/src/map-height.js` (`moveBlocked`, `highestElevation`, `flyingElevation`), `PATCH .../roofs`, design `roofs`. Design in docs/spec/maps.md "Flying". Tests: server `flying.test.js`, shared `map-flying.test.js`, web `map-flying.test.js` and the creator's roof tool.
+- Then (Kenny: "races that vary, and items that give flying"): the sheet has a Fly box and a "Flying by" choice (`shared/src/flight.js`): race wings always on (aarakocra, fairy, owlin, winged tiefling; not in medium or heavy armour), wings switched on (aasimar, 2024 and gem dragonborn), worn Winged Boots, Wings of Flying, Cloak of the Bat, a Broom or Carpet of Flying, and the Fly spell; the map token flies at it. Item and race numbers checked against the DMG 2014/2024, Monsters of the Multiverse, Fizban's and both PHBs.
+- Fixed on the way: four creator tests failed on Windows with EPERM because the drawing worker's sharp turned libvips' file cache back on; `maps/design-draw.js` turns it off (regression test in `creator.test.js`).
+
 ### 2026-11-28: Summons land on the character's side of a wall
 - Kenny's Bag of Tricks giant rat landed outside the room, behind a wall from his character: companions and summons went one square right regardless of walls. Now `spotBeside` (shared/map.js) picks the nearest free square with no wall in between (also for the map's own Companion button). Regression test in server/test/item-actions.test.js.
 

@@ -422,12 +422,14 @@
         <label class="map-check small" title="A new raised area is a bridge: tokens can walk under it"><input type="checkbox" id="map-raised-new-bridge"> Bridge</label>
         <button class="primary" id="map-raised-check" hidden title="Go through the heights the AI guessed one at a time: each is picked on the map to keep, change or reshape">Check AI heights</button>
         <button class="ghost" id="map-raised-accept" hidden title="Keep every height the AI guessed as it is">Accept all</button>
+        <button class="ghost" data-wall-mode="roof" aria-pressed="false" title="Drag over a building, a cave or a covered hall to put a roof over it, the height in the box above the ground. Flyers under it go no higher and can't fly over the walls under it. Click a roof to give it the box's height">Roof</button>
+        <label class="map-check small" title="How high a new roof is, in feet above the ground (its underside)"><input type="number" id="map-roof-height" value="10" min="1" max="1000" step="1" class="map-num"> ft</label>
         <button class="ghost" data-wall-mode="stairs" aria-pressed="false" title="Drag up a flight of stairs, steps or a ramp, from the bottom to the top. Going between heights there costs no extra movement">Stairs</button>
         <button class="ghost" data-wall-mode="ladder" aria-pressed="false" title="Drag up a ladder, from the bottom to the top. Going up or down it is climbing: each foot costs 1 extra foot of movement (free with a climbing speed)">Ladder</button>
         <button class="ghost" data-wall-mode="link" aria-pressed="false" title="Click the map to put stairs or a door to another map there">Link</button>
         <select id="map-link-to" aria-label="Leads to"></select>
         <button class="ghost" data-wall-mode="place" aria-pressed="false" title="Places for the world: click the map to put a town, a tavern or a cave there, or drag out an area. A place can open a smaller map, and you choose which players see it. With Place on, drag a place to move it or click it to change it">Place</button>
-        <button class="ghost" data-wall-mode="erase" aria-pressed="false" title="Click a wall, door, light, difficult terrain, raised area, stairs, ladder, link, place, road or river to remove it">Erase</button>
+        <button class="ghost" data-wall-mode="erase" aria-pressed="false" title="Click a wall, door, light, difficult terrain, roof, raised area, stairs, ladder, link, place, road or river to remove it">Erase</button>
         <span class="map-sep" aria-hidden="true"></span>
         <button class="ghost" id="map-walls-draft" title="Let the AI trace the walls and doors from the picture, for you to correct. You pick how hard it thinks first.">AI walls…</button>
         <button class="ghost" id="map-walls-file" title="Exact walls, doors and lights from a Universal VTT file of this map (.dd2vtt or .uvtt, from Dungeondraft, Dungeon Alchemist and many map packs). No AI needed.">Walls from file</button>

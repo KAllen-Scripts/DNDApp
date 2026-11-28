@@ -28,6 +28,8 @@ export function registerMapCreator(app, r) {
   const PIECES = {
     floor: z.array(z.string().max(200)).max(200),
     heights: z.array(z.array(z.number()).max(200)).max(200).default([]),
+    // The roof over each half square (flying), when it has any.
+    roofs: z.array(z.array(z.number()).max(200)).max(200).nullable().optional(),
     walls: z.array(z.object({}).passthrough()).max(MAX_DESIGN_WALLS * 2),
     assets: z.array(z.object({}).passthrough()).max(MAX_DESIGN_ASSETS * 2),
     paths: z.array(z.object({}).passthrough()).max(MAX_DESIGN_PATHS * 2).default([]),
