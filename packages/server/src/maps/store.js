@@ -429,7 +429,7 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
         // Raised areas (roofs, wall-walks, cliffs), so their page works out where it can't see over them.
         raised: map.raised.map(({ points, height, bridge }) => ({ points, height, ...(bridge && { bridge }) })),
         // Roofs, so their page can say where a flyer can't go over the walls.
-        roofs: map.roofs.map(({ points, height }) => ({ points, height })),
+        roofs: map.roofs.map(({ points, height, material }) => ({ points, height, ...(material && { material }) })),
         // Stairs and ladders, so their page can say what a move costs while it's dragged.
         climbs: map.climbs.map(({ kind, x1, y1, x2, y2 }) => ({ kind, x1, y1, x2, y2 })),
         // Difficult terrain where they can see any of it.

@@ -5,7 +5,8 @@
  */
 import { $, h } from '../page/dom.js';
 import { arcThrough, circlePoints, distanceToWall, EFFORTS, fogRect, LIGHT_PRESETS, nearestWall, pointInPolygon, pxPerUnit, squarePx } from '/shared/map.js';
-import { base, report, SHOW_WALLS_KEY, state, status, WALLS_EFFORT_KEY } from './state.js';
+import { base, report, state, status, WALLS_EFFORT_KEY } from './state.js';
+import { markersOn, terrainShown } from './markers.js';
 import { api, storage } from '../page/api.js';
 import { centerOn, HANDLE_PX, links, onMap, renderSelection, renderTokens, SNAP_PX, svgEl, toImage } from './map.js';
 import { renderPins } from './pins.js';
@@ -158,8 +159,8 @@ export function renderWalls() {
   svg.setAttribute('viewBox', `0 0 ${map.image.width} ${map.image.height}`);
   svg.classList.toggle('players', !state.canEdit);
   svg.replaceChildren();
-  // The DM can hide the walls for a clean map while playing; they always show in Edit map.
-  const hidden = state.canEdit && storage.get(SHOW_WALLS_KEY) === '0' && $('#map-wall-tools').hidden;
+  // In play the DM's walls, lights and roads are markers (markers.js): hidden unless shown; always in Edit map.
+  const hidden = state.canEdit && !markersOn();
   svg.classList.toggle('walls-hidden', hidden);
   const list = state.canEdit ? map.walls.filter((w) => !hidden || w.door) : (map.doors ?? []);
   const line = (w, cls) => svgEl('line', { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, class: cls });
@@ -251,9 +252,10 @@ export function renderTerrain() {
   const defs = svgEl('defs', {});
   defs.append(pattern);
   const pts = (list) => list.map((p) => p.join(',')).join(' ');
-  svg.replaceChildren(defs, ...(map.terrain ?? []).map((a) => svgEl('polygon', { points: pts(a.points), class: `difficult${a.source === 'ai' ? ' ai' : ''}` })));
-  // Raised areas: the DM sees their outlines and heights while working on the walls (players only feel them in the fog).
-  if (state.canEdit && (state.wallMode || !$('#map-wall-tools').hidden)) {
+  // Difficult terrain is a marker: shown with the markers, or while a token is moved or something measured.
+  svg.replaceChildren(defs, ...(terrainShown() ? map.terrain ?? [] : []).map((a) => svgEl('polygon', { points: pts(a.points), class: `difficult${a.source === 'ai' ? ' ai' : ''}` })));
+  // Raised areas, roofs and stairs: outlines and heights with the markers (always in Edit map); in play the map shows their shadows.
+  if (markersOn()) {
     const font = Math.max(10, squarePx(map) * 0.4);
     const picked = state.selectedRaised;
     for (const area of map.raised ?? []) {

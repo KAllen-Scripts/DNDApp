@@ -71,6 +71,27 @@ test('lights: the DM turns on darkness, places a torch and a brazier, and erases
     await page.settle();
     assert.equal((await mapOf(t, map)).lights.length, 1);
 
+    // In play the light's rings are markers: hidden, back while M is held.
+    page.click('#map-edit-done');
+    assert.equal(page.$$('#map-walls .light-dim').length, 0, 'no rings painted on the map in play');
+    page.key(page.window.document.body, 'm');
+    assert.equal(page.$$('#map-walls .light-dim').length, 1, 'M peeks');
+    page.window.document.body.dispatchEvent(new page.window.KeyboardEvent('keyup', { key: 'm', bubbles: true }));
+    assert.equal(page.$$('#map-walls .light-dim').length, 0, 'gone when M is let go');
+    // Instead the night is tinted and the light glows; the Look dialog's Plain turns that off.
+    assert.equal(page.$('#map-dark').hidden, false, 'night tint in play');
+    assert.equal(page.$('#map-glow').hidden, false, 'the light glows in play');
+    const doc = page.window.document.documentElement;
+    doc.dataset.mapLights = 'plain';
+    page.window.dispatchEvent(new page.window.CustomEvent('dndlook'));
+    assert.equal(page.$('#map-dark').hidden, true, 'Plain: no tint');
+    assert.equal(page.$('#map-glow').hidden, true, 'Plain: no glow');
+    doc.dataset.mapLights = 'still';
+    page.window.dispatchEvent(new page.window.CustomEvent('dndlook'));
+    assert.equal(page.$('#map-glow').hidden, false, 'Still: the glow is back');
+    page.click('#map-edit');
+    assert.equal(page.$('#map-dark').hidden, true, 'editing shows the map as it is');
+
     // The DM gives Thorin darkvision in the token dialog.
     click(page, 52, 52, tokenEl(page, 'Thorin'));
     page.click([...page.$('#map-selection').querySelectorAll('button')].find((b) => b.textContent === 'Edit'));
@@ -169,10 +190,15 @@ test('movement: Space adds a waypoint while dragging; the label counts difficult
     page: (t) => ({ as: t.sam }),
   }, async (page, t, { map }) => {
     await openMapTab(page);
-    assert.ok(page.$('#map-terrain polygon.difficult'), 'players see difficult terrain');
+    // Difficult terrain is a marker: hidden at rest, shown while a token moves, or with Markers ticked.
+    assert.ok(!page.$('#map-terrain polygon.difficult'), 'not painted on the map at rest');
+    page.type('#map-markers', true);
+    assert.ok(page.$('#map-terrain polygon.difficult'), 'players see it with Markers');
+    page.type('#map-markers', false);
     // Down two squares, Space, then right four (two of them difficult).
     page.pointer(tokenEl(page, 'Thorin'), 'pointerdown', { clientX: 17, clientY: 17 });
     page.pointer('#map-view', 'pointermove', { clientX: 17, clientY: 50 });
+    assert.ok(page.$('#map-terrain polygon.difficult'), 'shown while the token moves');
     page.pointer('#map-view', 'pointermove', { clientX: 17, clientY: 87 });
     page.key(page.window.document.body, ' ');
     assert.equal(page.$$('#map-ruler-line circle.waypoint').length, 1);
@@ -184,6 +210,7 @@ test('movement: Space adds a waypoint while dragging; the label counts difficult
     const saved = await mapOf(t, map);
     assert.deepEqual([saved.tokens[0].x, saved.tokens[0].y], [157.5, 87.5]);
     assert.equal(saved.combat.entries[0].moved, 40);
+    assert.ok(!page.$('#map-terrain polygon.difficult'), 'hidden again once dropped');
   });
 });
 

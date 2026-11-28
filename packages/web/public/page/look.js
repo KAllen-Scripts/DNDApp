@@ -76,10 +76,17 @@ const TOKEN_LABELS = {
   never: ['Never', 'Just the tokens. Their names are still in the tooltip.'],
 };
 
+const MAP_LIGHTS = {
+  moving: ['Glowing, flickering', 'Lights glow and fires flicker; heights cast shadows; roofs and night look real.'],
+  still: ['Glowing, still', 'The same, with no movement. Also what you get when your device asks for less motion.'],
+  plain: ['Plain', 'The map picture only, no glows or shadows. The fastest, for an old phone.'],
+};
+const lightsPreview = (key) => el('div', { class: `lights-preview lp-${key}`, 'aria-hidden': 'true' }, el('i'));
+
 const TAB_NAMES = { ask: 'Ask', notes: 'Notes', sheet: 'Sheet (players)', inventory: 'Inventory (players)', creatures: 'Bestiary (DM only)', map: 'Map', handouts: 'Handouts', sessions: 'Sessions (DM only)', archivist: 'Archivist (DM only)', wiki: 'Wiki (DM only)' };
 
 const TOOL_NAMES = {
-  grid: 'Grid', fit: 'Fit', pin: 'Pin', measure: 'Measure', ping: 'Ping', draw: 'Draw',
+  grid: 'Grid', markers: 'Markers', fit: 'Fit', pin: 'Pin', measure: 'Measure', ping: 'Ping', draw: 'Draw',
   template: 'Template', attacks: 'Attack log', initiative: 'Initiative', companion: 'Companion', fullscreen: 'Full screen', 'sheet-window': 'Sheet window',
 };
 
@@ -252,6 +259,7 @@ function build() {
     section('map', 'Toolbar', 'Where the map’s tools go.', 'mapBar', MAP_BARS, (k) => diagram('mapbar', k), 'small-cards'),
     besideSection(),
     section('map', 'Token names', null, 'tokenLabels', TOKEN_LABELS, (k) => diagram('labels', k), 'small-cards'),
+    section('map', 'Lights and shadows', 'How lights, darkness, heights and roofs look on the map (only on your screen).', 'mapLights', MAP_LIGHTS, lightsPreview, 'small-cards'),
     toolsSection(),
   );
   besideState();

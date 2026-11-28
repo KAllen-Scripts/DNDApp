@@ -348,6 +348,7 @@
         <button id="map-party" class="ghost dm-only map-play-tool" title="Where every character is (each is on one map at a time), with Bring here">Party</button>
         <span id="map-status" class="muted small" role="status"></span>
         <label class="map-check small" data-tool="grid"><input type="checkbox" id="map-show-grid"> Grid</label>
+        <label class="map-check small" data-tool="markers" title="Show what's set up on the map: walls, the reach of lights, heights, roofs, stairs and difficult terrain (only on your screen). Hold M to peek. They always show in Edit map."><input type="checkbox" id="map-markers"> Markers</label>
         <button id="map-fit" data-tool="fit" class="phone-main ghost map-main map-needs-map" title="Fit the whole map on screen">Fit</button>
         <button id="map-pin" data-tool="pin" class="ghost map-needs-map" aria-pressed="false" title="Drop a pin only you can see: a note to yourself on the map">Pin</button>
         <button id="map-ruler" data-tool="measure" class="phone-main ghost map-main map-needs-map" aria-pressed="false" title="Drag on the map to measure a distance (only you see it)">Measure</button>
@@ -396,7 +397,6 @@
         <label class="map-check small" title="Places a player has seen stay on their map, dimmed"><input type="checkbox" id="map-memory-on"> Remember explored</label>
         <button class="ghost" data-wall-action="forget" title="Players lose the dim view of places they saw before">Forget explored</button>
         <label class="map-check small" title="Night, or underground: players only see lit places and what their darkvision reaches"><input type="checkbox" id="map-dark-on"> Darkness</label>
-        <label class="map-check small" title="Show the walls on the map (only you ever see them). Untick for a clean map while you play; they always show in Edit map."><input type="checkbox" id="map-show-walls"> Show walls</label>
         <span id="map-fog-hint" class="muted small"></span>
       </div>
       <!-- Edit map (the DM): the map's walls, heights and settings. The play tools hide meanwhile. -->
@@ -424,6 +424,7 @@
         <button class="ghost" id="map-raised-accept" hidden title="Keep every height the AI guessed as it is">Accept all</button>
         <button class="ghost" data-wall-mode="roof" aria-pressed="false" title="Drag over a building, a cave or a covered hall to put a roof over it, the height in the box above the ground. Flyers under it go no higher and can't fly over the walls under it. Click a roof to give it the box's height">Roof</button>
         <label class="map-check small" title="How high a new roof is, in feet above the ground (its underside)"><input type="number" id="map-roof-height" value="10" min="1" max="1000" step="1" class="map-num"> ft</label>
+        <select id="map-roof-material" aria-label="Roof made of" title="What the roof looks like in play (a click on a roof gives it this and the box's height)"><option value="thatch">Thatch</option><option value="shingle">Wooden shingles</option><option value="slate">Slate</option><option value="tile">Clay tiles</option><option value="stone">Stone</option></select>
         <button class="ghost" data-wall-mode="stairs" aria-pressed="false" title="Drag up a flight of stairs, steps or a ramp, from the bottom to the top. Going between heights there costs no extra movement">Stairs</button>
         <button class="ghost" data-wall-mode="ladder" aria-pressed="false" title="Drag up a ladder, from the bottom to the top. Going up or down it is climbing: each foot costs 1 extra foot of movement (free with a climbing speed)">Ladder</button>
         <button class="ghost" data-wall-mode="link" aria-pressed="false" title="Click the map to put stairs or a door to another map there">Link</button>
@@ -445,6 +446,11 @@
         <div id="map-stage" class="map-stage" hidden>
           <img id="map-image" alt="" draggable="false">
           <svg id="map-grid" class="map-grid" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <!-- How the map looks in play (lighting.js, shadows.js): height shadows, night, darkvision's grey, the lights' glow. -->
+          <canvas id="map-shade" class="map-look map-shade" aria-hidden="true" hidden></canvas>
+          <canvas id="map-dark" class="map-look map-dark" aria-hidden="true" hidden></canvas>
+          <canvas id="map-grey" class="map-look map-grey" aria-hidden="true" hidden></canvas>
+          <canvas id="map-glow" class="map-look map-glow" aria-hidden="true" hidden></canvas>
           <svg id="map-terrain" class="map-terrain" preserveAspectRatio="none" aria-hidden="true"></svg>
           <canvas id="map-fog-canvas" class="map-fog" aria-hidden="true"></canvas>
           <svg id="map-fog" class="map-fog" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -452,6 +458,7 @@
           <svg id="map-templates" class="map-templates" preserveAspectRatio="none" aria-hidden="true"></svg>
           <svg id="map-routes" class="map-routes" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div id="map-tokens" class="map-tokens"></div>
+          <canvas id="map-roof" class="map-look map-roof" aria-hidden="true" hidden></canvas>
           <svg id="map-ruler-line" class="map-ruler" preserveAspectRatio="none" aria-hidden="true"></svg>
           <svg id="map-signals" class="map-signals" preserveAspectRatio="none" aria-hidden="true"></svg>
           <svg id="map-place-areas" class="map-place-areas" preserveAspectRatio="none" aria-hidden="true"></svg>
