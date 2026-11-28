@@ -27,7 +27,8 @@ To start the example again from nothing: stop the server, delete `data-example/`
 - **Accounts:** `test-admin` (admin), `test-rowan` (the DM), and four players: `test-mags` (Wren Ashdown,
   wood elf Circle of the Moon druid), `test-theo` (Bran Hale, human Battle Master fighter), `test-jules`
   (Pip Thistlewood, halfling Arcane Trickster rogue; also has a second, inactive character, Corvin Marsh)
-  and `test-priya` (Oriel Vane, tiefling Celestial warlock). All level 3.
+  and `test-priya` (Oriel Vane, tiefling Celestial warlock). All level 3. Wren has a pet hawk (Skerry) and
+  Bran a horse (Barley) as companions on their sheets.
 - **Settings:** 2014 rules, its own calendar (the Tide Reckoning) with a moon, seasons and holidays, the clock at
   08:00 on 3 Rimewane 1147, a custom background (Lamplighter), the glossary.
 - **Creatures** (15, with stat blocks), **items** (about 37, with prices) and **merchants** (5, with stock
@@ -35,7 +36,9 @@ To start the example again from nothing: stop the server, delete `data-example/`
 - **Maps** (10): the Greyhallow Coast region map (painted in code) with places that open the other maps,
   roads, a river, a marsh with random encounters; Saltreach harbour, the Brined Eel, the lighthouse (three
   levels, with a secret door down to the Drowned Chapel), the Gull Steps caves, Fenwick and Mother
-  Sallow's stilt-house.
+  Sallow's stilt-house. Creatures wait, hidden from players, in the chapel, the caves and at the stilt-house
+  (a fen lantern hovering 10 ft up); rooftops and stilt-houses are raised areas with heights. The DM has three
+  map assets of their own for the map creator (a punt, lobster pots, a shrine).
 - **The DM's wiki** (about 60 pages): the world, places, factions, religion, people, quests with their
   status, clues, rumours (true, rumour and false), an arc and the first session's plan. Some pages and parts
   are DM-only, some for one player (Bran's debt is Theo's alone), and each character has a page.

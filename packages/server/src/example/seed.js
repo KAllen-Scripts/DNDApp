@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addToInventory, normalizeInventory } from '@dndapp/shared/gear.js';
 import { classKey } from '@dndapp/shared/sheet.js';
+import sharp from 'sharp';
 import { paintRegionMap, SQUARE } from './region-map.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -32,7 +33,7 @@ export async function seedExample(ctx, app, { password, pictures = path.join(EXA
   const { CREATURES } = await load('creatures.js');
   const { ITEMS } = await load('items.js');
   const { MERCHANTS } = await load('merchants.js');
-  const { REGION, MAPS } = await load('maps.js');
+  const { REGION, MAPS, ASSETS } = await load('maps.js');
   const { WORLD } = await load('wiki-world.js');
   const { PEOPLE } = await load('wiki-people.js');
   const { PLOT } = await load('wiki-plot.js');
@@ -99,7 +100,7 @@ export async function seedExample(ctx, app, { password, pictures = path.join(EXA
     throw new Error('No AI while seeding');
   };
   const makeSheet = async (spec) => {
-    const { gear = [], spells = [], forms = [], ...fields } = spec;
+    const { gear = [], spells = [], forms = [], companions = [], ...fields } = spec;
     const key = classKey(spec.classes[0]?.name);
     let inventory = [];
     for (const g of gear) {
@@ -120,6 +121,13 @@ export async function seedExample(ctx, app, { password, pictures = path.join(EXA
         if (found) list.push(found);
       }
       sheet.wild_shape = { forms: list, active: null };
+    }
+    // Pets, mounts, familiars: the stat block from the SRD, like a Wild Shape form.
+    sheet.companions = [];
+    for (const { form, ...c } of companions) {
+      const found = await ctx.forms.lookup(form, { beforeAi: noAi }).catch(() => null);
+      if (!found) throw new Error(`The companion "${c.name}" is a ${form}, which isn't in the SRD.`);
+      sheet.companions.push({ ...c, form: found });
     }
     return sheet;
   };
@@ -206,7 +214,7 @@ export async function seedExample(ctx, app, { password, pictures = path.join(EXA
     await call('PATCH', `/maps/${made.id}`, { kind: spec.kind });
     return { ...made, design: { cols: kind.cols, rows: kind.rows } };
   }
-  /** Fog with line of sight, a light, a secret door, difficult terrain. */
+  /** Fog with line of sight, a light, a secret door, difficult terrain, raised areas. */
   async function setUp(map, spec) {
     await call('PATCH', `/maps/${map.id}/fog`, { enabled: true, sight: true });
     if (spec.light) {
@@ -218,6 +226,7 @@ export async function seedExample(ctx, app, { password, pictures = path.join(EXA
       if (door) await call('PATCH', `/maps/${map.id}/walls`, { secret: door.id });
     }
     if (spec.terrain) await call('PATCH', `/maps/${map.id}/terrain`, { add: { points: spec.terrain.map((p) => sq(map, p)) } });
+    for (const area of spec.raised ?? []) await call('PATCH', `/maps/${map.id}/raised`, { add: { points: area.points.map((p) => sq(map, p)), height: area.height } });
   }
 
   log('Links, places and roads');
@@ -261,6 +270,29 @@ export async function seedExample(ctx, app, { password, pictures = path.join(EXA
     const map = await mapNow(m.map);
     const [x, y] = sq(map, m.at);
     await call('POST', `/maps/${map.id}/merchants/${merchantIds[m.name]}`, { x, y });
+  }
+
+  log('Creatures on the maps (hidden from players)');
+  for (const spec of MAPS) {
+    if (!spec.tokens?.length) continue;
+    const map = await mapNow(spec.key);
+    for (const t of spec.tokens) {
+      const c = CREATURES.find((x) => x.name === t.creature);
+      if (!c) throw new Error(`The map "${spec.name}" has a token of "${t.creature}", which isn't a creature.`);
+      const [x, y] = sq(map, [t.x, t.y]);
+      const { text, ac, hp_formula, speed, challenge } = c.stats;
+      await call('POST', `/maps/${map.id}/tokens`, {
+        kind: c.kind, name: c.name, size: c.size, color: c.color, x, y, hidden: true,
+        hp: { current: c.hp_max, max: c.hp_max }, darkvision: c.darkvision, speed: c.speed,
+        stats: { text, ac, hp_formula, speed, challenge }, ...(t.elevation && { elevation: t.elevation }),
+      });
+    }
+  }
+
+  log('Map assets');
+  for (const { svg, ...asset } of ASSETS) {
+    const png = await sharp(Buffer.from(svg)).png().toBuffer();
+    await call('POST', '/map-assets', { ...asset, filename: `${asset.name}.png`, data: png.toString('base64') });
   }
 
   log('Done');

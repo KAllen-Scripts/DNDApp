@@ -77,6 +77,24 @@ test('the example campaign seeds into an empty data folder, all through the API,
     assert.deepEqual(chars.characters.map((c) => [c.name, c.active]), [['Pip Thistlewood', true], ['Corvin Marsh', false]]);
     const wren = (await get(await login('test-mags'), `/campaigns/${cid}/sheet`)).sheet;
     assert.ok(wren.wild_shape.forms.length >= 3);
+    // Companions on the sheets, with SRD stat blocks.
+    assert.deepEqual(wren.companions.map((c) => [c.name, c.kind, c.form.name]), [['Skerry', 'pet', 'Hawk']]);
+    const bran = (await get(await login('test-theo'), `/campaigns/${cid}/sheet`)).sheet;
+    assert.deepEqual(bran.companions.map((c) => [c.name, c.kind, c.form.name]), [['Barley', 'mount', 'Riding Horse']]);
+    assert.ok(bran.companions[0].hp.max > 0);
+
+    // Creatures waiting on the maps, hidden from players; raised areas (heights); one hovering token.
+    const chapel = maps.find((m) => m.name === 'The Drowned Chapel');
+    const sallow = await get(dm, `/campaigns/${cid}/maps/${maps.find((m) => m.name === "Mother Sallow's stilt-house").id}`);
+    assert.ok(sallow.tokens.every((t) => t.hidden));
+    assert.equal(sallow.tokens.find((t) => t.name === 'Fen Lantern').elevation, 10);
+    assert.equal(sallow.raised[0].height, 8);
+    assert.ok((await get(dm, `/campaigns/${cid}/maps/${chapel.id}`)).tokens.some((t) => t.name === 'The Bell-Warden'));
+    assert.equal((await get(dm, `/campaigns/${cid}/maps/${maps.find((m) => m.name === 'Saltreach Harbour').id}`)).raised[0].height, 20);
+    // The DM's own map assets.
+    const assets = (await get(dm, `/campaigns/${cid}/map-assets`)).assets;
+    assert.deepEqual(assets.map((x) => [x.name, x.blocks]).sort(), [['Fenwick punt', 'none'], ['Lobster pots', 'low'], ['Shrine of Saint Aubrel', 'wall']]);
+    assert.ok(assets.every((x) => x.picture && x.width > 1));
 
     // Nothing that happens in play: no sessions, notes, knowledge base or wiki proposals.
     for (const table of ['sessions', 'player_notes', 'kb_records', 'wiki_proposals', 'handouts']) {

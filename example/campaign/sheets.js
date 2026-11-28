@@ -56,6 +56,10 @@ export const SHEETS = {
       { name: 'Moonbeam', prepared: true }, { name: 'Pass without Trace', prepared: true },
     ],
     forms: ['Wolf', 'Brown Bear', 'Dire Wolf', 'Giant Crab'],
+    // Companions on the sheet: `form` is looked up in the SRD like a Wild Shape form; the rest is saved as written.
+    companions: [
+      { name: 'Skerry', kind: 'pet', form: 'Hawk', notes: 'A one-eyed sea hawk that adopted Wren on the cliffs. Not trained: it comes and goes as it likes, and steals fish.' },
+    ],
   },
 
   theo: {
@@ -99,6 +103,9 @@ export const SHEETS = {
       { name: "Explorer's pack", kind: 'gear', text: 'Backpack, bedroll, mess kit, tinderbox, 10 torches, 10 days of rations, waterskin, 50 feet of hempen rope.', weight: 59 },
       { name: 'Insignia of rank', kind: 'other', text: 'A Coast Guard sergeant\'s brass gull, kept in a pocket rather than worn.' },
       { name: 'Dice set', kind: 'tool' },
+    ],
+    companions: [
+      { name: 'Barley', kind: 'mount', form: 'Riding Horse', notes: 'An old grey cob, steady and stubborn, bought in Varrowgate. Stabled at the Brined Eel for 5 sp a week.' },
     ],
   },
 
