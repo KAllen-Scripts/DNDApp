@@ -88,7 +88,7 @@ DNDApp/
                   settings.js (a campaign's settings: the weight rule, the rules edition, attacks from the map), calendar.js (the
                            campaign's calendar), level-up.js (levelling up), spell-slots.js (spending and giving back slots),
                   class-traits.js and subclass-traits.js (every class and subclass feature with a summary and how the sheet handles it),
-                  feats.js (feats that change the sheet's numbers or rolls), attack-extras.js (what class features add to an attack
+                  feats.js (feats that change the sheet's numbers or rolls), flight.js (what gives a character a flying speed: wings, items, the Fly spell), attack-extras.js (what class features add to an attack
                            or spell: Weapon Mastery, Sneak Attack, Smite, Rage...), item-names.js (names the Inventory suggests),
                   bestiary.js (the DM's creatures: a kind of creature or a person, type and challenge),
                   attacks.js (attacks and area spells from the map: a sheet's and a stat block's actions and spells, the DM's own (custom), defenses, advantage, rolling, the log players get) with attack-riders.js (extra damage on a hit, like Sneak Attack) and spell-effects.js (what a spell does besides damage: conditions, how long it lasts, difficult terrain, targets; spells in play on a map and how they end),

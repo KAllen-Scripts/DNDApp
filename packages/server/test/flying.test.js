@@ -30,7 +30,7 @@ test('fly speeds: the Fly box, else the sheet (race, Wild Shape form) or the sta
     assert.equal((await tok(sam.id, t.sam.token)).fly_speed, null, 'no sheet: no flying');
     const sheet = (await t.request('GET', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token })).json();
     await t.request('PUT', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token, body: { sheet: { ...sheet.sheet, race: 'Aarakocra' }, version: sheet.version } });
-    assert.equal((await tok(sam.id, t.sam.token)).fly_speed, 50, "an aarakocra's wings");
+    assert.equal((await tok(sam.id, t.sam.token)).fly_speed, 30, "an aarakocra's wings: its walking speed");
     // The Fly spell: a player sets their own Fly box; 0 grounds them.
     await t.request('PATCH', `${base}/tokens/${sam.id}`, { as: t.sam.token, body: { fly: 60 } });
     assert.equal((await tok(sam.id, t.sam.token)).fly_speed, 60);
