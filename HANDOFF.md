@@ -180,8 +180,15 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-28: Flying
+- Kenny asked for flying for player characters, enemies and companions. Every token has a flying speed (the token bar's Fly box, else the sheet's race or Wild Shape form, else the stat block) and an optional highest height (Max, the DM's). Up above 0 with a flying speed, a token flies over walls, obstacles and closed doors it's higher than (Map settings → Flying sets the wall height, 10 ft by default), but not under a roof: Edit map's new **Roof** tool, the map's **Ceiling**, and the map creator's **Roof** tool (U) keep flyers below them and stop them crossing the walls beneath. A flyer keeps its height above the ground as it moves, moves at its flying speed in a fight, and pays for flying up or down. Shared rules in `shared/src/map-height.js` (`moveBlocked`, `highestElevation`, `flyingElevation`), `PATCH .../roofs`, design `roofs`. Design in docs/spec/maps.md "Flying". Tests: server `flying.test.js`, shared `map-flying.test.js`, web `map-flying.test.js` and the creator's roof tool.
+- Fixed on the way: four creator tests failed on Windows with EPERM because the drawing worker's sharp turned libvips' file cache back on; `maps/design-draw.js` turns it off (regression test in `creator.test.js`).
+
 ### 2026-11-28: The example seed covers newer features
 - `example/campaign` + `src/example/seed.js`: Wren has a pet (Skerry, Hawk) and Bran a mount (Barley, Riding Horse) as sheet companions; hidden creature tokens wait on the Drowned Chapel, the Gull Steps and Mother Sallow's map (a Fen Lantern hovering at elevation 10); raised areas (heights) on the harbour, Fenwick and the stilt-house; three DM map assets (SVG turned into PNG). example.test.js checks them. To see it, a fresh `data-example/`.
+
+### 2026-11-28: Summons land on the character's side of a wall
+- Kenny's Bag of Tricks giant rat landed outside the room, behind a wall from his character: companions and summons went one square right regardless of walls. Now `spotBeside` (shared/map.js) picks the nearest free square with no wall in between (also for the map's own Companion button). Regression test in server/test/item-actions.test.js.
 
 ### 2026-11-27: Restart script checks the tunnel
 - The site showed Cloudflare Error 1033: the PC's `cloudflared` service was stopped and on Manual (from phone hosting), and nothing noticed. `scripts/restart-server.js` now checks the service after starting and prints the admin fix if it's off; its wait for the server is now 60 s (a slow start got a false "didn't answer"). Gotcha added; docs/hosting.md corrected.

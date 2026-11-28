@@ -9,7 +9,7 @@
  * the server decides where a token really ends up.
  */
 import { api, listen, fileUrl, storage, LoggedOut } from '../page/api.js';
-import { TOKEN_KIND_NAMES, TOKEN_SIZE_NAMES, CONDITIONS, playersMap, snapToken, tokenPx, formatDistance, fogRect, healthOf, snapWallPoint, LIGHT_PRESETS, pathCost, pointInPolygon, inTemplate, snapTemplatePoint, groundAt, tokenTall, bridgeAt, isUnder, isPinMap, snapRoadPoint, parentOf, wallBetween } from '/shared/map.js';
+import { TOKEN_KIND_NAMES, TOKEN_SIZE_NAMES, CONDITIONS, playersMap, snapToken, tokenPx, formatDistance, fogRect, healthOf, snapWallPoint, LIGHT_PRESETS, pathCost, pointInPolygon, inTemplate, snapTemplatePoint, groundAt, tokenTall, bridgeAt, isUnder, isPinMap, snapRoadPoint, parentOf, moveBlocked, isFlying, highestElevation, fallsNow } from '/shared/map.js';
 import { nav as wikiNav } from '../wiki/data.js';
 import { renderWikiLayers, initWikiLayers } from './wiki-layers.js';
 import { PICK_KEY, SHOW_GRID_KEY, SHOW_WALLS_KEY, base, downloadUvtt, report, state, status } from './state.js';
@@ -26,7 +26,7 @@ import { clockDialog, journeyText, onClock, renderClock, renderRoutes, roadMode,
 import { PIN_PX, followMyCharacter, myCharacterMap, partyDialog, pinFan, travelControls } from './world.js';
 import { $, h, readBase64 } from '../page/dom.js';
 import { fog, queueFog, renderFog, renderFogTools } from './fog.js';
-import { aiGuesses, areaMiddle, climbs, doorAt, doorControls, lights, raised, raisedControls, raisedDown, raisedHeight, raisedMove, raisedShown, raisedUp, renderTerrain, renderWallDraft, renderWalls, selectDoor, selectedArea, selectRaised, terrain, toggleDoor, walls, wallsDraftDialog, wallUp } from './walls.js';
+import { aiGuesses, areaMiddle, climbs, doorAt, doorControls, lights, raised, raisedControls, raisedDown, raisedHeight, raisedMove, raisedShown, raisedUp, renderTerrain, renderWallDraft, renderWalls, roofHeight, roofs, selectDoor, selectedArea, selectRaised, terrain, toggleDoor, walls, wallsDraftDialog, wallUp } from './walls.js';
 import { dropPin, myPins, pinControls, pinMove, pinUp, renderPins, renderPinTool } from './pins.js';
 import { finishStroke, onSignal, ping, renderSignals } from './signals.js';
 import { placeMeasure, renderMeasureTools, renderRuler, rulerPoint } from './ruler.js';
@@ -403,6 +403,8 @@ function heightBadge(map, t, x, y) {
   const deck = t.under && bridgeAt(map, x ?? t.x, y ?? t.y);
   if (deck) return h('span', { class: 'token-up under', title: `Under the bridge (${deck.height} ft up)` }, up ? `under ${up > 0 ? '↑' : '↓'}${Math.abs(up)}` : 'under');
   if (!up) return null;
+  // A flyer knocked prone, incapacitated or held still falls unless it can hover (5e): the DM's to move down.
+  if (fallsNow(t)) return h('span', { class: 'token-up falls', title: `${Math.abs(up)} ft up and can't stay up (prone, incapacitated or held): it falls unless it can hover or magic holds it up` }, `↑${Math.abs(up)} falls!`);
   return h('span', { class: 'token-up', title: `${Math.abs(up)} ft ${up > 0 ? 'up' : 'down'}` }, `${up > 0 ? '↑' : '↓'}${Math.abs(up)}`);
 }
 
@@ -568,6 +570,28 @@ function heightInputs(token) {
     const n = Number(up.value || 0);
     if (Number.isFinite(n)) patchToken(token, { elevation: Math.max(-1000, Math.min(1000, n)) });
   });
+  // How high a player can go: its highest, or up to a roof over it (the DM can put it anywhere).
+  const top = state.canEdit ? null : highestElevation(state.current, token);
+  if (top != null) {
+    up.max = String(top);
+    up.title += `. It can go up to ${top} ft here.`;
+  }
+  // Its flying speed (owner, 2026-11-28): empty for its sheet's, form's or stat block's; 0 for none. A player sets their
+  // own (the Fly spell); how high it can fly is the DM's (and a player's for their companions and summons).
+  const fly = h('input', { type: 'number', min: 0, max: 10000, step: 5, class: 'map-num', value: token.fly ?? '', placeholder: String(token.fly_speed ?? 0), 'aria-label': 'Flying speed in feet', title: "Its flying speed, in feet (empty: its sheet's, Wild Shape form's or stat block's; 0: it can't fly). Up above 0 with a flying speed, it flies over walls it's higher than, but not under a roof." });
+  fly.addEventListener('change', () => {
+    const v = fly.value.trim();
+    const n = Number(v);
+    if (v && (!Number.isFinite(n) || n < 0)) return;
+    patchToken(token, { fly: v ? Math.min(10000, n) : null });
+  });
+  const maxUp = state.canEdit || token.kind === 'companion' ? h('input', { type: 'number', min: 0, max: 1000, step: 5, class: 'map-num', value: token.fly_max ?? '', placeholder: 'any', 'aria-label': 'Highest it can fly, in feet', title: 'How high above the ground it can fly, in feet (empty: no limit)' }) : null;
+  maxUp?.addEventListener('change', () => {
+    const v = maxUp.value.trim();
+    const n = Number(v);
+    if (v && (!Number.isFinite(n) || n < 0)) return;
+    patchToken(token, { fly_max: v ? Math.min(1000, n) : null });
+  });
   // On a bridge or under it (it changes by itself as the token walks; this is for putting it right).
   const deck = bridgeAt(state.current, token.x, token.y);
   const under = deck ? h('input', { type: 'checkbox', 'data-token-under': '', onchange: (e) => patchToken(token, { under: e.target.checked }) }) : null;
@@ -575,6 +599,8 @@ function heightInputs(token) {
   return [
     h('label', { class: 'map-check small' }, 'Tall ', tall, ' ft'),
     h('label', { class: 'map-check small' }, 'Up ', up, ' ft'),
+    h('label', { class: 'map-check small' }, 'Fly ', fly, ' ft'),
+    maxUp ? h('label', { class: 'map-check small' }, 'Max ', maxUp, ' ft') : null,
     under ? h('label', { class: 'map-check small', title: `Walking under the bridge (${deck.height} ft up) rather than on it` }, under, ' Under the bridge') : null,
   ].filter(Boolean);
 }
@@ -911,7 +937,7 @@ function viewDown(e) {
   if (raisedDown(e)) return;
   // Place: a click puts a place there, a drag an area (map/places.js).
   if (state.wallMode === 'place' && !state.pointers.size && !state.placeDraw) return placeStart(e, toImage(e.clientX, e.clientY));
-  if ((state.wallMode === 'difficult' || state.wallMode === 'raised') && !state.pointers.size && !state.terrainDraw) {
+  if ((state.wallMode === 'difficult' || state.wallMode === 'raised' || state.wallMode === 'roof') && !state.pointers.size && !state.terrainDraw) {
     const at = toImage(e.clientX, e.clientY);
     state.terrainDraw = { pointer: e.pointerId, a: at, b: at };
     return;
@@ -1051,6 +1077,14 @@ function viewUp(e) {
       if (r.w > 0 && r.h > 0) raised({ add: { points, height: raisedHeight(), ...($('#map-raised-new-bridge')?.checked && { bridge: true }) } });
       return;
     }
+    if (state.wallMode === 'roof') {
+      // A click on a roof gives it the box's height; a drag makes a new one.
+      const click = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) * state.view.k < 4;
+      const hit = click && (state.current.roofs ?? []).findLast((x) => pointInPolygon(d.a.x, d.a.y, x.points));
+      if (hit) return roofs({ set: { id: hit.id, height: roofHeight() } });
+      if (!click && r.w > 0 && r.h > 0) roofs({ add: { points, height: roofHeight() } });
+      return;
+    }
     if (r.w > 0 && r.h > 0) terrain({ add: { points } });
     return;
   }
@@ -1120,6 +1154,10 @@ function tokenMove(e) {
   // Climbing (a ladder, or up or down a height with no stairs): 1 extra foot per foot, unless it climbs or flies.
   if (cost?.climb) distance += token.climber || token.elevation > 0 ? ` · climbs ${cost.climb} ft (free)` : ` · climbs ${cost.climb} ft${cost.wall ? ', no ladder or stairs' : ''}`;
   if (cost?.under) distance += ' · under the bridge';
+  // Flying (owner, 2026-11-28): over walls it's higher than; a player sees when one's still in the way.
+  if (isFlying(token)) distance += ` · flying ${token.elevation} ft up`;
+  const route = [drag.start, ...drag.waypoints, end];
+  if (!state.canEdit && route.some((p, i) => i > 0 && moveBlocked(map, route[i - 1], p, token))) distance += ' · a wall in the way';
   // In a fight: how much of its speed it has used this turn.
   const entry = map.combat?.entries.find((x) => x.id === token.id);
   const over = !!(entry && token.move_speed && entry.moved + cost.value > token.move_speed);
@@ -1161,11 +1199,11 @@ async function tokenUp(e) {
   const end = snapToken(map, token, drag.x, drag.y);
   // A player can't go through a wall (the server says no): back it goes, before anything is drawn there.
   const route = [drag.start, ...drag.waypoints, end];
-  if (!state.canEdit && route.some((p, i) => i > 0 && wallBetween(map, route[i - 1], p))) {
+  if (!state.canEdit && route.some((p, i) => i > 0 && moveBlocked(map, route[i - 1], p, token))) {
     Object.assign(token, drag.start);
     renderTokens();
     queueFog();
-    return report(new Error("There's a wall in the way."));
+    return report(new Error(isFlying(token) ? "There's a wall in the way: fly higher, or there's a roof over it." : "There's a wall in the way."));
   }
   // Show the token where it will land straight away; a player's fog waits for the server to take the move.
   if (!state.canEdit) state.landing = { id: token.id, ...drag.start };

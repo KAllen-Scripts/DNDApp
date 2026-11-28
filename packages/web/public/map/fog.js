@@ -5,7 +5,7 @@
  */
 import { base, report, state } from './state.js';
 import { $ } from '../page/dom.js';
-import { fogMask, fogRect, isPinMap, playerFogMask, snapToken, wallBetween } from '/shared/map.js';
+import { fogMask, fogRect, isPinMap, playerFogMask, snapToken, moveBlocked } from '/shared/map.js';
 import { onMap, svgEl } from './map.js';
 import { renderTerrain } from './walls.js';
 import { api } from '../page/api.js';
@@ -102,7 +102,7 @@ function fogView(map) {
   if (!token) return map;
   const end = snapToken(map, token, drag.x, drag.y);
   const legs = [drag.start, ...drag.waypoints, end];
-  if (legs.some((p, i) => i > 0 && wallBetween(map, legs[i - 1], p))) return map;
+  if (legs.some((p, i) => i > 0 && moveBlocked(map, legs[i - 1], p, token))) return map;
   return { ...map, tokens: map.tokens.map((t) => (t.id === token.id ? { ...t, x: end.x, y: end.y } : t)) };
 }
 

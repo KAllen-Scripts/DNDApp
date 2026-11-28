@@ -12,6 +12,7 @@ import { setup, createFakeLLM, terrain } from './helpers.js';
 import { emptySheet } from '@dndapp/shared/sheet.js';
 import { addToInventory } from '@dndapp/shared/gear.js';
 import { knownItem } from '@dndapp/shared/item-actions.js';
+import { wallBetween } from '@dndapp/shared/map.js';
 
 const readOut = () => ({
   readable: true, kind: 'battle', name: 'Cave', description: 'A cave.', grid: { visible: true, columns: 20, rows: 14 },
@@ -135,6 +136,29 @@ test('regression: a Bag of Tricks creature\'s message says where it went (Compan
     out = (await use(t, { id: bag.id, action: 'pull' })).json();
     assert.ok(out.placed);
     assert.match(out.message, new RegExp(`in your Companions tab, and on ${out.placed.map_name} next to your character`));
+  } finally {
+    await t.cleanup();
+  }
+});
+
+// Kenny (2026-11-28): a giant rat from the bag landed on the far side of a wall from his character, outside the room.
+test('regression: a Bag of Tricks creature lands beside the character on their side of a wall, not through it', async () => {
+  const t = await setup({ llm: createFakeLLM({ structured: () => readOut() }) });
+  try {
+    const { map, base, thorin } = await cave(t);
+    // A wall right along Thorin's right-hand side (the old spot was one square right, through it).
+    await t.request('PATCH', `${base}/walls`, { body: { add: { x1: 70, y1: 0, x2: 70, y2: 490 } } });
+    const [bag] = withItems(t, ['Bag of Tricks (Gray)']);
+    const dice = mock.method(crypto, 'randomInt', (min) => min + 1); // a 2 on the d8: a giant rat, as Kenny's was
+    const out = await use(t, { id: bag.id, action: 'pull' }).then((r) => r.json()).finally(() => dice.mock.restore());
+    assert.equal(out.summoned[0], 'Giant Rat');
+    assert.ok(out.placed);
+    const m = t.maps.get(t.campaign.id, map.id);
+    const token = m.tokens.find((x) => x.companion === out.sheet.companions[0].id);
+    const me = m.tokens.find((x) => x.id === thorin.id);
+    assert.ok(token.x < 70, `on Thorin's side of the wall (x ${token.x})`);
+    assert.ok(!wallBetween(m, me, token), 'no wall between them');
+    assert.ok(Math.hypot(token.x - me.x, token.y - me.y) <= 35 * 1.5, 'next to Thorin');
   } finally {
     await t.cleanup();
   }

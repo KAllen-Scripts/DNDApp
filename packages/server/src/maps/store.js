@@ -13,9 +13,9 @@
  */
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { MAX_CLIMBS, MAX_RAISED, MAX_LIGHTS, MAX_LINKS, MAX_TERRAIN, MAX_WALLS, normalizeMap, normalizePins, blockingWalls, shownTo, placeRevealedTo, canSee, canSeeToken, doorKnown, parseHeight, healthOf, ownToken, speedFromText, hasClimbSpeed, stepTurn } from '@dndapp/shared/map.js';
+import { MAX_CLIMBS, MAX_RAISED, MAX_ROOFS, MAX_LIGHTS, MAX_LINKS, MAX_TERRAIN, MAX_WALLS, normalizeMap, normalizePins, blockingWalls, shownTo, placeRevealedTo, canSee, canSeeToken, doorKnown, parseHeight, healthOf, ownToken, speedFromText, hasClimbSpeed, flyFromText, flyMaxFromText, hoverFromText, stepTurn } from '@dndapp/shared/map.js';
 import { DESIGN_CELL, designToMap } from '@dndapp/shared/map-design.js';
-import { computeSheet } from '@dndapp/shared/sheet.js';
+import { computeSheet, raceFlySpeed } from '@dndapp/shared/sheet.js';
 import { activeForm, formHasHp, setFormHp } from '@dndapp/shared/wild-shape.js';
 import { companionTokenStats, setCompanionHp } from '@dndapp/shared/companions.js';
 import { attackLogFor } from '@dndapp/shared/attacks.js';
@@ -88,6 +88,8 @@ export function applyDesign(m, design, cell = DESIGN_CELL) {
   m.climbs = [...ownClimbs, ...g.climbs.slice(0, Math.max(0, MAX_CLIMBS - ownClimbs.length)).map((c) => ({ ...c, id: newTokenId(), source: 'creator' }))];
   const ownRaised = (m.raised ?? []).filter((r) => r.source !== 'creator');
   m.raised = [...ownRaised, ...g.raised.slice(0, Math.max(0, MAX_RAISED - ownRaised.length)).map((r) => ({ ...r, id: newTokenId(), source: 'creator' }))];
+  const ownRoofs = (m.roofs ?? []).filter((r) => r.source !== 'creator');
+  m.roofs = [...ownRoofs, ...g.roofs.slice(0, Math.max(0, MAX_ROOFS - ownRoofs.length)).map((r) => ({ ...r, id: newTokenId(), source: 'creator' }))];
   m.grid = g.grid;
   // A scale the DM set on the map stays (owner, 2026-10-16); a new map gets 5 ft squares.
   if (!m.scale?.distance) m.scale = g.scale;
@@ -344,6 +346,20 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
         }
         return hasClimbSpeed(t.stats?.speed);
       };
+      // Its flying speed (feet; null: it can't fly): the DM's or its player's Fly box, else its Wild Shape form's or its
+      // race's (a player character), else its stat block's (a companion kept on a sheet, its sheet's).
+      const flyOf = (t) => {
+        if (t.fly != null) return t.fly || null;
+        if (t.kind === 'pc' && t.user_id != null) {
+          const l = linked(t);
+          if (!l) return null;
+          const form = activeForm(l.sheet);
+          return form ? form.speed.fly || null : raceFlySpeed(l.sheet.race, Number(l.calc.values.speed) || 30);
+        }
+        return flyFromText((fromSheet(t).stats ?? t.stats)?.speed);
+      };
+      // How high it can fly (feet above the ground): what the DM set, else its stat block's; null for no limit.
+      const flyMaxOf = (t) => t.fly_max ?? flyMaxFromText((fromSheet(t).stats ?? t.stats)?.speed);
       // How tall a player character is from its sheet's Height (null: the token's own height or its size's; see tokenTall).
       const tallOf = (t) => (t.height == null && t.kind === 'pc' && linked(t) ? parseHeight(linked(t).sheet.height) : null);
       // A player character with a saved sheet has the sheet's hit points (current and maximum), or
@@ -374,7 +390,13 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
       const out = {
         ...map,
         // The picture's file name stays on the server; `picture` is its key.
-        tokens: map.tokens.map(({ art: _art, ...t }) => ({ ...t, ...nameOf(t), ...hpOf(t), ...fromSheet(t), picture: picture({ ...t, art: _art }), move_speed: moveSpeed(t), tall: tallOf(t), climber: climberOf(t) })),
+        tokens: map.tokens.map(({ art: _art, ...t }) => {
+          const fly_speed = flyOf(t);
+          // Flying, it moves at its flying speed in a fight (owner, 2026-11-28); the DM's speed is its walking speed.
+          const walk = moveSpeed(t);
+          const move_speed = fly_speed && (t.elevation ?? 0) > 0 ? fly_speed : walk;
+          return { ...t, ...nameOf(t), ...hpOf(t), ...fromSheet(t), picture: picture({ ...t, art: _art }), move_speed, walk_speed: walk, tall: tallOf(t), climber: climberOf(t), fly_speed, fly_max: flyMaxOf(t), hover: hoverFromText((fromSheet(t).stats ?? t.stats)?.speed) };
+        }),
         links: links.map(({ target: m, ...l }) => ({ ...l, to_name: m?.name ?? null })),
         places: places.map(({ target: m, ...p }) => ({ ...p, to_name: m?.name ?? null })),
       };
@@ -405,6 +427,8 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
         ],
         // Raised areas (roofs, wall-walks, cliffs), so their page works out where it can't see over them.
         raised: map.raised.map(({ points, height, bridge }) => ({ points, height, ...(bridge && { bridge }) })),
+        // Roofs, so their page can say where a flyer can't go over the walls.
+        roofs: map.roofs.map(({ points, height }) => ({ points, height })),
         // Stairs and ladders, so their page can say what a move costs while it's dragged.
         climbs: map.climbs.map(({ kind, x1, y1, x2, y2 }) => ({ kind, x1, y1, x2, y2 })),
         // Difficult terrain where they can see any of it.

@@ -9,8 +9,8 @@
  * Positions are in the map image's own pixels; a token's x/y is its centre.
  */
 import { normalizeDesign } from './map-design.js';
-import { MAX_HEIGHT_FT, normalizeClimbs, normalizeRaised } from './map-height.js';
-import { normalizeWalls, pointInPolygon } from './map-sight.js';
+import { MAX_HEIGHT_FT, WALL_HEIGHT_FT, normalizeClimbs, normalizeRaised, normalizeRoofs } from './map-height.js';
+import { normalizeWalls, pointInPolygon, wallBetween } from './map-sight.js';
 import { normalizeEncounters, normalizeJourney, normalizePlaces, normalizeRoads } from './map-world.js';
 export * from './map-world.js';
 export * from './map-sight.js';
@@ -130,6 +130,10 @@ export function normalizeToken(t = {}, map) {
     height: t.height == null ? null : round(num(t.height, { min: 0.5, max: MAX_HEIGHT_FT, fallback: 6 }), 1),
     // Feet above the ground under it (flying, climbing, levitating); 0 standing on it.
     elevation: round(num(t.elevation, { min: -MAX_HEIGHT_FT, max: MAX_HEIGHT_FT, fallback: 0 }), 1),
+    // Flying speed in feet when set by hand (the Fly spell, a homebrew flyer); null for its sheet's, form's or stat block's (0: it can't fly).
+    fly: num(t.fly, { min: 0, max: 10_000, fallback: null }),
+    // How high it can fly (feet above the ground) when set by hand; null for its stat block's, or no limit.
+    fly_max: t.fly_max == null ? null : round(num(t.fly_max, { min: 0, max: MAX_HEIGHT_FT, fallback: 0 }), 1),
     // Under a bridge rather than on it, where it stands in one (owner, 2026-10-18); set as it moves (see levelWalker).
     under: t.under === true,
     // A picture the DM gave an NPC, enemy or companion (a player character shows its player's own token picture instead).
@@ -374,6 +378,12 @@ export function normalizeMap(input = {}) {
     terrain: normalizeTerrain(m.terrain, image),
     raised: normalizeRaised(m.raised, image),
     climbs: normalizeClimbs(m.climbs, image),
+    // Roofs and ceilings (feet above the ground): flyers can't go over the walls under them (see moveBlocked).
+    roofs: normalizeRoofs(m.roofs, image),
+    // A ceiling over the whole map (a dungeon, a cave), in feet; null for open sky outside the roofs.
+    ceiling: m.ceiling == null ? null : round(num(m.ceiling, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1),
+    // How tall its walls are (feet) for flyers going over them; null: WALL_HEIGHT_FT.
+    wall_height: m.wall_height == null ? null : round(num(m.wall_height, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1),
     // The AI drafting walls from the picture (the DM's; players never get it).
     wall_draft: {
       status: pick(m.wall_draft?.status, ['', 'pending', 'done', 'failed'], ''),
@@ -614,6 +624,33 @@ export function snapToken(map, token, x, y) {
     y = snap(y, gy, height);
   }
   return { x: round(Math.min(width, Math.max(0, x)), 2), y: round(Math.min(height, Math.max(0, y)), 2) };
+}
+
+/**
+ * Where a new token goes beside another one (a summon from Bag of Tricks, a
+ * companion put on the map): the nearest square around it, on the map, with
+ * no wall or closed door between them (so not behind a wall or outside a
+ * room's outer walls), free of other tokens if one is. Squares straight to
+ * the side come before diagonals; up to three squares out. If there's no
+ * such square, on the token itself. Returns { x, y }, snapped like a drop.
+ */
+export function spotBeside(map, beside, token = { size: 1 }) {
+  const step = (tokenPx(map, beside) + tokenPx(map, token)) / 2;
+  const g = squarePx(map);
+  const centre = { x: beside.x, y: beside.y };
+  const taken = (p) => (map.tokens ?? []).some((t) => t.id !== token.id && Math.hypot(t.x - p.x, t.y - p.y) < (tokenPx(map, t) + tokenPx(map, token)) / 2 - 0.5);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  let clear = null;
+  for (let ring = 0; ring < 3; ring++) {
+    for (const [dx, dy] of dirs) {
+      const d = step + ring * g;
+      const p = snapToken(map, token, beside.x + dx * d, beside.y + dy * d);
+      if (Math.hypot(p.x - centre.x, p.y - centre.y) < 0.5 || wallBetween(map, centre, p)) continue;
+      if (!taken(p)) return p;
+      clear ??= p;
+    }
+  }
+  return clear ?? snapToken(map, token, beside.x, beside.y);
 }
 
 /** How far one image pixel is on this map, in the scale's unit, or null if there's no scale. */
