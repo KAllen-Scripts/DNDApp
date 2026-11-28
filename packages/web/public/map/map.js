@@ -9,7 +9,7 @@
  * the server decides where a token really ends up.
  */
 import { api, listen, fileUrl, storage, LoggedOut } from '../page/api.js';
-import { TOKEN_KIND_NAMES, TOKEN_SIZE_NAMES, CONDITIONS, playersMap, snapToken, tokenPx, formatDistance, fogRect, healthOf, snapWallPoint, LIGHT_PRESETS, pathCost, pointInPolygon, inTemplate, snapTemplatePoint, groundAt, tokenTall, bridgeAt, isUnder, isPinMap, snapRoadPoint, parentOf, moveBlocked, isFlying, highestElevation, fallsNow } from '/shared/map.js';
+import { TOKEN_KIND_NAMES, TOKEN_SIZE_NAMES, CONDITIONS, playersMap, snapToken, tokenPx, formatDistance, fogRect, healthOf, snapWallPoint, LIGHT_PRESETS, pathCost, pointInPolygon, inTemplate, snapTemplatePoint, groundAt, tokenTall, bridgeAt, isUnder, isPinMap, snapRoadPoint, parentOf, moveBlocked, isFlying, highestElevation, fallsNow, pxPerUnit, roofAt, squarePx } from '/shared/map.js';
 import { nav as wikiNav } from '../wiki/data.js';
 import { renderWikiLayers, initWikiLayers } from './wiki-layers.js';
 import { PICK_KEY, SHOW_GRID_KEY, base, downloadUvtt, report, state, status } from './state.js';
@@ -27,6 +27,8 @@ import { PIN_PX, followMyCharacter, myCharacterMap, partyDialog, pinFan, travelC
 import { $, h, readBase64 } from '../page/dom.js';
 import { fog, queueFog, renderFog, renderFogTools } from './fog.js';
 import { initMarkers } from './markers.js';
+import { initLighting, renderLighting } from './lighting.js';
+import { redrawRoofs } from './roofs.js';
 import { aiGuesses, areaMiddle, climbs, doorAt, doorControls, lights, raised, raisedControls, raisedDown, raisedHeight, raisedMove, raisedShown, raisedUp, renderTerrain, renderWallDraft, renderWalls, roofHeight, roofs, selectDoor, selectedArea, selectRaised, terrain, toggleDoor, walls, wallsDraftDialog, wallUp } from './walls.js';
 import { dropPin, myPins, pinControls, pinMove, pinUp, renderPins, renderPinTool } from './pins.js';
 import { finishStroke, onSignal, ping, renderSignals } from './signals.js';
@@ -347,6 +349,8 @@ export function setEditing(on) {
   setTool({});
   if (!state.editing) Object.assign(state, { selectedRaised: null, selectedDoor: null });
   renderFogTools();
+  renderLighting();
+  redrawRoofs();
   if (state.current) {
     renderWalls();
     renderTerrain();
@@ -441,6 +445,13 @@ export function renderTokens() {
       t.merchant ? h('span', { class: 'token-shop', 'aria-hidden': 'true' }, '⚖') : null,
       heightBadge(map, t, x, y));
       el.style.cssText = `left:${x - d / 2}px;top:${y - d / 2}px;width:${d}px;height:${d}px;--token:${t.color};font-size:${d * 0.38}px`;
+      // Up in the air (flying, climbing): its shadow falls further off the higher it is; above a roof it's drawn over it.
+      if (!pins && t.elevation > 0) {
+        el.classList.add('aloft');
+        el.style.setProperty('--lift', `${Math.round(Math.min(t.elevation * pxPerUnit(map) * 0.3, squarePx(map) * 1.2, d * 1.5) * 10) / 10}px`);
+      }
+      const roof = !pins && map.roofs?.length ? roofAt({ ...map, ceiling: null }, x, y) : null;
+      if (roof != null && tokenElevation(map, t, x, y) >= roof) el.classList.add('over-roof');
       const spread = !dragging && fan.get(t.id);
       if (spread) el.style.cssText += `;--fan-x:${spread.dx}px;--fan-y:${spread.dy}px`;
       el.addEventListener('pointerdown', (e) => tokenDown(e, t));
@@ -1082,8 +1093,9 @@ function viewUp(e) {
       // A click on a roof gives it the box's height; a drag makes a new one.
       const click = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) * state.view.k < 4;
       const hit = click && (state.current.roofs ?? []).findLast((x) => pointInPolygon(d.a.x, d.a.y, x.points));
-      if (hit) return roofs({ set: { id: hit.id, height: roofHeight() } });
-      if (!click && r.w > 0 && r.h > 0) roofs({ add: { points, height: roofHeight() } });
+      const material = $('#map-roof-material')?.value || 'thatch';
+      if (hit) return roofs({ set: { id: hit.id, height: roofHeight(), material } });
+      if (!click && r.w > 0 && r.h > 0) roofs({ add: { points, height: roofHeight(), material } });
       return;
     }
     if (r.w > 0 && r.h > 0) terrain({ add: { points } });
@@ -1287,10 +1299,12 @@ export function initMapActions() {
   $('#map-fit').addEventListener('click', fit);
   $('#map-north').addEventListener('click', northUp);
   initMapFull();
+  initLighting();
   initMarkers(() => {
     if (!state.current) return;
     renderWalls();
     renderTerrain();
+    redrawRoofs();
   });
   const showGrid = $('#map-show-grid');
   showGrid.checked = storage.get(SHOW_GRID_KEY) === '1';

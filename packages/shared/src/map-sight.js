@@ -302,7 +302,14 @@ const LIT_CACHE_LIGHTS = 1000;
  * Where light falls: one polygon per light (placed, or carried by a
  * token), out to the end of its dim light and cut off by walls.
  */
-export function litAreas(map) {
+export const litAreas = (map) => lightPolygons(map).map((l) => l.points);
+
+/**
+ * Each light with where it falls: [{ x, y, bright, dim, points }] (placed
+ * lights, then those tokens carry), for drawing it as light (the page's
+ * lighting.js). Lights walled in on every side are left out.
+ */
+export function lightPolygons(map) {
   const k = pxPerUnit(map);
   const sources = [...(map.lights ?? []), ...map.tokens.filter((t) => t.light).map((t) => ({ x: t.x, y: t.y, ...t.light }))];
   if (!sources.length) return [];
@@ -322,7 +329,7 @@ export function litAreas(map) {
       if (known.size >= LIT_CACHE_LIGHTS) known.delete(known.keys().next().value);
       known.set(key, poly);
     }
-    if (poly.length >= 3) out.push(poly);
+    if (poly.length >= 3) out.push({ x: l.x, y: l.y, bright: l.bright, dim: l.dim, points: poly });
   }
   return out;
 }

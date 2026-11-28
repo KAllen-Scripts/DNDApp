@@ -424,6 +424,7 @@
         <button class="ghost" id="map-raised-accept" hidden title="Keep every height the AI guessed as it is">Accept all</button>
         <button class="ghost" data-wall-mode="roof" aria-pressed="false" title="Drag over a building, a cave or a covered hall to put a roof over it, the height in the box above the ground. Flyers under it go no higher and can't fly over the walls under it. Click a roof to give it the box's height">Roof</button>
         <label class="map-check small" title="How high a new roof is, in feet above the ground (its underside)"><input type="number" id="map-roof-height" value="10" min="1" max="1000" step="1" class="map-num"> ft</label>
+        <select id="map-roof-material" aria-label="Roof made of" title="What the roof looks like in play (a click on a roof gives it this and the box's height)"><option value="thatch">Thatch</option><option value="shingle">Wooden shingles</option><option value="slate">Slate</option><option value="tile">Clay tiles</option><option value="stone">Stone</option></select>
         <button class="ghost" data-wall-mode="stairs" aria-pressed="false" title="Drag up a flight of stairs, steps or a ramp, from the bottom to the top. Going between heights there costs no extra movement">Stairs</button>
         <button class="ghost" data-wall-mode="ladder" aria-pressed="false" title="Drag up a ladder, from the bottom to the top. Going up or down it is climbing: each foot costs 1 extra foot of movement (free with a climbing speed)">Ladder</button>
         <button class="ghost" data-wall-mode="link" aria-pressed="false" title="Click the map to put stairs or a door to another map there">Link</button>
@@ -445,6 +446,11 @@
         <div id="map-stage" class="map-stage" hidden>
           <img id="map-image" alt="" draggable="false">
           <svg id="map-grid" class="map-grid" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <!-- How the map looks in play (lighting.js, shadows.js): height shadows, night, darkvision's grey, the lights' glow. -->
+          <canvas id="map-shade" class="map-look map-shade" aria-hidden="true" hidden></canvas>
+          <canvas id="map-dark" class="map-look map-dark" aria-hidden="true" hidden></canvas>
+          <canvas id="map-grey" class="map-look map-grey" aria-hidden="true" hidden></canvas>
+          <canvas id="map-glow" class="map-look map-glow" aria-hidden="true" hidden></canvas>
           <svg id="map-terrain" class="map-terrain" preserveAspectRatio="none" aria-hidden="true"></svg>
           <canvas id="map-fog-canvas" class="map-fog" aria-hidden="true"></canvas>
           <svg id="map-fog" class="map-fog" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -452,6 +458,7 @@
           <svg id="map-templates" class="map-templates" preserveAspectRatio="none" aria-hidden="true"></svg>
           <svg id="map-routes" class="map-routes" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div id="map-tokens" class="map-tokens"></div>
+          <canvas id="map-roof" class="map-look map-roof" aria-hidden="true" hidden></canvas>
           <svg id="map-ruler-line" class="map-ruler" preserveAspectRatio="none" aria-hidden="true"></svg>
           <svg id="map-signals" class="map-signals" preserveAspectRatio="none" aria-hidden="true"></svg>
           <svg id="map-place-areas" class="map-place-areas" preserveAspectRatio="none" aria-hidden="true"></svg>

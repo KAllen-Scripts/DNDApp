@@ -2084,6 +2084,19 @@ button.busy:disabled { opacity: 1; }
 .map-ai { white-space: pre-wrap; max-height: 10rem; overflow-y: auto; }
 .map-dialog-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
 .map-fog { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* The map's look in play (lighting.js): each canvas blends with the picture under it. */
+.map-look { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.map-look[hidden] { display: none; }
+.map-shade, .map-dark { mix-blend-mode: multiply; }
+.map-grey { mix-blend-mode: saturation; }
+.map-glow { mix-blend-mode: screen; }
+/* Roofs (roofs.js) over the tokens; a token above a roof over them; what's drawn over the map above both. */
+.map-roof { z-index: 1; }
+.token.over-roof { z-index: 3; }
+.map-ruler, .map-signals, .map-place-areas, .map-places, .map-links, .map-pins, .map-wiki-lands, .map-wiki { z-index: 4; }
+/* A token in the air lifts off its shadow (the higher, the further), unless the Look dialog says plain. */
+.token.aloft { box-shadow: var(--lift) var(--lift) calc(var(--lift) * 0.9) rgb(0 0 0 / 0.42), 0 0.06em 0.25em rgb(0 0 0 / 0.4); }
+[data-map-lights="plain"] .token.aloft { box-shadow: 0 0.06em 0.25em rgb(0 0 0 / 0.55); }
 .map-fog .fog-draft { fill: none; stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-dasharray: 6 4; }
 .map-fog .fog-draft.reveal { stroke: #f2d675; }
 .map-fog .fog-draft.cover { stroke: #e0563f; }

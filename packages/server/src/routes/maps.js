@@ -5,7 +5,7 @@
 
 import fs from 'node:fs';
 import { MAX_CLOCK } from '@dndapp/shared/settings.js';
-import { MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_ROOFS, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
+import { MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_ROOFS, ROOF_MATERIALS, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
 import { expireAtDawn, passedDawn } from '@dndapp/shared/companions.js';
 import sharp from 'sharp';
 import { z } from 'zod';
@@ -1093,7 +1093,8 @@ export function registerMaps(app, r) {
   });
 
   /**
-   * Roofs and ceilings (DM): { add?: {points: [[x, y], ...], height}, set?: {id, height?, points?}, remove?: id, clear?: all }.
+   * Roofs and ceilings (DM): { add?: {points: [[x, y], ...], height, material?}, set?: {id, height?, points?, material?}, remove?: id, clear?: all }.
+   * `material` (ROOF_MATERIALS) is what the roof is drawn as in play.
    * `height` is the underside of the roof in feet above the map's ground: flyers under it can't go higher
    * or over the walls below it (moveBlocked).
    */
@@ -1104,8 +1105,8 @@ export function registerMaps(app, r) {
     const SHAPE = z.array(z.tuple([POINT, POINT])).min(3).max(200);
     const body = z
       .object({
-        add: z.object({ points: SHAPE, height: HEIGHT }).optional(),
-        set: z.object({ id: z.string().max(20), height: HEIGHT.optional(), points: SHAPE.optional() }).optional(),
+        add: z.object({ points: SHAPE, height: HEIGHT, material: z.enum(ROOF_MATERIALS).optional() }).optional(),
+        set: z.object({ id: z.string().max(20), height: HEIGHT.optional(), points: SHAPE.optional(), material: z.enum(ROOF_MATERIALS).optional() }).optional(),
         remove: z.string().max(20).optional(),
         clear: z.enum(['all']).optional(),
       })
@@ -1119,9 +1120,10 @@ export function registerMaps(app, r) {
         const r = m.roofs.find((x) => x.id === body.set.id);
         if (body.set.height !== undefined) r.height = body.set.height;
         if (body.set.points) r.points = body.set.points;
+        if (body.set.material) r.material = body.set.material;
         if (r.source !== 'dm') r.source = 'dm';
       }
-      if (body.add) m.roofs.push({ id: newTokenId(), points: body.add.points, height: body.add.height, source: 'dm' });
+      if (body.add) m.roofs.push({ id: newTokenId(), points: body.add.points, height: body.add.height, source: 'dm', ...(body.add.material && { material: body.add.material }) });
     }, { by: request.user.id, reason: 'roofs' });
     return maps.view(saved, a);
   });

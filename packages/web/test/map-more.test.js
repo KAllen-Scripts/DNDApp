@@ -78,7 +78,19 @@ test('lights: the DM turns on darkness, places a torch and a brazier, and erases
     assert.equal(page.$$('#map-walls .light-dim').length, 1, 'M peeks');
     page.window.document.body.dispatchEvent(new page.window.KeyboardEvent('keyup', { key: 'm', bubbles: true }));
     assert.equal(page.$$('#map-walls .light-dim').length, 0, 'gone when M is let go');
+    // Instead the night is tinted and the light glows; the Look dialog's Plain turns that off.
+    assert.equal(page.$('#map-dark').hidden, false, 'night tint in play');
+    assert.equal(page.$('#map-glow').hidden, false, 'the light glows in play');
+    const doc = page.window.document.documentElement;
+    doc.dataset.mapLights = 'plain';
+    page.window.dispatchEvent(new page.window.CustomEvent('dndlook'));
+    assert.equal(page.$('#map-dark').hidden, true, 'Plain: no tint');
+    assert.equal(page.$('#map-glow').hidden, true, 'Plain: no glow');
+    doc.dataset.mapLights = 'still';
+    page.window.dispatchEvent(new page.window.CustomEvent('dndlook'));
+    assert.equal(page.$('#map-glow').hidden, false, 'Still: the glow is back');
     page.click('#map-edit');
+    assert.equal(page.$('#map-dark').hidden, true, 'editing shows the map as it is');
 
     // The DM gives Thorin darkvision in the token dialog.
     click(page, 52, 52, tokenEl(page, 'Thorin'));

@@ -56,11 +56,11 @@ test('look: the dialog opens from the login screen; a click chooses, applies and
     page.click('[data-group-tab=sheet]');
     assert.deepEqual(shown(), ['Character sheet style']);
     page.key('[data-group-tab=sheet]', 'ArrowRight');
-    assert.deepEqual(shown(), ['Toolbar', 'Beside the map', 'Token names', 'Map tools']);
+    assert.deepEqual(shown(), ['Toolbar', 'Beside the map', 'Token names', 'Lights and shadows', 'Map tools']);
     assert.equal(page.$('[data-group-tab=map]').getAttribute('aria-selected'), 'true');
     page.click('[data-group-tab=page]');
     assert.equal(page.$$('#look-body .look-card[data-key=theme]').length, 12);
-    assert.equal(page.$$('#look-body .look-card[aria-checked=true]').length, 9); // one choice made in each section
+    assert.equal(page.$$('#look-body .look-card[aria-checked=true]').length, 10); // one choice made in each section
     assert.equal(page.$('.look-card[data-key=theme][aria-checked=true]').dataset.value, 'tavern');
     // Theme previews carry their own colours (dark themes say so).
     assert.equal(page.$('.look-card[data-value=infernal] .theme-preview').dataset.scheme, 'dark');
@@ -73,7 +73,7 @@ test('look: the dialog opens from the login screen; a click chooses, applies and
     assert.equal(page.$('#tab-ask').dataset.chat, 'letters');
     assert.deepEqual(saved(page), {
       theme: 'frost', layout: 'classic', density: 'cozy', chat: 'letters', sheetStyle: 'match',
-      mapBar: 'top', besideSide: 'right', tokenLabels: 'always', phone: 'auto', startTab: 'ask',
+      mapBar: 'top', besideSide: 'right', tokenLabels: 'always', mapLights: 'moving', phone: 'auto', startTab: 'ask',
       accent: '', tabOrder: ['ask', 'notes', 'sheet', 'inventory', 'creatures', 'map', 'handouts', 'sessions', 'archivist', 'wiki'], hiddenTabs: [], hiddenTools: [],
     });
 

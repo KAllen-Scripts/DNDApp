@@ -24,6 +24,7 @@
     mapBar: ['top', 'bottom', 'left'],
     besideSide: ['right', 'left'],
     tokenLabels: ['always', 'hover', 'never'],
+    mapLights: ['moving', 'still', 'plain'],
     phone: ['auto', 'on', 'off'],
     startTab: ['ask', 'notes', 'sheet', 'inventory', 'creatures', 'map', 'handouts', 'sessions', 'archivist', 'wiki'],
   };
@@ -32,7 +33,7 @@
   var TOOLS = ['grid', 'markers', 'fit', 'pin', 'measure', 'ping', 'draw', 'template', 'attacks', 'initiative', 'companion', 'fullscreen', 'sheet-window'];
   var DEFAULTS = {
     theme: 'tavern', layout: 'classic', density: 'cozy', chat: 'bubbles', sheetStyle: 'match',
-    mapBar: 'top', besideSide: 'right', tokenLabels: 'always', phone: 'auto', startTab: 'ask',
+    mapBar: 'top', besideSide: 'right', tokenLabels: 'always', mapLights: 'moving', phone: 'auto', startTab: 'ask',
     accent: '', tabOrder: TABS.slice(), hiddenTabs: [], hiddenTools: [],
   };
 
@@ -137,6 +138,7 @@
     root.setAttribute('data-map-bar', look.mapBar);
     root.setAttribute('data-beside-side', look.besideSide);
     root.setAttribute('data-token-labels', look.tokenLabels);
+    root.setAttribute('data-map-lights', look.mapLights);
     if (isPhone(look)) root.setAttribute('data-phone', '');
     else root.removeAttribute('data-phone');
     if (look.accent) {

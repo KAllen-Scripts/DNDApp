@@ -7,7 +7,7 @@ import {
   normalizeWalls, segmentsCross, wallBetween, sightPolygon, pointInPolygon, sightOf, canSee, fogMask, nearestWall, snapWallPoint,
   distanceToWall, doorReach,
   pathCost, isDifficult, speedFromText, normalizeTerrain, normalizeClimbs, hasClimbSpeed,
-  litAreas, inView, normalizeLights, normalizeLightRadii,
+  litAreas, lightPolygons, inView, normalizeLights, normalizeLightRadii,
   normalizeCombat, stepTurn, dexModifier, abilityModifier, statBlockRolls, ownToken, normalizeTemplates, templateShape, tokensInTemplate, inTemplate, snapTemplatePoint, spellArea,
   normalizeRoads, normalizeEncounters, normalizeJourney, journeyAt, travelMinutes, TRAVEL_BY,
 } from '../src/map.js';
@@ -483,6 +483,10 @@ test('sightOf in darkness: darkvision, and lit places cut to what the token sees
   assert.ok(!canSee(walled, sightOf(walled, 1), 620, 420));
   // A token's own light counts; daylight ignores all of it.
   assert.equal(litAreas(normalizeMap({ ...map, lights: [], tokens: [{ ...map.tokens[0], light: { bright: 20, dim: 20 } }] })).length, 1);
+  // The page's glows and night tint need each light's centre and radii with its shape.
+  const [glow] = lightPolygons(normalizeMap({ ...map, lights: [], tokens: [{ ...map.tokens[0], light: { bright: 20, dim: 20 } }] }));
+  assert.deepEqual([glow.x, glow.y, glow.bright, glow.dim], [map.tokens[0].x, map.tokens[0].y, 20, 20]);
+  assert.ok(glow.points.length >= 3);
   assert.equal(sightOf(normalizeMap({ ...map, fog: { enabled: true, sight: true } }), 1).length, 1);
 });
 

@@ -179,7 +179,8 @@ DNDApp/
                   map/        map.js (Map tab: loading, drawing, tokens, selection, panning and zooming) with state.js (shared state),
                               fog.js (fog of war and the DM's fog tools), walls.js (walls, doors, terrain, raised areas, roofs, stairs, lights,
                               AI walls), pins.js, signals.js (pings and quick drawings), ruler.js (measuring), dm-tools.js (the DM's
-                              tools), combat.js (turn order),
+                              tools), combat.js (turn order), markers.js (the Markers toggle, M to peek), lighting.js (night, glows,
+                              darkvision grey), shadows.js (height shadows), roofs.js (roofs drawn in play),
                               companions.js (a player's companions and summons), spell-templates.js, attacks.js (attacks and area spells:
                               the picker, targeting, the cards, the Attack log), full-screen.js, places.js (the world: places, the breadcrumb,
                               who sees a map or a place), world.js, travel.js, wiki-layers.js, wiki-link.js;

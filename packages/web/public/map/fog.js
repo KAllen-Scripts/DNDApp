@@ -5,9 +5,11 @@
  */
 import { base, report, state } from './state.js';
 import { $ } from '../page/dom.js';
-import { fogMask, fogRect, isPinMap, playerFogMask, snapToken, moveBlocked } from '/shared/map.js';
+import { fogMask, fogRect, isPinMap, playerFogMask, snapToken, moveBlocked, squarePx } from '/shared/map.js';
 import { onMap, svgEl } from './map.js';
 import { renderTerrain } from './walls.js';
+import { lightsStyle, renderLighting } from './lighting.js';
+import { renderRoofs } from './roofs.js';
 import { api } from '../page/api.js';
 
 /**
@@ -21,9 +23,14 @@ export function renderFog() {
   const { width, height } = map.image;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.replaceChildren();
-  const shapes = state.canEdit ? fogMask(map) : playerFogMask(fogView(map), state.userId);
+  const view = state.canEdit ? map : fogView(map);
+  const shapes = state.canEdit ? fogMask(map) : playerFogMask(view, state.userId);
   state.fogShapes = shapes;
-  drawFog($('#map-fog-canvas'), map.image, shapes, state.canEdit ? DM_FOG_ALPHA : 1);
+  // Soft edges (owner, 2026-11-28: not "painted on"), unless the Look dialog says plain.
+  const soft = shapes.length && lightsStyle() !== 'plain' ? Math.max(2, Math.round((isPinMap(map) ? Math.max(width, height) / 300 : squarePx(map)) * 0.12)) : 0;
+  drawFog($('#map-fog-canvas'), map.image, shapes, state.canEdit ? DM_FOG_ALPHA : 1, soft);
+  renderLighting(view);
+  renderRoofs(view);
   if (state.fogDraw) {
     const r = fogRect(map, state.fogDraw.a, state.fogDraw.b);
     svg.append(svgEl('rect', { x: r.x, y: r.y, width: r.w, height: r.h, class: `fog-draft ${state.fogMode}` }));
@@ -44,17 +51,24 @@ const FOG_MAX_PX = 2048;
  * an SVG mask: phones failed to draw a mask this size, so players saw no fog
  * at all once the server stopped blacking out their picture.
  */
-function drawFog(canvas, image, shapes, alpha) {
-  const k = Math.min(1, FOG_MAX_PX / Math.max(image.width, image.height));
-  const w = Math.max(1, Math.round(image.width * k));
-  const h = Math.max(1, Math.round(image.height * k));
+function drawFog(canvas, image, shapes, alpha, soft = 0) {
+  // Soft edges: the canvas blurred. It reaches past the map's edges (and is clipped back to them), so the
+  // blur doesn't let the map show through the fog along its sides.
+  const pad = soft * 3;
+  const k = Math.min(1, FOG_MAX_PX / (Math.max(image.width, image.height) + 2 * pad));
+  const w = Math.max(1, Math.round((image.width + 2 * pad) * k));
+  const h = Math.max(1, Math.round((image.height + 2 * pad) * k));
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
+  Object.assign(canvas.style, soft
+    ? { left: `${-pad}px`, top: `${-pad}px`, width: `${image.width + 2 * pad}px`, height: `${image.height + 2 * pad}px`, filter: `blur(${soft}px)`, clipPath: `inset(${pad}px)` }
+    : { left: '', top: '', width: '', height: '', filter: '', clipPath: '' });
   const g = canvas.getContext('2d');
   if (!g) return;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, w, h);
-  g.setTransform(k, 0, 0, k, 0, 0);
+  g.setTransform(k, 0, 0, k, pad * k, pad * k);
+  const whole = (s) => !s.rings && !s.points && s.x === 0 && s.y === 0 && s.w === image.width && s.h === image.height;
   const path = (s) => {
     const p = new Path2D();
     if (s.rings) {
@@ -65,7 +79,8 @@ function drawFog(canvas, image, shapes, alpha) {
     } else if (s.points) {
       s.points.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
       p.closePath();
-    } else p.rect(s.x, s.y, s.w, s.h);
+    } else if (whole(s)) p.rect(-pad, -pad, image.width + 2 * pad, image.height + 2 * pad);
+    else p.rect(s.x, s.y, s.w, s.h);
     return p;
   };
   for (const s of shapes) {

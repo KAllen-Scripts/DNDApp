@@ -614,10 +614,13 @@ export const WALL_HEIGHT_FT = 10;
 /** How tall an obstacle (a fence, a hedge, a low wall) is, in feet. */
 export const LOW_WALL_FT = 5;
 export const MAX_ROOFS = 300;
+/** What a roof looks like on the map (the page draws it as one: roofs.js). */
+export const ROOF_MATERIALS = ['thatch', 'shingle', 'slate', 'tile', 'stone'];
 
 /**
- * Roofs and ceilings over parts of the map: [{ id, points, height, source }],
- * `height` in feet above the map's ground (the underside of the roof). Where
+ * Roofs and ceilings over parts of the map: [{ id, points, height, source, material? }],
+ * `height` in feet above the map's ground (the underside of the roof), `material` what it's
+ * drawn as in play (ROOF_MATERIALS; thatch when it isn't set). Where
  * they overlap the lowest counts. The map's `ceiling` (feet, or null) is a
  * roof over the whole map (a dungeon, a cave).
  */
@@ -631,7 +634,7 @@ export function normalizeRoofs(list, image = {}) {
       .map((p) => [round(num(p?.[0], { min: 0, max: width, fallback: 0 }), 1), round(num(p?.[1], { min: 0, max: height, fallback: 0 }), 1)]);
     if (points.length < 3) continue;
     seen.add(a.id);
-    out.push({ id: String(a.id), points, height: round(num(a.height, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1), source: pick(a.source, WALL_SOURCES, 'dm') });
+    out.push({ id: String(a.id), points, height: round(num(a.height, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1), source: pick(a.source, WALL_SOURCES, 'dm'), ...(ROOF_MATERIALS.includes(a.material) && { material: a.material }) });
   }
   return out;
 }

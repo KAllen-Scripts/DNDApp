@@ -988,3 +988,11 @@
   .sh-numbers .stat.inspiration input { width: 1.1rem; height: 1.1rem; margin: 0; align-self: center; }
   .sh-numbers .stat .lbl { white-space: nowrap; font-size: 0.56rem; }
 }
+/* The Look dialog's "Lights and shadows" previews: a lamp's glow in the dark. */
+.lights-preview { position: relative; height: 72px; border-radius: 8px; overflow: hidden; background: #1b1f2e; }
+.lights-preview i { position: absolute; inset: 0; background: radial-gradient(circle at 50% 55%, rgb(255 207 122 / 0.95) 0 10%, rgb(255 170 70 / 0.45) 30%, rgb(255 150 40 / 0) 60%); }
+.lp-plain { background: #6b6152; }
+.lp-plain i { background: radial-gradient(circle at 50% 55%, #fff2c4 0 6%, transparent 7%); }
+.lp-moving i { animation: lights-preview-flicker 1.6s steps(8) infinite; }
+@keyframes lights-preview-flicker { 0%, 100% { opacity: 1; } 20% { opacity: 0.86; } 45% { opacity: 0.95; } 60% { opacity: 0.8; } 80% { opacity: 0.93; } }
+@media (prefers-reduced-motion: reduce) { .lp-moving i { animation: none; } }

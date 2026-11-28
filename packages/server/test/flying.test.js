@@ -76,6 +76,10 @@ test('flyers go over walls when high enough, not under a roof; players fly no hi
     assert.equal(roofs.length, 1);
     assert.equal((await t.request('PATCH', `${base}/roofs`, { as: t.sam.token, body: { clear: 'all' } })).statusCode, 403, "roofs are the DM's");
     assert.deepEqual((await view()).roofs, [{ points: roofs[0].points, height: 30 }], 'their page needs the roofs');
+    // What it's made of (how it's drawn in play): the DM sets it, players get it, a made-up one is refused.
+    assert.equal((await t.request('PATCH', `${base}/roofs`, { body: { set: { id: roofs[0].id, material: 'slate' } } })).statusCode, 200);
+    assert.equal((await view()).roofs[0].material, 'slate');
+    assert.equal((await t.request('PATCH', `${base}/roofs`, { body: { set: { id: roofs[0].id, material: 'cheese' } } })).statusCode, 400);
     await move({ x: 297.5, y: 122.5 });
     assert.equal((await move({ x: 402.5, y: 122.5 })).statusCode, 400, 'the roof is over the far side');
     await move({ elevation: 35 });
