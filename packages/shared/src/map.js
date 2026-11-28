@@ -10,7 +10,7 @@
  */
 import { normalizeDesign } from './map-design.js';
 import { MAX_HEIGHT_FT, normalizeClimbs, normalizeRaised } from './map-height.js';
-import { normalizeWalls, pointInPolygon } from './map-sight.js';
+import { normalizeWalls, pointInPolygon, wallBetween } from './map-sight.js';
 import { normalizeEncounters, normalizeJourney, normalizePlaces, normalizeRoads } from './map-world.js';
 export * from './map-world.js';
 export * from './map-sight.js';
@@ -614,6 +614,33 @@ export function snapToken(map, token, x, y) {
     y = snap(y, gy, height);
   }
   return { x: round(Math.min(width, Math.max(0, x)), 2), y: round(Math.min(height, Math.max(0, y)), 2) };
+}
+
+/**
+ * Where a new token goes beside another one (a summon from Bag of Tricks, a
+ * companion put on the map): the nearest square around it, on the map, with
+ * no wall or closed door between them (so not behind a wall or outside a
+ * room's outer walls), free of other tokens if one is. Squares straight to
+ * the side come before diagonals; up to three squares out. If there's no
+ * such square, on the token itself. Returns { x, y }, snapped like a drop.
+ */
+export function spotBeside(map, beside, token = { size: 1 }) {
+  const step = (tokenPx(map, beside) + tokenPx(map, token)) / 2;
+  const g = squarePx(map);
+  const centre = { x: beside.x, y: beside.y };
+  const taken = (p) => (map.tokens ?? []).some((t) => t.id !== token.id && Math.hypot(t.x - p.x, t.y - p.y) < (tokenPx(map, t) + tokenPx(map, token)) / 2 - 0.5);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  let clear = null;
+  for (let ring = 0; ring < 3; ring++) {
+    for (const [dx, dy] of dirs) {
+      const d = step + ring * g;
+      const p = snapToken(map, token, beside.x + dx * d, beside.y + dy * d);
+      if (Math.hypot(p.x - centre.x, p.y - centre.y) < 0.5 || wallBetween(map, centre, p)) continue;
+      if (!taken(p)) return p;
+      clear ??= p;
+    }
+  }
+  return clear ?? snapToken(map, token, beside.x, beside.y);
 }
 
 /** How far one image pixel is on this map, in the scale's unit, or null if there's no scale. */

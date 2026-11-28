@@ -5,7 +5,7 @@
  */
 import { endConcentration } from '@dndapp/shared/spell-effects.js';
 import crypto from 'node:crypto';
-import { CONDITIONS, MAX_COMPANIONS, MAX_PINS, characterMap, followLoop, trailFollowers, MAX_HEIGHT_FT, MAX_TOKENS, PLAYER_KINDS, TOKEN_KINDS, TOKEN_SIZES, canSee, ownToken, pathCost, snapToken, stepTurn, tokenPx, walkLevels, wallBetween } from '@dndapp/shared/map.js';
+import { CONDITIONS, MAX_COMPANIONS, MAX_PINS, characterMap, followLoop, trailFollowers, MAX_HEIGHT_FT, MAX_TOKENS, PLAYER_KINDS, TOKEN_KINDS, TOKEN_SIZES, canSee, ownToken, pathCost, snapToken, spotBeside, stepTurn, walkLevels, wallBetween } from '@dndapp/shared/map.js';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
@@ -122,7 +122,7 @@ export function registerMapTokens(app, r) {
     const own = map.tokens.find((t) => t.kind === 'pc' && t.user_id === a.userId);
     let at = null;
     if (body.x != null && body.y != null && canSee(map, seen.polygons, body.x, body.y)) at = { x: body.x, y: body.y };
-    else if (own) at = { x: own.x + tokenPx(map, own), y: own.y };
+    else if (own) at = spotBeside(map, own, { size: TOKEN_SIZES.includes(body.size) ? body.size : 1 });
     else if (!map.fog.enabled) at = { x: map.image.width / 2, y: map.image.height / 2 };
     if (!at) throw new BadRequestError('Put it somewhere you can see, or ask the DM to put your character on this map first.');
     const id = newTokenId();

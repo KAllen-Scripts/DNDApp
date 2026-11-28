@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import { companionTokenStats, tokenSize } from '@dndapp/shared/companions.js';
-import { MAX_TOKENS, TOKEN_SIZES, characterMap, snapToken, stepTurn, tokenPx } from '@dndapp/shared/map.js';
+import { MAX_TOKENS, TOKEN_SIZES, characterMap, snapToken, spotBeside, stepTurn } from '@dndapp/shared/map.js';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
@@ -27,7 +27,8 @@ export function placeCompanion({ maps }, cid, userId, companion, map, { by, at =
   const here = map.tokens.find((t) => t.kind === 'companion' && t.user_id === userId && t.companion === companion.id);
   let spot = at;
   if (!spot && here) spot = { x: here.x, y: here.y };
-  if (!spot && own) spot = { x: own.x + tokenPx(map, own), y: own.y };
+  // Beside the character, on their side of any wall (it used to go one square right, even through a wall or off the map).
+  if (!spot && own) spot = spotBeside(map, own, { id: here?.id, size: tokenSize(companion.form.size) });
   if (!spot && !map.fog.enabled) spot = { x: map.image.width / 2, y: map.image.height / 2 };
   if (!spot) throw new BadRequestError('Ask the DM to put your character on this map first: your companion appears next to them.');
   removeCompanionTokens({ maps }, cid, userId, companion.id, { by, except: map.id });
