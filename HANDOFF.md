@@ -180,6 +180,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-28: The example seed covers newer features
+- `example/campaign` + `src/example/seed.js`: Wren has a pet (Skerry, Hawk) and Bran a mount (Barley, Riding Horse) as sheet companions; hidden creature tokens wait on the Drowned Chapel, the Gull Steps and Mother Sallow's map (a Fen Lantern hovering at elevation 10); raised areas (heights) on the harbour, Fenwick and the stilt-house; three DM map assets (SVG turned into PNG). example.test.js checks them. To see it, a fresh `data-example/`.
+
 ### 2026-11-27: Restart script checks the tunnel
 - The site showed Cloudflare Error 1033: the PC's `cloudflared` service was stopped and on Manual (from phone hosting), and nothing noticed. `scripts/restart-server.js` now checks the service after starting and prints the admin fix if it's off; its wait for the server is now 60 s (a slow start got a false "didn't answer"). Gotcha added; docs/hosting.md corrected.
 

@@ -47,6 +47,8 @@ export const MAPS = [
       { name: 'Crane counting house', x: 26, y: 8, page: 'The Crane counting house', revealed: true },
       { name: 'Harbourmaster\'s office', x: 10, y: 6, page: 'Odile Brask', revealed: true },
     ],
+    // The counting house's flat roof, 20 ft up: a token up there sees over the quay (heights).
+    raised: [{ points: [[24, 6], [28, 6], [28, 10], [24, 10]], height: 20 }],
   },
   { key: 'tavern', name: 'The Brined Eel', kind: 'building', generate: { kind: 'tavern', seed: 31 } },
   {
@@ -61,11 +63,53 @@ export const MAPS = [
     link: { to: 'cellar', x: 15, y: 32, label: 'Up to the lighthouse cellar' },
     // The flooded half of the nave.
     terrain: [[2, 18], [28, 18], [28, 30], [2, 30]],
+    tokens: [
+      { creature: 'The Bell-Warden', x: 15, y: 6 },
+      { creature: 'Fog-Drowned', x: 8, y: 22 },
+      { creature: 'Fog-Drowned', x: 21, y: 24 },
+    ],
   },
-  { key: 'caves', name: 'The Gull Steps', kind: 'dungeon', generate: { kind: 'cave', seed: 404 } },
+  {
+    key: 'caves', name: 'The Gull Steps', kind: 'dungeon', generate: { kind: 'cave', seed: 404 },
+    tokens: [
+      { creature: 'Giant Shore Crab', x: 10, y: 20 },
+      { creature: 'Swarm of Eels', x: 22, y: 16 },
+    ],
+  },
   {
     key: 'fenwick', name: 'Fenwick', kind: 'town', generate: { kind: 'village', seed: 52 },
     places: [{ name: "Headman Fenn's house", x: 20, y: 15, page: 'Hobb Fenn', revealed: true }],
+    // Fenwick's houses stand on stilts over the mud; the headman's is the tallest.
+    raised: [{ points: [[18, 13], [22, 13], [22, 17], [18, 17]], height: 10 }],
   },
-  { key: 'sallow', name: "Mother Sallow's stilt-house", kind: 'battle', generate: { kind: 'forest', seed: 13 } },
+  {
+    key: 'sallow', name: "Mother Sallow's stilt-house", kind: 'battle', generate: { kind: 'forest', seed: 13 },
+    raised: [{ points: [[13, 9], [19, 9], [19, 15], [13, 15]], height: 8 }],
+    // A fen lantern hangs in the air over the water (elevation, in feet above the ground).
+    tokens: [
+      { creature: 'Mother Sallow', x: 16, y: 12 },
+      { creature: 'Fen Lantern', x: 24, y: 8, elevation: 10 },
+      { creature: 'Marsh Hound', x: 6, y: 18 },
+      { creature: 'Marsh Hound', x: 7, y: 19 },
+    ],
+  },
+];
+
+/**
+ * The DM's own map assets (map creator pictures, placed like the built-in ones), drawn in SVG and turned into
+ * PNGs by the seed. `blocks`: what one blocks when placed ('none', 'low': movement, or 'wall': sight and movement).
+ */
+export const ASSETS = [
+  {
+    name: 'Fenwick punt', blocks: 'none',
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="96" viewBox="0 0 256 96"><path d="M12 30 L244 30 L232 66 L24 66 Z" fill="#6b4a2b" stroke="#3b2814" stroke-width="4"/><path d="M28 38 L228 38 L220 58 L36 58 Z" fill="#8a6338"/><rect x="118" y="38" width="20" height="20" fill="#5a3d22"/><line x1="40" y1="12" x2="210" y2="86" stroke="#c9a66b" stroke-width="5" stroke-linecap="round"/></svg>',
+  },
+  {
+    name: 'Lobster pots', blocks: 'low',
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><g fill="#a0784a" stroke="#4a3520" stroke-width="3"><circle cx="40" cy="44" r="28"/><circle cx="88" cy="56" r="26"/><circle cx="56" cy="92" r="26"/></g><g fill="none" stroke="#4a3520" stroke-width="2"><path d="M14 44 H66 M40 18 V70"/><path d="M62 56 H114 M88 30 V82"/><path d="M30 92 H82 M56 66 V118"/></g></svg>',
+  },
+  {
+    name: 'Shrine of Saint Aubrel', blocks: 'wall',
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect x="20" y="20" width="88" height="88" rx="8" fill="#8f8f86" stroke="#3f3f3a" stroke-width="4"/><circle cx="64" cy="64" r="22" fill="#f4d27a" stroke="#a6832e" stroke-width="4"/><circle cx="64" cy="64" r="8" fill="#fff6d0"/></svg>',
+  },
 ];
