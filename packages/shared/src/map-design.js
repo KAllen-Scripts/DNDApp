@@ -596,6 +596,9 @@ export function normalizeDesign(d = {}) {
     floor.push(out);
   }
   const heights = normalizeHeights(src.heights, cols, rows);
+  // Roofs (flying, owner 2026-11-28): the same grid of half squares, how high the roof over each is (0: open sky); kept only if there's one.
+  const roofGrid = Array.isArray(src.roofs) ? normalizeHeights(src.roofs, cols, rows).map((row) => row.map((v) => Math.max(0, v))) : null;
+  const roofs = roofGrid?.some((row) => row.some(Boolean)) ? roofGrid : null;
   const ids = new Set();
   const idOf = (v) => {
     let id = isDesignId(v) && !ids.has(String(v)) ? String(v) : newDesignId();
@@ -681,7 +684,7 @@ export function normalizeDesign(d = {}) {
       halo: l.halo !== false,
     });
   }
-  return { v: DESIGN_VERSION, cols, rows, floor, heights, walls, assets, paths, labels, look: normalizeLook(src.look) };
+  return { v: DESIGN_VERSION, cols, rows, floor, heights, ...(roofs && { roofs }), walls, assets, paths, labels, look: normalizeLook(src.look) };
 }
 
 // ---------- geometry ----------
@@ -833,25 +836,29 @@ export function fillFloor(design, col, row, ch) {
   return paintFloor(design, cells, ch);
 }
 
-/** Give half squares a height in feet (0: back to the ground): halves [[col, row], ...], in half squares. */
-export function paintHalves(design, halves, height) {
-  const heights = (design.heights ?? flatHeights(design.cols, design.rows)).map((row) => row.slice());
-  for (const [c, r] of halves) if (heights[r] && c >= 0 && c < design.cols * 2) heights[r][c] = feet(height);
-  return { ...design, heights };
+/**
+ * Give half squares a height in feet (0: back to the ground): halves [[col, row], ...], in half squares.
+ * `key` 'roofs': the roof over them instead (0: open sky).
+ */
+export function paintHalves(design, halves, height, key = 'heights') {
+  const grid = (design[key] ?? flatHeights(design.cols, design.rows)).map((row) => row.slice());
+  const value = key === 'roofs' ? Math.max(0, feet(height)) : feet(height);
+  for (const [c, r] of halves) if (grid[r] && c >= 0 && c < design.cols * 2) grid[r][c] = value;
+  return { ...design, [key]: grid };
 }
 
 /** Give squares a height in feet (0: back to the ground): cells [[col, row], ...], in squares. */
 export const paintHeight = (design, cells, height) => paintHalves(design, cells.flatMap(([c, r]) => [[2 * c, 2 * r], [2 * c + 1, 2 * r], [2 * c, 2 * r + 1], [2 * c + 1, 2 * r + 1]]), height);
 
 /** Give a rectangle a height (corners in squares, on half squares, either way round). */
-export function paintHeightRect(design, { x1, y1, x2, y2 }, height) {
+export function paintHeightRect(design, { x1, y1, x2, y2 }, height, key = 'heights') {
   const halves = [];
   const l = Math.max(0, Math.round(Math.min(x1, x2) * 2));
   const r = Math.min(design.cols * 2, Math.round(Math.max(x1, x2) * 2));
   const t = Math.max(0, Math.round(Math.min(y1, y2) * 2));
   const b = Math.min(design.rows * 2, Math.round(Math.max(y1, y2) * 2));
   for (let row = t; row < b; row += 1) for (let col = l; col < r; col += 1) halves.push([col, row]);
-  return paintHalves(design, halves, height);
+  return paintHalves(design, halves, height, key);
 }
 
 /** Which neighbouring half squares a wall comes between ("a:b", by index in the half-square grid). */
@@ -886,8 +893,10 @@ function halfWallEdges(design) {
  * height: a click inside a building, tower or wall-walk raises all of it, up
  * to its walls.
  */
-export function fillHeight(design, x, y, height) {
-  const hs = design.heights ?? flatHeights(design.cols, design.rows);
+export function fillHeight(design, x, y, height, key = 'heights') {
+  const hs = design[key] ?? flatHeights(design.cols, design.rows);
+  // A roof covers a building whatever its floors (up to its walls, doors and windows).
+  const anyFloor = key === 'roofs';
   const cols = design.cols * 2;
   const rows = design.rows * 2;
   const col = Math.floor(x * 2);
@@ -895,7 +904,7 @@ export function fillHeight(design, x, y, height) {
   const floorAt = (c, r) => design.floor[r >> 1]?.[c >> 1];
   const floor = floorAt(col, row);
   const from = hs[row]?.[col];
-  if (floor == null || from == null || from === feet(height)) return design;
+  if (floor == null || from == null || from === (anyFloor ? Math.max(0, feet(height)) : feet(height))) return design;
   const blocked = design.walls.length ? halfWallEdges(design) : new Set();
   const halves = [];
   const seen = new Set([row * cols + col]);
@@ -907,12 +916,12 @@ export function fillHeight(design, x, y, height) {
     for (const [nc, nr] of [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]]) {
       if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
       const nk = nr * cols + nc;
-      if (seen.has(nk) || floorAt(nc, nr) !== floor || hs[nr][nc] !== from || blocked.has(k < nk ? `${k}:${nk}` : `${nk}:${k}`)) continue;
+      if (seen.has(nk) || (!anyFloor && floorAt(nc, nr) !== floor) || hs[nr][nc] !== from || blocked.has(k < nk ? `${k}:${nk}` : `${nk}:${k}`)) continue;
       seen.add(nk);
       stack.push([nc, nr]);
     }
   }
-  return paintHalves(design, halves, height);
+  return paintHalves(design, halves, height, key);
 }
 
 const collinear = (a, w) => {
@@ -1149,6 +1158,7 @@ export function resizeDesign(design, cols, rows) {
     rows: r,
     floor,
     heights: Array.from({ length: r * 2 }, (_, i) => Array.from({ length: c * 2 }, (_, j) => design.heights?.[i]?.[j] ?? 0)),
+    roofs: design.roofs && Array.from({ length: r * 2 }, (_, i) => Array.from({ length: c * 2 }, (_, j) => design.roofs[i]?.[j] ?? 0)),
     walls: design.walls.filter((w) => inside(w.x1, w.y1) && inside(w.x2, w.y2) && (!w.arc || inside(w.arc.x, w.arc.y))),
     assets: design.assets.filter((a) => inside(a.x, a.y)),
     paths: (design.paths ?? []).filter((p) => p.pts.every(([x, y]) => inside(x, y))),
@@ -1162,7 +1172,7 @@ export function resizeDesign(design, cols, rows) {
  */
 export function shiftDesign(design, dx, dy) {
   const clip = copyArea(design, { x1: 0, y1: 0, x2: design.cols, y2: design.rows });
-  const blank = { ...design, floor: design.floor.map((l) => EMPTY.repeat(l.length)), heights: flatHeights(design.cols, design.rows), walls: [], assets: [], paths: [], labels: [] };
+  const blank = { ...design, floor: design.floor.map((l) => EMPTY.repeat(l.length)), heights: flatHeights(design.cols, design.rows), roofs: null, walls: [], assets: [], paths: [], labels: [] };
   return pasteClip(blank, clip, { x: Math.round(dx), y: Math.round(dy) }, { keepIds: true });
 }
 
@@ -1192,6 +1202,7 @@ export function copyArea(design, rect) {
     rows,
     floor: Array.from({ length: rows }, (_, r) => (design.floor[y1 + r] ?? '').slice(x1, x1 + cols).padEnd(cols, EMPTY)),
     heights: Array.from({ length: rows * 2 }, (_, r) => Array.from({ length: cols * 2 }, (_, c) => design.heights?.[2 * y1 + r]?.[2 * x1 + c] ?? 0)),
+    ...(design.roofs && { roofs: Array.from({ length: rows * 2 }, (_, r) => Array.from({ length: cols * 2 }, (_, c) => design.roofs[2 * y1 + r]?.[2 * x1 + c] ?? 0)) }),
     walls: design.walls
       .filter((w) => inside(w.x1, w.y1) && inside(w.x2, w.y2))
       .map((w) => ({ ...w, x1: mx(w.x1), y1: my(w.y1), x2: mx(w.x2), y2: my(w.y2), ...(w.arc && { arc: { x: mx(w.arc.x), y: my(w.arc.y) } }) })),
@@ -1226,6 +1237,7 @@ export function transformClip(clip, { rot = 0, flip = false } = {}) {
       ...out,
       floor: out.floor.map((l) => [...l].reverse().join('')),
       heights: out.heights?.map((l) => l.slice().reverse()),
+      roofs: out.roofs?.map((l) => l.slice().reverse()),
       walls: out.walls.map((w) => ({ ...w, x1: fx(w.x1), x2: fx(w.x2), ...(w.arc && { arc: { x: fx(w.arc.x), y: w.arc.y } }) })),
       assets: out.assets.map((a) => ({ ...a, x: fx(a.x), rot: (360 - a.rot) % 360, flip: !a.flip })),
       paths: out.paths.map((p) => ({ ...p, pts: p.pts.map(([x, y]) => [fx(x), y]) })),
@@ -1239,12 +1251,14 @@ export function transformClip(clip, { rot = 0, flip = false } = {}) {
     const src = out;
     const floor = Array.from({ length: cols }, (_, r) => Array.from({ length: rows }, (_, c) => src.floor[rows - 1 - c]?.[r] ?? EMPTY).join(''));
     const heights = src.heights && Array.from({ length: cols * 2 }, (_, r) => Array.from({ length: rows * 2 }, (_, c) => src.heights[rows * 2 - 1 - c]?.[r] ?? 0));
+    const roofs = src.roofs && Array.from({ length: cols * 2 }, (_, r) => Array.from({ length: rows * 2 }, (_, c) => src.roofs[rows * 2 - 1 - c]?.[r] ?? 0));
     out = {
       ...out,
       cols: rows,
       rows: cols,
       floor,
       heights,
+      roofs,
       walls: out.walls.map((w) => {
         const [x1, y1] = t(w.x1, w.y1);
         const [x2, y2] = t(w.x2, w.y2);
@@ -1294,6 +1308,19 @@ export function pasteClip(design, clip, { x, y }, { keepIds = false } = {}) {
     }
   }
   for (const [height, at] of byHeight) out = paintHalves(out, at, height);
+  // Roofs come with it too, where it has any.
+  const byRoof = new Map();
+  for (let r = 0; clip.roofs && r < clip.rows * 2; r += 1) {
+    for (let c = 0; c < clip.cols * 2; c += 1) {
+      const roof = clip.roofs[r]?.[c] ?? 0;
+      if (clip.floor[r >> 1]?.[c >> 1] === EMPTY && !roof) continue;
+      const [hc, hr] = [2 * ox + c, 2 * oy + r];
+      if (hc < 0 || hr < 0 || hc >= design.cols * 2 || hr >= design.rows * 2) continue;
+      if (!byRoof.has(roof)) byRoof.set(roof, []);
+      byRoof.get(roof).push([hc, hr]);
+    }
+  }
+  for (const [roof, at] of byRoof) out = paintHalves(out, at, roof, 'roofs');
   const inside = (px, py) => px >= 0 && py >= 0 && px <= design.cols && py <= design.rows;
   for (const w of clip.walls) {
     const moved = { ...w, x1: w.x1 + ox, y1: w.y1 + oy, x2: w.x2 + ox, y2: w.y2 + oy, ...(w.arc && { arc: { x: w.arc.x + ox, y: w.arc.y + oy } }) };
@@ -1320,6 +1347,7 @@ export function normalizeClip(clip) {
     rows,
     floor: d.floor.slice(0, rows).map((l) => l.slice(0, cols)),
     heights: d.heights.slice(0, rows * 2).map((l) => l.slice(0, cols * 2)),
+    ...(d.roofs && { roofs: d.roofs.slice(0, rows * 2).map((l) => l.slice(0, cols * 2)) }),
     walls: d.walls.filter((w) => inside(w.x1, w.y1) && inside(w.x2, w.y2)),
     assets: d.assets.filter((a) => inside(a.x, a.y)),
     paths: d.paths.filter((p) => p.pts.every(([x, y]) => inside(x, y))),
@@ -1425,8 +1453,8 @@ function roundWalls(design) {
  * height, a circle (so round towers are round on the map); everything else,
  * rectangles of half squares of one height each.
  */
-export function heightAreas(design) {
-  const hs = (design.heights ?? flatHeights(design.cols, design.rows)).map((row) => row.slice());
+export function heightAreas(design, key = 'heights') {
+  const hs = (design[key] ?? flatHeights(design.cols, design.rows)).map((row) => row.slice());
   const out = [];
   for (const { cx, cy, r } of roundWalls(design)) {
     const inside = [];
@@ -1548,6 +1576,8 @@ export function designToMap(design, cell = DESIGN_CELL) {
   });
   // Raised areas: the ground given a height (round inside round walls).
   const raised = heightAreas(design).map((r) => ({ ...area(r.points), height: r.height }));
+  // Roofs (flying): the same shapes from the roof heights.
+  const roofs = design.roofs ? heightAreas(design, 'roofs').map((r) => ({ ...area(r.points), height: r.height })) : [];
   const links = design.assets.filter((a) => a.to).map((a) => ({ x: px(a.x), y: px(a.y), to: a.to, label: a.label || ASSETS[a.a]?.name || '' }));
   return {
     width: design.cols * cell,
@@ -1560,5 +1590,6 @@ export function designToMap(design, cell = DESIGN_CELL) {
     links,
     climbs,
     raised,
+    roofs,
   };
 }

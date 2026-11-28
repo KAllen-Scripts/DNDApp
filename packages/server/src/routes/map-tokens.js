@@ -5,7 +5,7 @@
  */
 import { endConcentration } from '@dndapp/shared/spell-effects.js';
 import crypto from 'node:crypto';
-import { CONDITIONS, MAX_COMPANIONS, MAX_PINS, characterMap, followLoop, trailFollowers, MAX_HEIGHT_FT, MAX_TOKENS, PLAYER_KINDS, TOKEN_KINDS, TOKEN_SIZES, canSee, ownToken, pathCost, snapToken, spotBeside, stepTurn, walkLevels, wallBetween } from '@dndapp/shared/map.js';
+import { CONDITIONS, MAX_COMPANIONS, MAX_PINS, characterMap, followLoop, trailFollowers, MAX_HEIGHT_FT, MAX_TOKENS, PLAYER_KINDS, TOKEN_KINDS, TOKEN_SIZES, canSee, ownToken, pathCost, snapToken, spotBeside, stepTurn, walkLevels, moveBlocked, isFlying, highestElevation, flyingElevation, feetToUnit } from '@dndapp/shared/map.js';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
@@ -37,6 +37,9 @@ export function registerMapTokens(app, r) {
     // How tall it is (feet; null: its sheet's or its size's), and how far above the ground it is (flying, climbing).
     height: z.number().min(0.5).max(MAX_HEIGHT_FT).nullable(),
     elevation: z.number().min(-MAX_HEIGHT_FT).max(MAX_HEIGHT_FT),
+    // Flying speed in feet (null: its sheet's, form's or stat block's; 0: it can't fly), and how high it can fly (null: no limit).
+    fly: z.number().min(0).max(10_000).nullable(),
+    fly_max: z.number().min(0).max(MAX_HEIGHT_FT).nullable(),
     // Under a bridge rather than on it (it changes by itself as the token moves; this sets it by hand).
     under: z.boolean(),
     merchant: z.string().regex(/^[a-f0-9]{10}$/).nullable(),
@@ -44,11 +47,11 @@ export function registerMapTokens(app, r) {
     follows: z.string().nullable(),
   });
   // What a player may change on their own token; everything else is the DM's.
-  const OWNER_FIELDS = new Set(['x', 'y', 'hp', 'conditions', 'light', 'darkvision', 'height', 'elevation', 'under', 'follows']);
+  const OWNER_FIELDS = new Set(['x', 'y', 'hp', 'conditions', 'light', 'darkvision', 'height', 'elevation', 'fly', 'under', 'follows']);
   // On their companions and summons, a player may also rename it, resize it, recolour it and write its stat block.
-  const COMPANION_FIELDS = new Set([...OWNER_FIELDS, 'name', 'size', 'color', 'stats', 'speed']);
+  const COMPANION_FIELDS = new Set([...OWNER_FIELDS, 'name', 'size', 'color', 'stats', 'speed', 'fly_max']);
   // What a player sends to add a companion or summon of their own.
-  const COMPANION = TOKEN.pick({ name: true, size: true, color: true, x: true, y: true, hp: true, darkvision: true, speed: true, stats: true }).partial();
+  const COMPANION = TOKEN.pick({ name: true, size: true, color: true, x: true, y: true, hp: true, darkvision: true, speed: true, fly: true, fly_max: true, stats: true }).partial();
 
   /** A player character's or companion's token belongs to someone in this campaign. */
   const checkTokenOwner = (cid, token) => {
@@ -173,11 +176,19 @@ export function registerMapTokens(app, r) {
       const elsewhere = characterMap(maps.list(a.cid), becomes.user_id);
       if (elsewhere) throw new BadRequestError(`That character is on ${elsewhere.id === map.id ? 'this map' : `"${elsewhere.name}"`} already. Bring them here from the party panel instead.`);
     }
-    // Players can't walk through walls or closed doors (the DM can put any token anywhere).
+    // Players can't walk through walls or closed doors (the DM can put any token anywhere); flying high enough, they
+    // go over them, except under a roof (moveBlocked).
     const moves = body.x !== undefined || body.y !== undefined;
     const route = moves ? [{ x: token.x, y: token.y }, ...path.map(([x, y]) => ({ x, y })), snapToken(map, token, body.x ?? token.x, body.y ?? token.y)] : [];
+    const mover = { ...token, ...(body.elevation !== undefined && { elevation: body.elevation }), ...(body.fly !== undefined && { fly_speed: body.fly || null }) };
     if (a.role !== 'dm' && moves) {
-      for (let i = 1; i < route.length; i++) if (wallBetween(map, route[i - 1], route[i])) throw new BadRequestError("There's a wall in the way.");
+      for (let i = 1; i < route.length; i++) if (moveBlocked(map, route[i - 1], route[i], mover)) throw new BadRequestError(isFlying(mover) ? "There's a wall in the way: fly higher, or there's a roof over it." : "There's a wall in the way.");
+    }
+    // A player can't fly higher than their token can (its highest, or a roof over it); the DM can put it anywhere.
+    if (a.role !== 'dm' && body.elevation !== undefined && body.elevation > (token.elevation ?? 0)) {
+      const end = route.at(-1) ?? token;
+      const top = highestElevation(map, { ...mover, under: body.under ?? token.under }, end.x, end.y);
+      if (top != null && body.elevation > top) body.elevation = Math.max(token.elevation ?? 0, top);
     }
     // A player character with a saved sheet has the sheet's hit points: a change goes on the sheet (current only).
     if (body.hp !== undefined && token.kind === 'pc' && token.hp_sheet && (body.user_id === undefined || body.user_id === token.user_id)) {
@@ -203,9 +214,12 @@ export function registerMapTokens(app, r) {
         Object.assign(t, snapToken(m, t, t.x, t.y));
         // Walking in under a bridge or up onto it (owner, 2026-10-18), unless it's set by hand.
         if (moves && body.under === undefined) t.under = walkLevels(map, [...route.slice(0, -1), { x: t.x, y: t.y }], token).under;
-        // In a fight, count how far it has moved this turn (difficult terrain costs double, climbing extra).
-        const entry = moves && m.combat?.entries.find((e) => e.id === t.id);
-        if (entry) entry.moved = (entry.moved ?? 0) + (pathCost(map, route, token)?.value ?? 0);
+        // A flyer keeps its height above the map's ground as it goes (lower over a roof, higher past a cliff), unless it was set too.
+        if (moves && body.elevation === undefined && isFlying(mover)) t.elevation = flyingElevation(map, mover, route[0], { x: t.x, y: t.y });
+        // In a fight, count how far it has moved this turn (difficult terrain costs double, climbing extra; flying up or down, its feet).
+        const entry = m.combat?.entries.find((e) => e.id === t.id);
+        if (entry && moves) entry.moved = (entry.moved ?? 0) + (pathCost(map, route, mover)?.value ?? 0);
+        if (entry && !moves && body.elevation !== undefined && mover.fly_speed) entry.moved = (entry.moved ?? 0) + feetToUnit(map, Math.abs(t.elevation - (token.elevation ?? 0)));
         if (moves) {
           // Moved on its own, it stops following; whoever follows it walks behind it (not in a fight, where everyone has their turn).
           if (body.follows === undefined) t.follows = null;

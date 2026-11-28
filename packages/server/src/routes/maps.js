@@ -5,7 +5,7 @@
 
 import fs from 'node:fs';
 import { MAX_CLOCK } from '@dndapp/shared/settings.js';
-import { MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
+import { MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_ROOFS, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
 import { expireAtDawn, passedDawn } from '@dndapp/shared/companions.js';
 import sharp from 'sharp';
 import { z } from 'zod';
@@ -594,7 +594,7 @@ export function registerMaps(app, r) {
     const a = access(request, { dm: true });
     const { map } = viewableMap(request);
     const body = z
-      .object({ encounters: ENCOUNTERS.nullable().optional(), name: z.string().trim().min(1).max(100).optional(), kind: z.enum(MAP_KINDS).optional(), shown: z.boolean().optional(), shown_to: WHO.optional(), grid: GRID.optional(), scale: SCALE.optional(), variant: z.string().nullable().optional() })
+      .object({ encounters: ENCOUNTERS.nullable().optional(), name: z.string().trim().min(1).max(100).optional(), kind: z.enum(MAP_KINDS).optional(), shown: z.boolean().optional(), shown_to: WHO.optional(), grid: GRID.optional(), scale: SCALE.optional(), variant: z.string().nullable().optional(), wall_height: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), ceiling: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional() })
       .parse(request.body ?? {});
     if (body.variant != null && !map.variants.some((v) => v.id === body.variant)) throw new NotFoundError('No such variant');
     checkPlayers(a.cid, body.shown_to);
@@ -610,6 +610,9 @@ export function registerMaps(app, r) {
       if (body.scale !== undefined) m.scale = body.scale;
       if (body.variant !== undefined) m.variant = body.variant;
       if (body.encounters !== undefined) m.encounters = body.encounters;
+      // How tall its walls are for flyers, and a ceiling over the whole map (null: open sky).
+      if (body.wall_height !== undefined) m.wall_height = body.wall_height;
+      if (body.ceiling !== undefined) m.ceiling = body.ceiling;
     }, { by: request.user.id });
     return maps.view(saved, a);
   });
@@ -1086,6 +1089,40 @@ export function registerMaps(app, r) {
       }
       if (body.add) m.raised.push({ id: newTokenId(), points: body.add.points, height: body.add.height, bridge: !!body.add.bridge, source: 'dm' });
     }, { by: request.user.id, reason: 'raised areas' });
+    return maps.view(saved, a);
+  });
+
+  /**
+   * Roofs and ceilings (DM): { add?: {points: [[x, y], ...], height}, set?: {id, height?, points?}, remove?: id, clear?: all }.
+   * `height` is the underside of the roof in feet above the map's ground: flyers under it can't go higher
+   * or over the walls below it (moveBlocked).
+   */
+  app.patch('/campaigns/:cid/maps/:mid/roofs', async (request) => {
+    const a = access(request, { dm: true });
+    const { map } = viewableMap(request);
+    const HEIGHT = z.number().min(1).max(MAX_HEIGHT_FT);
+    const SHAPE = z.array(z.tuple([POINT, POINT])).min(3).max(200);
+    const body = z
+      .object({
+        add: z.object({ points: SHAPE, height: HEIGHT }).optional(),
+        set: z.object({ id: z.string().max(20), height: HEIGHT.optional(), points: SHAPE.optional() }).optional(),
+        remove: z.string().max(20).optional(),
+        clear: z.enum(['all']).optional(),
+      })
+      .parse(request.body ?? {});
+    if (body.add && map.roofs.length >= MAX_ROOFS) throw new BadRequestError(`A map can have at most ${MAX_ROOFS} roofs.`);
+    for (const id of [body.remove, body.set?.id]) if (id && !map.roofs.some((r) => r.id === id)) throw new NotFoundError('No such roof');
+    const saved = maps.change(a.cid, map.id, (m) => {
+      if (body.clear === 'all') m.roofs = [];
+      if (body.remove) m.roofs = m.roofs.filter((r) => r.id !== body.remove);
+      if (body.set) {
+        const r = m.roofs.find((x) => x.id === body.set.id);
+        if (body.set.height !== undefined) r.height = body.set.height;
+        if (body.set.points) r.points = body.set.points;
+        if (r.source !== 'dm') r.source = 'dm';
+      }
+      if (body.add) m.roofs.push({ id: newTokenId(), points: body.add.points, height: body.add.height, source: 'dm' });
+    }, { by: request.user.id, reason: 'roofs' });
     return maps.view(saved, a);
   });
 

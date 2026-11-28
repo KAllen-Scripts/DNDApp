@@ -5,7 +5,7 @@
  * by the server and the page.
  */
 import { inTemplate, isFogged, isTokenId, num, ownToken, pick, round, squarePx, unitsPerPx, WALL_SOURCES } from './map.js';
-import { boundsOf, canSee, cross, distanceToSegment, inView, pointInPolygon } from './map-sight.js';
+import { blockingWalls, boundsOf, canSee, cross, distanceToSegment, inView, pointInPolygon, segmentsCross } from './map-sight.js';
 
 // ---------- height ----------
 
@@ -458,6 +458,9 @@ export const isDifficult = (map, x, y) => (map.terrain ?? []).some((a) => pointI
 /** Feet in one of each unit (a climb is in feet; a move is in the map's unit). */
 const FEET_PER = { ft: 1, m: 3.28084, mi: 5280, km: 3280.84 };
 
+/** Feet as the map's unit (0 without a scale): what flying up or down costs in a fight. */
+export const feetToUnit = (map, feet) => (map.scale ? round(feet / (FEET_PER[map.scale.unit] ?? 1), 2) : 0);
+
 /** A climbing speed in a stat block's speed line ("30 ft., climb 30 ft."). */
 export const hasClimbSpeed = (text) => /\bclimb(?:ing)?\s+\d/i.test(String(text ?? ''));
 
@@ -592,4 +595,155 @@ export function pathCost(map, points, token = null) {
 export function speedFromText(text) {
   const m = String(text ?? '').match(/(\d+)\s*(?:ft|feet|foot|m\b)/i);
   return m ? Number(m[1]) : null;
+}
+
+// ---------- flying ----------
+
+/**
+ * Flying (owner's request, 2026-11-28). A token flies when it has a flying
+ * speed (`fly_speed` on the views the server sends: the DM's or its player's
+ * Fly box, else its sheet's, its Wild Shape form's or its stat block's) and is
+ * above the ground (`elevation` > 0). A flyer goes over walls and obstacles
+ * when it's higher than their top, except under a roof: a roof (or the map's
+ * ceiling) stops it flying over the walls beneath it. It can't go higher than
+ * its `fly_max` (when it has one) or the roof over it. Walls still block sight.
+ */
+
+/** How tall a wall is (feet) when the map doesn't say: about one storey. */
+export const WALL_HEIGHT_FT = 10;
+/** How tall an obstacle (a fence, a hedge, a low wall) is, in feet. */
+export const LOW_WALL_FT = 5;
+export const MAX_ROOFS = 300;
+
+/**
+ * Roofs and ceilings over parts of the map: [{ id, points, height, source }],
+ * `height` in feet above the map's ground (the underside of the roof). Where
+ * they overlap the lowest counts. The map's `ceiling` (feet, or null) is a
+ * roof over the whole map (a dungeon, a cave).
+ */
+export function normalizeRoofs(list, image = {}) {
+  const { width = 1, height = 1 } = image;
+  const seen = new Set();
+  const out = [];
+  for (const a of Array.isArray(list) ? list : []) {
+    if (!a || !isTokenId(a.id) || seen.has(a.id) || out.length >= MAX_ROOFS) continue;
+    const points = (Array.isArray(a.points) ? a.points : []).slice(0, 200)
+      .map((p) => [round(num(p?.[0], { min: 0, max: width, fallback: 0 }), 1), round(num(p?.[1], { min: 0, max: height, fallback: 0 }), 1)]);
+    if (points.length < 3) continue;
+    seen.add(a.id);
+    out.push({ id: String(a.id), points, height: round(num(a.height, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1), source: pick(a.source, WALL_SOURCES, 'dm') });
+  }
+  return out;
+}
+
+/** The roof over a point (feet above the map's ground: the lowest roof there, or the map's ceiling), or null for open sky. */
+export function roofAt(map, x, y) {
+  let best = map.ceiling ?? null;
+  for (const a of map.roofs ?? []) if ((best == null || a.height < best) && pointInPolygon(x, y, a.points)) best = a.height;
+  return best;
+}
+
+/** A flying speed in a stat block's speed line ("30 ft., fly 60 ft. (hover)"), or null. */
+export function flyFromText(text) {
+  const m = String(text ?? '').match(/\bfly(?:ing)?\s+(\d+)/i);
+  return m && Number(m[1]) > 0 ? Number(m[1]) : null;
+}
+
+/** A highest flying height in a stat block's speed line ("fly 30 ft. (max height 10 ft.)"), or null. */
+export function flyMaxFromText(text) {
+  const m = String(text ?? '').match(/\bmax(?:imum|\.)?\s*(?:height|altitude)\s*(?:of\s*)?(\d+)/i);
+  return m ? Number(m[1]) : null;
+}
+
+/** Can it hover ("fly 50 ft. (hover)" in its stat block)? */
+export const hoverFromText = (text) => /\bhover/i.test(String(text ?? ''));
+
+/** Conditions that make a flyer fall (both Player's Handbooks): prone, incapacitated (and what includes it), or its speed 0. */
+export const FALL_CONDITIONS = ['prone', 'incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious', 'grappled', 'restrained'];
+
+/**
+ * Should this flyer fall (5e: knocked prone, incapacitated or its speed 0, unless it can hover or magic holds
+ * it up)? Only a warning on the map: the DM decides and moves it down (the Fly spell, being carried...).
+ */
+export const fallsNow = (t) => isFlying(t) && !t.hover && (t.conditions ?? []).some((c) => FALL_CONDITIONS.includes(c));
+
+/** Is this token flying: it has a flying speed and is above the ground? */
+export const isFlying = (t) => (t?.fly_speed ?? 0) > 0 && (t?.elevation ?? 0) > 0;
+
+/**
+ * How high above the ground under it a token may go (feet), or null for no
+ * limit: its `fly_max`, and under a roof, up to where its head meets the roof.
+ * At least 0.
+ */
+export function highestElevation(map, t, x = t.x, y = t.y) {
+  let best = t.fly_max ?? null;
+  const roof = roofAt(map, x, y);
+  const ground = groundAt(map, x, y, !!t.under);
+  if (roof != null && roof > ground) {
+    const room = roof - ground - tokenTall(t);
+    best = best == null ? room : Math.min(best, room);
+  }
+  return best == null ? null : Math.max(0, round(best, 1));
+}
+
+/** Where segment a-b crosses wall w: { x, y }, or null if it doesn't (touching counts). */
+function crossingPoint(a, b, w) {
+  const rx = b.x - a.x;
+  const ry = b.y - a.y;
+  const sx = w.x2 - w.x1;
+  const sy = w.y2 - w.y1;
+  const den = cross(rx, ry, sx, sy);
+  if (den === 0) return segmentsCross(a, b, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }) ? { x: a.x, y: a.y } : null;
+  const t = cross(w.x1 - a.x, w.y1 - a.y, sx, sy) / den;
+  const u = cross(w.x1 - a.x, w.y1 - a.y, rx, ry) / den;
+  if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
+  return { x: a.x + rx * t, y: a.y + ry * t };
+}
+
+/**
+ * The top of a wall where something crosses it at p (feet above the map's
+ * ground), and the roofs either side of it there. The wall stands on the
+ * lower side and reaches at least the higher (a building's walls reach its
+ * roof); a wall is the map's `wall_height` tall, an obstacle LOW_WALL_FT.
+ */
+export function wallTopAt(map, w, p) {
+  const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) || 1;
+  const off = Math.max(1, squarePx(map) * 0.1);
+  const nx = (-(w.y2 - w.y1) / len) * off;
+  const ny = ((w.x2 - w.x1) / len) * off;
+  const sides = [{ x: p.x + nx, y: p.y + ny }, { x: p.x - nx, y: p.y - ny }];
+  const grounds = sides.map((s) => groundAt(map, s.x, s.y));
+  const tall = w.kind === 'low' ? LOW_WALL_FT : map.wall_height ?? WALL_HEIGHT_FT;
+  return { top: Math.max(Math.max(...grounds), Math.min(...grounds) + tall), roofs: sides.map((s) => roofAt(map, s.x, s.y)) };
+}
+
+/**
+ * Is a straight move from a to b blocked by a wall, obstacle or closed door?
+ * A flying token (see isFlying; `token` as the views send it) keeps its
+ * height above the map's ground as it goes, and goes over a wall it's higher
+ * than, unless there's a roof over either side of it there that's higher
+ * than the token: it's indoors under that roof and the walls reach it.
+ */
+export function moveBlocked(map, a, b, token = null) {
+  const walls = blockingWalls(map);
+  if (!isFlying(token)) return walls.some((w) => segmentsCross(a, b, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }));
+  const altitude = groundAt(map, a.x, a.y, !!token.under) + token.elevation;
+  return walls.some((w) => {
+    const p = crossingPoint(a, b, w);
+    if (!p) return false;
+    const { top, roofs } = wallTopAt(map, w, p);
+    return altitude < top || roofs.some((r) => r != null && r > altitude);
+  });
+}
+
+/**
+ * A flyer's height above the ground where a move ends (feet): it keeps its
+ * height above the map's ground, so it's lower over a roof and higher past a
+ * cliff's edge; at the ground it lands (0), and it stays under any roof there.
+ */
+export function flyingElevation(map, token, from, to) {
+  const altitude = groundAt(map, from.x, from.y, !!token.under) + (token.elevation ?? 0);
+  const up = Math.max(0, altitude - groundAt(map, to.x, to.y, !!token.under));
+  const top = highestElevation(map, token, to.x, to.y);
+  return round(top == null ? up : Math.min(up, top), 1);
 }

@@ -158,6 +158,19 @@ export function raceSpeed(race, edition = '2014') {
   return 30;
 }
 
+/**
+ * A race's own flying speed (feet), or null: aarakocra 50 (2014 rules); owlin
+ * and fairies their walking speed; a winged tiefling 30. Wings that come and
+ * go (an aasimar's, a dragonborn's) aren't counted: the player types them.
+ */
+export function raceFlySpeed(race, walk = 30) {
+  const r = String(race ?? '').toLowerCase();
+  if (/aarakocra/.test(r)) return 50;
+  if (/owlin|fairy/.test(r)) return walk;
+  if (/winged\s*tiefling|tiefling.*\bwing/.test(r)) return 30;
+  return null;
+}
+
 const bool = (v) => v === true || v === 'true' || v === 1;
 
 // ---------- the sheet ----------

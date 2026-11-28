@@ -66,7 +66,7 @@ DNDApp/
                   map.js (map documents: tokens, pins, fog, initiative, templates, snapping and distances) re-exporting map-world.js
                            (places, maps inside maps, journeys, travel times, roads, random encounters), map-sight.js (walls and doors,
                            line of sight, lights, the players' fog mask) and map-height.js (raised areas, stairs, bridges, seeing over
-                           edges, what moving across levels and difficult terrain costs),
+                           edges, what moving across levels and difficult terrain costs, flying over walls and roofs),
                   map-design.js (maps made in the creator: the design, what can be in it (floors, walls, assets, paths, labels, the look),
                            the tools' changes, what a design gives the map),
                   map-art.js (drawing a design: floors, paths, walls, the look, lights, labels) with map-art-library.js and map-art-files.js (the CC0 art pictures), map-art-assets.js,
@@ -177,7 +177,7 @@ DNDApp/
                   creatures/  creatures.js (the DM's Bestiary tab), creatures/stat-block.js (the stat block dialog)
                   dice/       dice.js (tray, rolls) with deluxe.js, physics.js, shapes.js (the Deluxe roller) and effects.js
                   map/        map.js (Map tab: loading, drawing, tokens, selection, panning and zooming) with state.js (shared state),
-                              fog.js (fog of war and the DM's fog tools), walls.js (walls, doors, terrain, raised areas, stairs, lights,
+                              fog.js (fog of war and the DM's fog tools), walls.js (walls, doors, terrain, raised areas, roofs, stairs, lights,
                               AI walls), pins.js, signals.js (pings and quick drawings), ruler.js (measuring), dm-tools.js (the DM's
                               tools), combat.js (turn order),
                               companions.js (a player's companions and summons), spell-templates.js, attacks.js (attacks and area spells:

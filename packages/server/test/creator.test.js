@@ -231,3 +231,9 @@ test('regression: drawing a made map\'s picture happens off the server\'s thread
   assert.equal(r.width, 30 * 140);
   assert.ok(worst < 800, `the server's thread stood still for ${worst} ms`);
 });
+
+test("regression: drawing a made map leaves sharp keeping no files open (Windows couldn't delete a map's pictures)", async () => {
+  const { renderDesign } = await import('../src/maps/design.js');
+  await renderDesign(emptyDesign(6, 6), { assetFile: () => null });
+  assert.equal(sharp.cache().files.max, 0, "the drawing worker's sharp turned libvips' file cache back on");
+});
