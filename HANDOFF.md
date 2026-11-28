@@ -180,6 +180,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-28: Summons land on the character's side of a wall
+- Kenny's Bag of Tricks giant rat landed outside the room, behind a wall from his character: companions and summons went one square right regardless of walls. Now `spotBeside` (shared/map.js) picks the nearest free square with no wall in between (also for the map's own Companion button). Regression test in server/test/item-actions.test.js.
+
 ### 2026-11-27: Restart script checks the tunnel
 - The site showed Cloudflare Error 1033: the PC's `cloudflared` service was stopped and on Manual (from phone hosting), and nothing noticed. `scripts/restart-server.js` now checks the service after starting and prints the admin fix if it's off; its wait for the server is now 60 s (a slow start got a false "didn't answer"). Gotcha added; docs/hosting.md corrected.
 
