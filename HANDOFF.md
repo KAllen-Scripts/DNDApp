@@ -157,6 +157,7 @@ Don't pursue these unless the owner raises them again.
 - **Windows:** sharp kept up to 20 pictures it read by path open, so Windows couldn't delete them (tests failed with EPERM); `images.js` sets `sharp.cache({ files: 0 })`. Archived transcripts are read-only (`chmod 0o444`); tests clean up with `fs.rmSync(..., { force: true })`. The Claude desktop app runs sessions in a job object, so a detached `node` child dies when the app closes or updates; `npm run restart` creates the server through WMI. Stopping `npm start` from a background task leaves `node` holding port 4400.
 - **The page reloaded itself forever after a restart** (2026-10-28): cached pictures carried an old `X-Page-Version`; only `api()` and the live streams check it now. Cloudflare's Browser Cache TTL can keep an old .js for 4 hours.
 - **Passwords given on the admin command line** end up in shell history.
+- **Cloudflare "Error 1033" on thepartyledger.fyi means the tunnel is down, not the server** (2026-11-27): the `cloudflared` Windows service was stopped and set to Manual (left over from phone hosting), so the site was dead while `npm run restart` reported success. `npm run restart`/`server:start` now warn when the service isn't running and set to Automatic. The fix needs an admin PowerShell (`Set-Service cloudflared -StartupType Automatic; Start-Service cloudflared`); Claude sessions aren't allowed to change services, so ask Kenny.
 - **Behind Cloudflare Tunnel the socket is always 127.0.0.1**; `TRUST_PROXY=loopback` believes `X-Forwarded-For`, so the login lockout sees real addresses.
 - **Cloudflare API from scripts:** the token in `API_key` is account-owned: verify with `/accounts/<id>/tokens/verify`. Read the file in the script, never print it. A new zone's certificate takes minutes. Windows caches "domain doesn't exist" (`ipconfig /flushdns`).
 - Unknown URLs return 401 (the login check runs before routing), not 404.
@@ -178,6 +179,9 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-11-27: Restart script checks the tunnel
+- The site showed Cloudflare Error 1033: the PC's `cloudflared` service was stopped and on Manual (from phone hosting), and nothing noticed. `scripts/restart-server.js` now checks the service after starting and prints the admin fix if it's off; its wait for the server is now 60 s (a slow start got a false "didn't answer"). Gotcha added; docs/hosting.md corrected.
 
 ### 2026-11-17: A Bag of Tricks creature says where it went
 - Kenny used a Bag of Tricks and couldn't see the creature. It worked, but went into the sheet's Companions tab out of sight (he was on Actions), and onto the map only if his character's token is on one. Now the message says where it went (Companions, the map by name, or that the character isn't on a map yet) and the sheet opens Companions. Regression test in server/test/item-actions.test.js.

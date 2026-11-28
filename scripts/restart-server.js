@@ -117,12 +117,31 @@ function launchDetached() {
   return { exited: () => exitCode };
 }
 
+// Windows: the public address also needs the cloudflared service (docs/hosting.md). It is set
+// to Manual and stopped while the phone hosts, and nothing brings it back afterwards, so a
+// healthy server can still show players Cloudflare's "Error 1033" (2026-11-27). Say so loudly.
+function checkTunnel() {
+  if (!isWindows) return;
+  let out;
+  try {
+    out = execFileSync('sc.exe', ['qc', 'cloudflared'], { encoding: 'utf8' }) + execFileSync('sc.exe', ['query', 'cloudflared'], { encoding: 'utf8' });
+  } catch {
+    return console.warn('WARNING: the cloudflared service is not installed, so the public address is down (docs/hosting.md).');
+  }
+  const running = /STATE\s*:\s*\d+\s+RUNNING/.test(out);
+  const automatic = /START_TYPE\s*:\s*\d+\s+AUTO_START/.test(out);
+  if (running && automatic) return console.log('Tunnel: the cloudflared service is running.');
+  console.warn(`WARNING: the cloudflared service is ${running ? 'running' : 'STOPPED, so players get Cloudflare Error 1033'}${automatic ? '' : ' and set to Manual, so it won\'t start with Windows'}.`);
+  console.warn('  Unless the phone is hosting, fix it in an admin PowerShell:');
+  console.warn('  Set-Service cloudflared -StartupType Automatic; Start-Service cloudflared');
+}
+
 async function start() {
   fs.mkdirSync(config.dataDir, { recursive: true });
   if (fs.existsSync(logFile)) fs.renameSync(logFile, path.join(config.dataDir, 'server-previous.log'));
   const server = isWindows ? launchWindows() : launchDetached();
 
-  for (let i = 0; i < 100 && server.exited() === null; i++) {
+  for (let i = 0; i < 200 && server.exited() === null; i++) {
     if (await answers()) {
       console.log(`Server running (pid ${listenerPid()}) at ${url}`);
       console.log(`Log: ${path.relative(repoRoot, logFile)}`);
@@ -132,7 +151,7 @@ async function start() {
   }
   const exitCode = server.exited();
   const tail = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').split(/\r?\n/).slice(-20).join('\n') : '(no log)';
-  throw new Error(`The server ${exitCode === null ? "didn't answer within 30 seconds" : `exited (${exitCode})`}. End of ${logFile}:\n${tail}`);
+  throw new Error(`The server ${exitCode === null ? "didn't answer within 60 seconds" : `exited (${exitCode})`}. End of ${logFile}:\n${tail}`);
 }
 
 // The last word wins, so the older `npm run restart -- stop` still only stops.
@@ -142,10 +161,12 @@ try {
   else if (action === 'start') {
     if (listenerPid()) console.log(`The server is already running on port ${config.port}. Use npm run restart to restart it.`);
     else { install(); await start(); }
+    checkTunnel();
   } else if (action === 'restart') {
     await stop();
     install();
     await start();
+    checkTunnel();
   } else throw new Error(`Unknown action "${action}": use start, stop or restart.`);
 } catch (err) {
   console.error(err.message);
