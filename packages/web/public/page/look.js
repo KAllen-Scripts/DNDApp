@@ -79,7 +79,7 @@ const TOKEN_LABELS = {
 const TAB_NAMES = { ask: 'Ask', notes: 'Notes', sheet: 'Sheet (players)', inventory: 'Inventory (players)', creatures: 'Bestiary (DM only)', map: 'Map', handouts: 'Handouts', sessions: 'Sessions (DM only)', archivist: 'Archivist (DM only)', wiki: 'Wiki (DM only)' };
 
 const TOOL_NAMES = {
-  grid: 'Grid', fit: 'Fit', pin: 'Pin', measure: 'Measure', ping: 'Ping', draw: 'Draw',
+  grid: 'Grid', markers: 'Markers', fit: 'Fit', pin: 'Pin', measure: 'Measure', ping: 'Ping', draw: 'Draw',
   template: 'Template', attacks: 'Attack log', initiative: 'Initiative', companion: 'Companion', fullscreen: 'Full screen', 'sheet-window': 'Sheet window',
 };
 

@@ -1033,14 +1033,15 @@ test('curved and round walls, hiding the walls, and walls from a map maker\'s fi
     await page.settle();
     assert.equal((await map()).walls.length, curve, 'the whole circle went');
 
-    // Walls hidden for a clean map (Fog & sight's Show walls): gone once done editing, back while editing.
-    page.type('#map-show-walls', false);
-    assert.ok(page.$('#map-walls line.wall'), 'still shown while editing');
+    // Walls are markers: shown while editing, gone in play unless Markers is ticked (markers.js).
+    assert.ok(page.$('#map-walls line.wall'), 'shown while editing');
     page.click('#map-edit-done');
-    assert.ok(!page.$('#map-walls line.wall'));
+    assert.ok(!page.$('#map-walls line.wall'), 'a clean map in play');
+    page.type('#map-markers', true);
+    assert.ok(page.$('#map-walls line.wall'), 'Markers shows them in play');
+    page.type('#map-markers', false);
     page.click('#map-edit');
     assert.ok(page.$('#map-walls line.wall'));
-    page.type('#map-show-walls', true);
 
     // A Dungeondraft file of this map: exact walls and doors, no AI.
     const file = {

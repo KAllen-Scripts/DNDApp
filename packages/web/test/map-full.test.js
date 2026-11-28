@@ -150,7 +150,7 @@ test('regression: edit mode: Edit map swaps the play tools for the walls, height
     assert.ok(!page.visible('#map-wall-tools'));
     // The play view has no wall tools: Fog & sight is only what players see.
     assert.equal(page.$$('#map-fog-tools [data-wall-mode]').length, 0);
-    for (const sel of ['#map-sight-on', '#map-dark-on', '#map-memory-on', '#map-show-walls']) assert.ok(page.$(sel).closest('#map-fog-tools'), sel);
+    for (const sel of ['#map-sight-on', '#map-dark-on', '#map-memory-on']) assert.ok(page.$(sel).closest('#map-fog-tools'), sel);
     for (const sel of ['#map-settings', '[data-wall-mode=wall]', '[data-wall-mode=raised]', '#map-walls-draft']) assert.ok(page.$(sel).closest('#map-wall-tools'), sel);
 
     page.click('#map-fog-open');

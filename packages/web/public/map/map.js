@@ -12,7 +12,7 @@ import { api, listen, fileUrl, storage, LoggedOut } from '../page/api.js';
 import { TOKEN_KIND_NAMES, TOKEN_SIZE_NAMES, CONDITIONS, playersMap, snapToken, tokenPx, formatDistance, fogRect, healthOf, snapWallPoint, LIGHT_PRESETS, pathCost, pointInPolygon, inTemplate, snapTemplatePoint, groundAt, tokenTall, bridgeAt, isUnder, isPinMap, snapRoadPoint, parentOf, moveBlocked, isFlying, highestElevation, fallsNow } from '/shared/map.js';
 import { nav as wikiNav } from '../wiki/data.js';
 import { renderWikiLayers, initWikiLayers } from './wiki-layers.js';
-import { PICK_KEY, SHOW_GRID_KEY, SHOW_WALLS_KEY, base, downloadUvtt, report, state, status } from './state.js';
+import { PICK_KEY, SHOW_GRID_KEY, base, downloadUvtt, report, state, status } from './state.js';
 import { canChangeTemplate, placeTemplate, renderTemplates, selectTemplate, templateControls, templateDialog, templateMove, templateUp } from './spell-templates.js';
 import { openShop } from '../items/merchants.js';
 import { openCreator } from './creator/creator.js';
@@ -26,6 +26,7 @@ import { clockDialog, journeyText, onClock, renderClock, renderRoutes, roadMode,
 import { PIN_PX, followMyCharacter, myCharacterMap, partyDialog, pinFan, travelControls } from './world.js';
 import { $, h, readBase64 } from '../page/dom.js';
 import { fog, queueFog, renderFog, renderFogTools } from './fog.js';
+import { initMarkers } from './markers.js';
 import { aiGuesses, areaMiddle, climbs, doorAt, doorControls, lights, raised, raisedControls, raisedDown, raisedHeight, raisedMove, raisedShown, raisedUp, renderTerrain, renderWallDraft, renderWalls, roofHeight, roofs, selectDoor, selectedArea, selectRaised, terrain, toggleDoor, walls, wallsDraftDialog, wallUp } from './walls.js';
 import { dropPin, myPins, pinControls, pinMove, pinUp, renderPins, renderPinTool } from './pins.js';
 import { finishStroke, onSignal, ping, renderSignals } from './signals.js';
@@ -1133,7 +1134,10 @@ function tokenMove(e) {
   const drag = state.drag;
   if (e.pointerId !== drag.pointer) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
+  // Difficult terrain shows while a token is moved (markers.js).
+  const first = !drag.moved;
   drag.moved = true;
+  if (first && state.current.terrain?.length) renderTerrain();
   drag.lastEvent = e;
   const at = toImage(e.clientX, e.clientY);
   drag.x = at.x - drag.grab.x;
@@ -1190,6 +1194,7 @@ async function tokenUp(e) {
   const drag = state.drag;
   if (e.pointerId !== drag.pointer) return;
   state.drag = null;
+  if (drag.moved && state.current?.terrain?.length) renderTerrain();
   $('#map-measure').hidden = true;
   $('#map-measure').classList.remove('over');
   renderRuler();
@@ -1282,11 +1287,10 @@ export function initMapActions() {
   $('#map-fit').addEventListener('click', fit);
   $('#map-north').addEventListener('click', northUp);
   initMapFull();
-  const showWalls = $('#map-show-walls');
-  showWalls.checked = storage.get(SHOW_WALLS_KEY) !== '0';
-  showWalls.addEventListener('change', () => {
-    storage.set(SHOW_WALLS_KEY, showWalls.checked ? null : '0');
-    if (state.current) renderWalls();
+  initMarkers(() => {
+    if (!state.current) return;
+    renderWalls();
+    renderTerrain();
   });
   const showGrid = $('#map-show-grid');
   showGrid.checked = storage.get(SHOW_GRID_KEY) === '1';
@@ -1405,7 +1409,10 @@ export function initMapActions() {
     Object.assign(state, { measuring: on, templateDraft: null, ruler: null, pinMode: false, pinging: false, drawing: false });
     renderPinTool();
     renderMeasureTools();
-    if (state.current) renderRuler();
+    if (state.current) {
+      renderRuler();
+      renderTerrain();
+    }
     if (on) status(state.current?.scale ? 'Drag on the map to measure. Only you see it.' : "This map has no scale yet, so distances can't be measured.", !state.current?.scale);
   });
   for (const [id, key] of [['#map-ping', 'pinging'], ['#map-draw', 'drawing']]) {
