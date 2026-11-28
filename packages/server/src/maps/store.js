@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { MAX_CLIMBS, MAX_RAISED, MAX_ROOFS, MAX_LIGHTS, MAX_LINKS, MAX_TERRAIN, MAX_WALLS, normalizeMap, normalizePins, blockingWalls, shownTo, placeRevealedTo, canSee, canSeeToken, doorKnown, parseHeight, healthOf, ownToken, speedFromText, hasClimbSpeed, flyFromText, flyMaxFromText, hoverFromText, stepTurn } from '@dndapp/shared/map.js';
 import { DESIGN_CELL, designToMap } from '@dndapp/shared/map-design.js';
-import { computeSheet, raceFlySpeed } from '@dndapp/shared/sheet.js';
+import { computeSheet } from '@dndapp/shared/sheet.js';
 import { activeForm, formHasHp, setFormHp } from '@dndapp/shared/wild-shape.js';
 import { companionTokenStats, setCompanionHp } from '@dndapp/shared/companions.js';
 import { attackLogFor } from '@dndapp/shared/attacks.js';
@@ -347,14 +347,15 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
         return hasClimbSpeed(t.stats?.speed);
       };
       // Its flying speed (feet; null: it can't fly): the DM's or its player's Fly box, else its Wild Shape form's or its
-      // race's (a player character), else its stat block's (a companion kept on a sheet, its sheet's).
+      // sheet's (a player character: wings, a flying item or the Fly spell, flight.js), else its stat block's (a companion
+      // kept on a sheet, its sheet's).
       const flyOf = (t) => {
         if (t.fly != null) return t.fly || null;
         if (t.kind === 'pc' && t.user_id != null) {
           const l = linked(t);
           if (!l) return null;
           const form = activeForm(l.sheet);
-          return form ? form.speed.fly || null : raceFlySpeed(l.sheet.race, Number(l.calc.values.speed) || 30);
+          return form ? form.speed.fly || null : l.calc.values.fly_speed || null;
         }
         return flyFromText((fromSheet(t).stats ?? t.stats)?.speed);
       };
@@ -395,7 +396,7 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
           // Flying, it moves at its flying speed in a fight (owner, 2026-11-28); the DM's speed is its walking speed.
           const walk = moveSpeed(t);
           const move_speed = fly_speed && (t.elevation ?? 0) > 0 ? fly_speed : walk;
-          return { ...t, ...nameOf(t), ...hpOf(t), ...fromSheet(t), picture: picture({ ...t, art: _art }), move_speed, walk_speed: walk, tall: tallOf(t), climber: climberOf(t), fly_speed, fly_max: flyMaxOf(t), hover: hoverFromText((fromSheet(t).stats ?? t.stats)?.speed) };
+          return { ...t, ...nameOf(t), ...hpOf(t), ...fromSheet(t), picture: picture({ ...t, art: _art }), move_speed, walk_speed: walk, tall: tallOf(t), climber: climberOf(t), fly_speed, fly_max: flyMaxOf(t), hover: t.kind === 'pc' && linked(t) ? !!linked(t).calc.values.fly_hover : hoverFromText((fromSheet(t).stats ?? t.stats)?.speed) };
         }),
         links: links.map(({ target: m, ...l }) => ({ ...l, to_name: m?.name ?? null })),
         places: places.map(({ target: m, ...p }) => ({ ...p, to_name: m?.name ?? null })),

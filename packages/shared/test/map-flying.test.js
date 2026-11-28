@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeMap, fallsNow, hoverFromText, moveBlocked, highestElevation, flyingElevation, flyFromText, flyMaxFromText, isFlying, roofAt } from '../src/map.js';
 import { copyArea, designToMap, emptyDesign, fillHeight, heightAreas, normalizeDesign, paintHeightRect, pasteClip, transformClip } from '../src/map-design.js';
-import { raceFlySpeed } from '../src/sheet.js';
+import { computeSheet, normalizeSheet } from '../src/sheet.js';
+import { flySources } from '../src/flight.js';
 
 // 100 px squares of 5 ft; a wall down the middle; a roof 30 ft up over the top right.
 const map = normalizeMap({
@@ -62,9 +63,6 @@ test('fly speeds and highest heights from a stat block; races that fly', () => {
   assert.equal(flyFromText('30 ft., climb 30 ft.'), null);
   assert.equal(flyMaxFromText('5 ft., fly 30 ft. (max height 10 ft.)'), 10);
   assert.equal(flyMaxFromText('fly 60 ft.'), null);
-  assert.equal(raceFlySpeed('Aarakocra'), 50);
-  assert.equal(raceFlySpeed('Owlin', 30), 30);
-  assert.equal(raceFlySpeed('Hill Dwarf'), null);
 });
 
 test('roofs in the map creator: painted, filled up to walls whatever the floor, carried by copy, turn and paste, and given to the map', () => {
@@ -83,4 +81,29 @@ test('roofs in the map creator: painted, filled up to walls whatever the floor, 
   // The map gets it as a roof, in pixels.
   assert.deepEqual(designToMap(d, 100).roofs, [{ points: [[100, 100], [400, 100], [400, 300], [100, 300]], height: 12 }]);
   assert.deepEqual(designToMap(normalizeDesign(emptyDesign(4, 4)), 100).roofs, []);
+});
+
+test('a sheet flies by its race, wings switched on, a flying item or the Fly spell (the books in the folder)', () => {
+  const fly = (o, opts = {}) => computeSheet(normalizeSheet({ race: 'Human', ...o }), opts).values;
+  assert.equal(fly({}).fly_speed, null);
+  assert.equal(fly({ race: 'Aarakocra' }).fly_speed, 30, "Monsters of the Multiverse: its walking speed");
+  assert.equal(fly({ race: 'Aarakocra', conditions: ['grappled'] }).fly_speed, 0, 'speed 0: so it falls');
+  assert.equal(fly({ race: 'Tiefling' }).fly_speed, null, 'a tiefling without wings');
+  assert.equal(fly({ race: 'Tiefling', flying: 'winged_tiefling' }).fly_speed, 30);
+  assert.equal(fly({ race: 'Winged Tiefling' }).fly_speed, 30);
+  // Aasimar from level 3, the 2024 dragonborn from level 5, a gem dragonborn's (with hover) from 5.
+  const ids = (race, level, edition = '2014') => flySources(normalizeSheet({ race }), { level, edition }).map((s) => s.id);
+  assert.ok(ids('Aasimar', 3).includes('heavenly_wings'));
+  assert.ok(!ids('Aasimar', 2).includes('heavenly_wings'));
+  assert.ok(ids('Dragonborn', 5, '2024').includes('draconic_flight'));
+  assert.ok(!ids('Dragonborn', 5, '2014').includes('draconic_flight'));
+  const gem = fly({ race: 'Gem Dragonborn', classes: [{ name: 'Fighter', level: 5 }], flying: 'gem_flight' });
+  assert.deepEqual([gem.fly_speed, gem.fly_hover], [30, true]);
+  // Items: worn (and attuned if it needs it); a carpet only had, at the speed in its name.
+  assert.equal(fly({ inventory: [{ name: 'Winged Boots', equipped: 1 }], flying: 'winged_boots' }).fly_speed, 30);
+  assert.equal(fly({ inventory: [{ name: 'Winged Boots' }], flying: 'winged_boots' }).fly_speed, null, 'not worn');
+  assert.equal(fly({ inventory: [{ name: 'Wings of Flying', equipped: 1 }], flying: 'wings_of_flying' }).fly_speed, 60);
+  assert.equal(fly({ inventory: [{ name: 'Carpet of Flying (5 ft. x 7 ft., 40 ft.)' }], flying: 'carpet_of_flying' }).fly_speed, 40);
+  assert.equal(fly({ flying: 'fly_spell' }).fly_speed, 60);
+  assert.equal(fly({ flying: 'fly_spell', overrides: { fly_speed: 45 } }).fly_speed, 45, 'what the player types is kept');
 });
