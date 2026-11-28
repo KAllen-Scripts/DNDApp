@@ -5,6 +5,10 @@
  * Every map starts hidden from players, with fog and line of sight on: what the party sees is up to the DM.
  *
  * Places open smaller maps (`to`, a key here) and link to the wiki page about them (`page`, its title).
+ *
+ * Flying (2026-11-28): `ceiling` (feet) is a roof over the whole map, so flyers indoors stay under it and can't fly
+ * over the walls; `roofs` ([{ points (squares), height }]) roof part of a map. Out of doors there's none: flyers go
+ * over walls they're higher than.
  */
 
 export const REGION = {
@@ -50,16 +54,18 @@ export const MAPS = [
     // The counting house's flat roof, 20 ft up: a token up there sees over the quay (heights).
     raised: [{ points: [[24, 6], [28, 6], [28, 10], [24, 10]], height: 20 }],
   },
-  { key: 'tavern', name: 'The Brined Eel', kind: 'building', generate: { kind: 'tavern', seed: 31 } },
+  { key: 'tavern', name: 'The Brined Eel', kind: 'building', generate: { kind: 'tavern', seed: 31 }, ceiling: 10 },
   {
-    key: 'lighthouse', name: 'Lamplight Point, ground floor', kind: 'building', generate: { kind: 'tower', seed: 77 },
+    key: 'lighthouse', name: 'Lamplight Point, ground floor', kind: 'building', generate: { kind: 'tower', seed: 77 }, ceiling: 12,
     levels: [
-      { key: 'lamp-room', n: 1, name: 'Lamplight Point, lamp room', start: 'copy', light: { x: 15, y: 15, bright: 60, dim: 120 } },
-      { key: 'cellar', n: -1, name: 'Lamplight Point, cellar', start: 'empty', generate: { kind: 'crypt', seed: 11 }, secret: true, link: { to: 'chapel', x: 15, y: 27, label: 'Down the chapel stair' } },
+      { key: 'lamp-room', n: 1, name: 'Lamplight Point, lamp room', start: 'copy', light: { x: 15, y: 15, bright: 60, dim: 120 }, ceiling: 15 },
+      { key: 'cellar', n: -1, name: 'Lamplight Point, cellar', start: 'empty', generate: { kind: 'crypt', seed: 11 }, secret: true, ceiling: 8, link: { to: 'chapel', x: 15, y: 27, label: 'Down the chapel stair' } },
     ],
   },
   {
     key: 'chapel', name: 'The Drowned Chapel', kind: 'dungeon', generate: { kind: 'temple', seed: 9 }, look: 'gloom', secret: true,
+    // The nave's vault is high: something flying can rise above the flood, but not over the walls.
+    ceiling: 30,
     link: { to: 'cellar', x: 15, y: 32, label: 'Up to the lighthouse cellar' },
     // The flooded half of the nave.
     terrain: [[2, 18], [28, 18], [28, 30], [2, 30]],
@@ -71,9 +77,13 @@ export const MAPS = [
   },
   {
     key: 'caves', name: 'The Gull Steps', kind: 'dungeon', generate: { kind: 'cave', seed: 404 },
+    // A sea cave 25 ft high; gulls wheel under its roof.
+    ceiling: 25,
     tokens: [
       { creature: 'Giant Shore Crab', x: 10, y: 20 },
       { creature: 'Swarm of Eels', x: 22, y: 16 },
+      { creature: 'Giant Cliff Gull', x: 14, y: 10, elevation: 15 },
+      { creature: 'Giant Cliff Gull', x: 16, y: 11, elevation: 15 },
     ],
   },
   {
@@ -85,6 +95,8 @@ export const MAPS = [
   {
     key: 'sallow', name: "Mother Sallow's stilt-house", kind: 'battle', generate: { kind: 'forest', seed: 13 },
     raised: [{ points: [[13, 9], [19, 9], [19, 15], [13, 15]], height: 8 }],
+    // The stilt-house itself is roofed 8 ft above its floor: a flyer can't get in over its walls, only by the door.
+    roofs: [{ points: [[13, 9], [19, 9], [19, 15], [13, 15]], height: 16 }],
     // A fen lantern hangs in the air over the water (elevation, in feet above the ground).
     tokens: [
       { creature: 'Mother Sallow', x: 16, y: 12 },

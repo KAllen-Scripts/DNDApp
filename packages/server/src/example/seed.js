@@ -214,7 +214,7 @@ export async function seedExample(ctx, app, { password, pictures = path.join(EXA
     await call('PATCH', `/maps/${made.id}`, { kind: spec.kind });
     return { ...made, design: { cols: kind.cols, rows: kind.rows } };
   }
-  /** Fog with line of sight, a light, a secret door, difficult terrain, raised areas. */
+  /** Fog with line of sight, a light, a secret door, difficult terrain, raised areas, ceilings and roofs. */
   async function setUp(map, spec) {
     await call('PATCH', `/maps/${map.id}/fog`, { enabled: true, sight: true });
     if (spec.light) {
@@ -227,6 +227,9 @@ export async function seedExample(ctx, app, { password, pictures = path.join(EXA
     }
     if (spec.terrain) await call('PATCH', `/maps/${map.id}/terrain`, { add: { points: spec.terrain.map((p) => sq(map, p)) } });
     for (const area of spec.raised ?? []) await call('PATCH', `/maps/${map.id}/raised`, { add: { points: area.points.map((p) => sq(map, p)), height: area.height } });
+    // Flying: a ceiling over the whole map, and roofs over parts of it.
+    if (spec.ceiling) await call('PATCH', `/maps/${map.id}`, { ceiling: spec.ceiling });
+    for (const roof of spec.roofs ?? []) await call('PATCH', `/maps/${map.id}/roofs`, { add: { points: roof.points.map((p) => sq(map, p)), height: roof.height } });
   }
 
   log('Links, places and roads');

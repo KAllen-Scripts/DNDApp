@@ -54,7 +54,7 @@ test('the example campaign seeds into an empty data folder, all through the API,
     // The speakers are linked by hand at the first upload (it tests the upload screen's guesses).
     assert.equal((await get(dm, `/campaigns/${cid}/speakers`)).length, 0);
 
-    assert.equal((await get(dm, `/campaigns/${cid}/creatures`)).creatures.length, 15);
+    assert.equal((await get(dm, `/campaigns/${cid}/creatures`)).creatures.length, 16);
     assert.ok((await get(dm, `/campaigns/${cid}/items`)).items.length >= 35);
     const merchants = await get(dm, `/campaigns/${cid}/merchants`);
     assert.equal((merchants.merchants ?? merchants).length, 5);
@@ -89,6 +89,15 @@ test('the example campaign seeds into an empty data folder, all through the API,
     assert.ok(sallow.tokens.every((t) => t.hidden));
     assert.equal(sallow.tokens.find((t) => t.name === 'Fen Lantern').elevation, 10);
     assert.equal(sallow.raised[0].height, 8);
+    // Flying: the fen lantern flies (and hovers); indoor maps have ceilings, the stilt-house a roof; gulls fly in the sea cave.
+    const lantern = sallow.tokens.find((t) => t.name === 'Fen Lantern');
+    assert.deepEqual([lantern.fly_speed, lantern.hover, lantern.move_speed], [50, true, 50]);
+    assert.equal(sallow.roofs[0].height, 16);
+    assert.equal((await get(dm, `/campaigns/${cid}/maps/${chapel.id}`)).ceiling, 30);
+    assert.equal((await get(dm, `/campaigns/${cid}/maps/${maps.find((m) => m.name === 'The Brined Eel').id}`)).ceiling, 10);
+    const caves = await get(dm, `/campaigns/${cid}/maps/${maps.find((m) => m.name === 'The Gull Steps').id}`);
+    assert.equal(caves.ceiling, 25);
+    assert.deepEqual(caves.tokens.filter((t) => t.name === 'Giant Cliff Gull').map((t) => [t.fly_speed, t.elevation]), [[60, 15], [60, 15]]);
     assert.ok((await get(dm, `/campaigns/${cid}/maps/${chapel.id}`)).tokens.some((t) => t.name === 'The Bell-Warden'));
     assert.equal((await get(dm, `/campaigns/${cid}/maps/${maps.find((m) => m.name === 'Saltreach Harbour').id}`)).raised[0].height, 20);
     // The DM's own map assets.

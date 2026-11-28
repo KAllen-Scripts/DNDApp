@@ -31,13 +31,15 @@ To start the example again from nothing: stop the server, delete `data-example/`
   Bran a horse (Barley) as companions on their sheets.
 - **Settings:** 2014 rules, its own calendar (the Tide Reckoning) with a moon, seasons and holidays, the clock at
   08:00 on 3 Rimewane 1147, a custom background (Lamplighter), the glossary.
-- **Creatures** (15, with stat blocks), **items** (about 37, with prices) and **merchants** (5, with stock
+- **Creatures** (16, with stat blocks), **items** (about 37, with prices) and **merchants** (5, with stock
   and restocking), some placed on the maps.
 - **Maps** (10): the Greyhallow Coast region map (painted in code) with places that open the other maps,
   roads, a river, a marsh with random encounters; Saltreach harbour, the Brined Eel, the lighthouse (three
   levels, with a secret door down to the Drowned Chapel), the Gull Steps caves, Fenwick and Mother
   Sallow's stilt-house. Creatures wait, hidden from players, in the chapel, the caves and at the stilt-house
-  (a fen lantern hovering 10 ft up); rooftops and stilt-houses are raised areas with heights. The DM has three
+  (a fen lantern hovering 10 ft up, giant gulls flying under the sea cave's roof); rooftops and stilt-houses are
+  raised areas with heights. For flying, the indoor maps have ceilings (the tavern 10 ft, the chapel's vault 30 ft,
+  the sea cave 25 ft) and Mother Sallow's stilt-house a roof, so flyers can't go over their walls. The DM has three
   map assets of their own for the map creator (a punt, lobster pots, a shrine).
 - **The DM's wiki** (about 60 pages): the world, places, factions, religion, people, quests with their
   status, clues, rumours (true, rumour and false), an arc and the first session's plan. Some pages and parts

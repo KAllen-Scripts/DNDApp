@@ -67,6 +67,20 @@ export const CREATURES = [
     notes: 'Live in the flooded lower passages of the Gull Steps. The Gullwings feed them fish heads so they leave the boats alone.',
   },
   {
+    // A flyer that can't hover (flying, 2026-11-28): knocked prone in the air, it falls.
+    name: 'Giant Cliff Gull', kind: 'enemy', size: 1, color: '#c9c3b5', hp_max: 13, ac: 12, darkvision: 0, speed: 10,
+    stats: { ...block('Giant Cliff Gull', [
+      '*Medium beast, unaligned*',
+      '**Armor Class** 12 · **Hit Points** 13 (3d8) · **Speed** 10 ft., fly 60 ft.',
+      '| STR | DEX | CON | INT | WIS | CHA |', '|---|---|---|---|---|---|', '| 10 (+0) | 14 (+2) | 10 (+0) | 2 (−4) | 12 (+1) | 5 (−3) |',
+      '**Skills** Perception +3 · **Senses** passive Perception 13 · **Languages** — · **Challenge** 1/4 (50 XP)',
+      '***Flyby.*** Doesn\'t provoke opportunity attacks when it flies out of an enemy\'s reach.',
+      '### Actions',
+      '***Beak.*** *Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage.',
+    ]), ac: 12, hp_formula: '3d8', speed: '10 ft., fly 60 ft.', challenge: '1/4' },
+    notes: 'Nest on the ledges high in the Gull Steps\' sea cave and dive at anyone who climbs near their eggs.',
+  },
+  {
     name: 'Swarm of Eels', kind: 'enemy', size: 2, color: '#40513a', hp_max: 28, ac: 12, darkvision: 0, speed: 0, picture: 'swarm-of-eels.jpg',
     stats: { ...block('Swarm of Eels', [
       '*Large swarm of Tiny beasts, unaligned*',
