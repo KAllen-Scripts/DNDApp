@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withPage, addDm, upload, importMap, addToken, mapReading, createFakeLLM, makePdf, terrain, SAMPLE } from './helpers.js';
+import { pageCss } from './css.js';
 
 const mapLLM = (stats = null) => createFakeLLM({ structured: async (opts) => (opts.purpose === 'map:stats' ? stats : mapReading()) });
 const SHOWN = { shown: true, grid: { size: 35, x: 0, y: 0 }, scale: { distance: 5, unit: 'ft', per: 'square' } };
@@ -768,7 +769,7 @@ test('regression: AI walls asks how hard the AI should think every time, sends i
 
 // The owner (2026-10-20): the picked token's bar "is in the way of seeing the whole map".
 test('regression: what is picked on the map shows below the map, not over it (except full screen and phones)', async () => {
-  const css = fs.readFileSync(new URL('../public/styles/style.css', import.meta.url), 'utf8');
+  const css = pageCss();
   const rule = css.match(/\n\.map-selection \{([^}]*)\}/)[1];
   assert.doesNotMatch(rule, /position:\s*absolute/, 'in the page');
   assert.match(css, /:root:is\(\[data-map-full\], \[data-phone\]\) \.map-selection \{[^}]*position: absolute/);

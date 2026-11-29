@@ -1,0 +1,14 @@
+/* The DM's Rest dialog (rests.js). */
+
+/* The DM's Rest dialog (rests.js). */
+.rest-who { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0; border: 1px solid var(--border); border-radius: var(--radius); }
+.rest-list { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.rest-result:empty { display: none; }
+.map-dialog-inner { display: grid; gap: 0.6rem; padding: 1rem 1.1rem; }
+.map-dialog h2 { margin: 0; font-size: 1.15rem; }
+.map-dialog h3 { margin: 0.4rem 0 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.map-dialog p { margin: 0; }
+.map-field { display: grid; gap: 0.2rem; font-size: 0.9rem; }
+.map-field input[type="color"] { height: 2.2rem; padding: 0.1rem; }
+.map-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.5rem; }
+.map-row[hidden] { display: none; }

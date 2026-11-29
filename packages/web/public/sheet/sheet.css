@@ -1,0 +1,509 @@
+/* The character sheet: its bar, measurements, header, attacks, saves and skills, abilities, combat, details, spells, class features, Wild Shape, level up (sheet.js and its parts). */
+
+/* ---------- character sheet ---------- */
+.sheet-panel { overflow-y: auto; }
+.sheet-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.sheet-bar #sheet-status { flex: 1; min-width: 12rem; }
+.sheet-bar button { padding: 0.35rem 0.8rem; font-size: 0.9rem; }
+.sheet-bar .sheet-modes { display: flex; align-items: center; gap: 0.35rem; }
+.sheet-bar .dice-modes button { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
+.sheet-more { position: relative; }
+.sheet-more > summary { list-style: none; cursor: pointer; padding: 0.35rem 0.8rem; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.9rem; }
+.sheet-more > summary::-webkit-details-marker { display: none; }
+.sheet-more-menu { position: absolute; right: 0; top: calc(100% + 0.25rem); z-index: 20; display: flex; flex-direction: column; gap: 0.25rem; padding: 0.4rem; min-width: 11rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 6px 20px rgb(0 0 0 / 0.15); }
+.sheet-more-menu button { text-align: left; }
+.sheet-review { margin: 0.5rem 0; }
+.sheet-review header { display: flex; align-items: center; gap: 0.5rem; }
+.sheet-review header h3 { margin: 0; flex: 1; font-size: 1rem; }
+.sheet-review h4 { margin: 0.5rem 0 0; font-size: 0.9rem; }
+.sheet-review li { margin: 0.2rem 0; }
+.sheet-review .source { color: var(--muted); font-size: 0.8rem; }
+
+/*
+ * One set of measurements for the whole sheet, so boxes line up in every
+ * layout: --ctl is the height of an ordinary box, --num the width of a small
+ * number, --row a line in a list, --pip a tick circle, --mark the column the
+ * ticks sit in. Blocks size themselves to their own box (container queries),
+ * so they stay tidy whichever column a layout puts them in.
+ */
+.sheet {
+  --gap: 0.75rem; --pad: 0.7rem; --ctl: 2.1rem; --num: 3.3rem; --row: 1.85rem; --pip: 0.95rem; --mark: 1.3rem;
+  container: sheet / inline-size;
+  display: grid; gap: var(--gap); align-content: start; padding-bottom: 1rem;
+}
+.sheet input:not([type=checkbox]), .sheet select { height: var(--ctl); padding: 0 0.5rem; }
+.sheet textarea { padding: 0.45rem 0.55rem; font-size: 0.92rem; line-height: 1.45; }
+.sheet h3 {
+  margin: 0 0 0.55rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--muted); text-align: center;
+}
+/* Every label on the sheet: small capitals under (or beside) what it names. */
+.lbl { font-size: 0.64rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); line-height: 1.25; }
+.fld { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.fld > .lbl { padding-left: 0.1rem; }
+.stat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; min-width: 0; text-align: center; }
+.stat > .lbl { max-width: 100%; }
+input.num, .sheet .num { text-align: center; }
+
+/* Every group is a card. */
+.sh-box, .sh-line, .ability, .vitals .stat, .spell-head .stat, .slot {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.sh-box { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; padding: var(--pad); }
+.sh-box > textarea { flex: 1 1 auto; }
+.sh-box > .md-editor { flex: 1 1 auto; grid-template-rows: 1fr auto; }
+.sh-box > .md-editor > .md-preview { max-height: none; }
+.sheet .md-preview { font-size: 0.92rem; line-height: 1.45; }
+
+/* Rows of columns (the layouts in themes.css set how many). A column stretches
+   to the tallest in its row and its last block grows, so the bottoms line up. */
+.sh-row { display: grid; gap: var(--gap); align-items: stretch; }
+.sh-col { container-type: inline-size; display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.sh-col > :last-child { flex-grow: 1; }
+
+/* Header */
+.sh-head { display: grid; grid-template-columns: minmax(13rem, 1fr) minmax(0, 3fr); gap: var(--gap); }
+.name-box { justify-content: center; gap: 0.25rem; }
+.sheet .name-box input.big {
+  height: auto; padding: 0.1rem 0.15rem 0.2rem; font: 700 1.5rem/1.25 var(--font-head); color: var(--head-color);
+  background: transparent; border-width: 0 0 2px; border-radius: 0;
+}
+.name-box .summary { margin: 0.45rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.name-box .summary:empty { display: none; }
+.info-box { gap: 0.7rem; }
+.info-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem; }
+.readout {
+  display: flex; align-items: center; justify-content: center; height: var(--ctl); border-radius: 8px;
+  background: var(--surface-2); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+@container (max-width: 720px) { .info-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 400px) { .info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Little tables: classes and attacks. Column labels sit above, like the printed sheet. */
+.sh-table { display: grid; gap: 0.35rem; }
+.sh-table .tr { display: grid; gap: 0.35rem; align-items: center; }
+.sh-table .th { margin-bottom: -0.15rem; }
+.sh-table .th .lbl { padding-left: 0.1rem; }
+.classes .tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) var(--num) var(--ctl); }
+.attacks .tr { grid-template-columns: minmax(0, 1.25fr) 4.2rem minmax(0, 1.4fr) var(--ctl) auto var(--ctl); }
+/* Under each attack: what it adds (ability, proficiency, magic) or the save it calls for, and what it rolls. */
+.attacks .atk-opts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; font-size: 0.8rem; padding-bottom: 0.3rem; border-bottom: 1px dashed var(--border); }
+.atk-opts select, .atk-opts input { height: auto; min-height: 0; padding: 0.15rem 0.3rem; font-size: 0.8rem; width: auto; }
+.atk-opts input.num { width: 3rem; }
+.atk-opts .fld.inline { flex-direction: row-reverse; align-items: center; gap: 0.3rem; }
+.atk-opts label.check { flex: none; font-size: 0.8rem; }
+.atk-sum { flex: 1 1 10rem; text-align: right; }
+.sheet button.dmg-roll { width: auto; padding: 0 0.45rem; font-size: 0.75rem; font-weight: 700; }
+.spell-rolls { display: inline-flex; align-items: center; gap: 0.3rem; }
+.spell-rolls:empty { display: none; }
+.spell-rolls select { width: auto; height: auto; padding: 0.1rem 0.25rem; font-size: 0.8rem; }
+/* Equipped weapons from the Inventory, shown in Attacks: worked out, not typed. */
+.attacks .gear-attack { padding: 0.15rem 0; border-bottom: 1px dashed var(--border); }
+/* What class features add to an attack (sheet-attacks.js): extras to tick, what's in already, the weapon's mastery. */
+.attacks .atk-extras { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; padding: 0.15rem 0 0.3rem; }
+.atk-extras select { height: auto; min-height: 0; padding: 0.1rem 0.3rem; font-size: 0.8rem; width: auto; }
+.atk-chip { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.05rem 0.45rem; border: 1px solid var(--border); border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.atk-chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.atk-chip input { margin: 0; }
+.atk-mastery, .atk-total, .atk-auto { flex-basis: 100%; }
+.combat-bar { display: grid; gap: 0.35rem; margin-bottom: 0.4rem; }
+.combat-bar .combat-on { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; }
+.combat-bar .mastery-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.15rem 0.6rem; }
+.gear-mastery { flex-basis: 100%; }
+.dr-notes { margin: 0.5rem 0 0; padding-left: 1.1rem; }
+.gear-attack .gear-name { font-weight: 600; overflow-wrap: anywhere; }
+.gear-attack .gear-dmg-pair { display: inline-flex; gap: 0.25rem; }
+/* A typed attack with a weapon not in the Inventory: doesn't roll, says why and offers to add the weapon. */
+.attacks .tr.unowned > input[aria-label="Attack name"] { border-color: var(--error); }
+.attacks .atk-warn { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+.attacks .atk-warn[hidden] { display: none; }
+.attacks .atk-warn button { padding: 0.15rem 0.5rem; font-size: 0.8rem; }
+
+.spell-roll-fields { margin-top: 0.3rem; }
+.classes .th > :nth-child(3), .attacks .th > :nth-child(2) { text-align: center; padding: 0; white-space: nowrap; }
+.sheet button.icon-x {
+  display: grid; place-items: center; width: var(--ctl); height: var(--ctl); padding: 0;
+  background: transparent; color: var(--muted); font-size: 1.05rem; line-height: 1;
+}
+.sheet button.icon-x:hover { color: var(--error); border-color: var(--error); }
+/* Click a save, skill, ability, initiative or spell attack to roll it (dice.js). */
+.sheet button.roll-name {
+  display: block; width: fit-content; max-width: 100%; height: auto; padding: 0;
+  border: none; border-radius: 3px; background: none; text-align: left; cursor: pointer;
+}
+.sheet button.roll-name { text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 0.2em; }
+.sheet button.roll-name:hover { color: var(--accent); text-decoration-color: currentColor; }
+@media print { .sheet button.roll-name { text-decoration: none; } }
+.stat > button.roll-name, .ability > button.roll-name { margin-inline: auto; text-align: center; }
+.sheet button.icon-roll { display: grid; place-items: center; width: var(--ctl); height: var(--ctl); padding: 0; color: var(--accent); background: transparent; }
+.sheet button.icon-roll:hover { border-color: var(--accent); }
+.ds-roll { align-self: center; margin-top: 0.4rem; padding: 0.25rem 0.7rem; font-size: 0.8rem; }
+.sheet button.add-row {
+  height: var(--ctl); width: 100%; padding: 0 0.7rem; text-align: left; font-size: 0.85rem;
+  color: var(--accent); background: transparent; border: 1px dashed var(--border);
+}
+.sheet button.add-row:hover { border-style: solid; border-color: var(--accent); }
+/* Narrow boxes: damage goes on its own line, so names and damage aren't cut off. */
+@container (max-width: 400px) {
+  .attacks .tr { grid-template-columns: minmax(0, 1fr) var(--num) var(--ctl) auto var(--ctl); }
+  .attacks .tr > :nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
+  .atk-sum { text-align: left; }
+  .attacks .th { display: none; }
+}
+
+/* Automatic values: a box you can type over. Your own values are marked, with ↺ to go back. */
+.auto { position: relative; display: inline-flex; min-width: 0; }
+.auto input { text-align: center; font-variant-numeric: tabular-nums; }
+.auto .reset, .auto-check .reset, .auto-select .reset {
+  border: none; background: none; padding: 0 0.2rem; color: var(--accent); font-size: 0.9rem; line-height: 1; cursor: pointer;
+}
+.auto .reset, .auto-check .reset {
+  position: absolute; z-index: 1; right: -0.45rem; top: -0.45rem; display: grid; place-items: center;
+  width: 1.1rem; height: 1.1rem; padding: 0; font-size: 0.72rem; background: var(--surface); border: 1px solid var(--accent); border-radius: 50%;
+}
+.auto-check, .auto-select { position: relative; display: inline-flex; align-items: center; gap: 0.15rem; }
+.auto-check.mine input { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Tick boxes are circles, like the printed sheet. */
+.sheet input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; flex: none; width: var(--pip); height: var(--pip); margin: 0; padding: 0;
+  border: 1.5px solid var(--accent); border-radius: 50%; background: var(--surface); cursor: pointer; vertical-align: middle;
+}
+.sheet input[type=checkbox]:checked { background: var(--accent); box-shadow: inset 0 0 0 2px var(--surface); }
+.sheet input[type=checkbox]:focus:not(:focus-visible) { outline: none; }
+.pips { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
+
+/* Skill marks: ○ none, ● proficient, ◆ expertise (drawn, so they line up in any font). */
+.prof-mark { display: grid; place-items: center; width: var(--mark); height: var(--row); padding: 0; border: none; background: none; cursor: pointer; }
+.prof-mark::before, .mark {
+  content: ""; display: inline-block; flex: none; width: var(--pip); height: var(--pip); box-sizing: border-box;
+  border: 1.5px solid var(--accent); border-radius: 50%;
+}
+.prof-mark[data-prof="proficient"]::before, .mark[data-prof="proficient"] { background: var(--accent); box-shadow: inset 0 0 0 2px var(--surface); }
+.prof-mark[data-prof="expertise"]::before, .mark[data-prof="expertise"] { background: var(--accent); border-radius: 2px; transform: rotate(45deg) scale(0.8); }
+
+/* Lists of saves and skills, and one-line boxes lined up with them: mark, value, name. */
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; }
+.checklist li, .sh-line { display: grid; grid-template-columns: var(--mark) var(--num) minmax(0, 1fr); align-items: center; column-gap: 0.5rem; }
+.checklist li { min-height: var(--row); font-size: 0.88rem; }
+.checklist li > :first-child { justify-self: center; }
+.checklist .auto input, .sh-line .auto input { width: var(--num); height: calc(var(--row) - 0.25rem); padding: 0; font-size: 0.86rem; }
+.row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 230px) { .row-name .muted { display: none; } }
+.sh-line { min-height: calc(var(--row) + 0.9rem); padding: 0.4rem var(--pad); }
+.sh-line .line-val { display: grid; place-items: center; }
+.sh-line > .lbl { color: var(--text); font-size: 0.68rem; }
+.sh-line .auto input { font-weight: 700; }
+.sh-line.inspiration { --pip: 1.15rem; cursor: pointer; }
+.list-foot { display: grid; gap: 0.4rem; margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px solid var(--border); }
+.legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0; font-size: 0.75rem; color: var(--muted); }
+.legend > span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.jack { display: grid; grid-template-columns: var(--mark) minmax(0, 1fr); column-gap: 0.5rem; align-items: center; font-size: 0.78rem; color: var(--muted); cursor: pointer; }
+.jack .auto-check { justify-self: center; }
+.skill-notes { display: grid; gap: 0.4rem; }
+
+/* Ability tiles */
+.abilities { display: grid; gap: var(--gap); }
+.ability { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; min-width: 0; padding: 0.45rem 0.3rem 0.55rem; }
+.ability > .lbl { font-size: 0.6rem; letter-spacing: 0.04em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ability .mod input { width: 4.4rem; height: 2.6rem; padding: 0; font-size: 1.75rem; font-weight: 700; border-color: transparent; background: transparent; }
+.sheet input.score { width: var(--num); height: 1.6rem; padding: 0; border-radius: 999px; font-size: 0.88rem; text-align: center; }
+
+/* The ability tiles beside the saves and skills (three columns, combat first, one column). */
+.core { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); gap: var(--gap); }
+.core .abilities { grid-template-rows: repeat(6, minmax(0, 1fr)); }
+.core-stack { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.core-stack > .skills { flex-grow: 1; }
+@container (max-width: 360px) { .core { grid-template-columns: 5.6rem minmax(0, 1fr); } .ability > .lbl { font-size: 0.54rem; letter-spacing: 0.02em; } .ability .mod input { font-size: 1.45rem; } }
+
+/* The point buy calculator: a button by the abilities, the table when it's on. */
+.point-buy { display: grid; gap: 0.5rem; }
+.point-buy .pb-toggle { justify-self: start; font-size: 0.8rem; padding: 0.2rem 0.7rem; }
+.point-buy .pb-toggle[aria-pressed="true"] { border-color: var(--accent, currentColor); font-weight: 600; }
+.pb-panel { display: grid; gap: 0.45rem; min-width: 0; }
+.pb-panel[hidden] { display: none; }
+.pb-rules { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; }
+.pb-rules select { min-width: 0; flex: 1; }
+.pb-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.pb-table th, .pb-table td { padding: 0.15rem 0.25rem; text-align: center; }
+.pb-table th[scope="row"] { text-align: start; font-weight: 500; }
+.pb-table thead th { font-size: 0.68rem; color: var(--muted); font-weight: 500; }
+.pb-buy { white-space: nowrap; }
+.pb-buy .pb-step { width: 1.6rem; height: 1.6rem; padding: 0; line-height: 1; }
+.pb-base { display: inline-block; min-width: 1.6rem; font-weight: 600; }
+.pb-base.bad, .pb-points.bad { color: var(--error); }
+.pb-bonus { white-space: nowrap; }
+.pb-bonus select { padding: 0.1rem; margin-inline-start: 0.2rem; }
+.pb-total { font-weight: 700; }
+.pb-points { margin: 0; font-weight: 600; font-size: 0.85rem; }
+.pb-problems { margin: 0; padding-inline-start: 1.1rem; color: var(--error); font-size: 0.8rem; }
+.pb-problems[hidden] { display: none; }
+.pb-note { margin: 0; }
+
+/* An ability holding its save and skills: the modifier lines up with the values below it. */
+.ability-head {
+  display: grid; grid-template-columns: var(--mark) var(--num) minmax(0, 1fr) auto; column-gap: 0.5rem; align-items: center;
+  margin-bottom: 0.3rem; padding-bottom: 0.45rem; border-bottom: 1px solid var(--border);
+}
+.ability-head > * { grid-row: 1; }
+.ability-head h3 { grid-column: 3; margin: 0; text-align: left; font-size: 0.78rem; color: var(--text); }
+.ability-head .mod { grid-column: 2; }
+.ability-head .mod input { width: var(--num); height: 2.3rem; padding: 0; font-size: 1.3rem; font-weight: 700; }
+.ability-head input.score { grid-column: 4; width: 2.9rem; }
+
+/* Combat: armour class, initiative and speed; hit points; hit dice and death saves. */
+.combat { display: flex; flex-direction: column; gap: var(--gap); }
+.vitals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+/* Value at the top, label at the bottom, so values line up even when a label wraps. */
+.vitals .stat, .spell-head .stat { justify-content: space-between; padding: 0.5rem 0.4rem; }
+.stat.big .auto input { width: 4.6rem; height: 2.6rem; padding: 0; font-size: 1.65rem; font-weight: 700; border-color: transparent; background: transparent; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem; }
+.tiles .stat { justify-content: flex-end; }
+.tiles .stat .auto, .tiles .stat input { width: 100%; }
+.tiles .stat input { height: 2.5rem; padding: 0 0.3rem; font-size: 1.3rem; font-weight: 600; text-align: center; }
+.hp .hp-current input { font-size: 1.6rem; font-weight: 700; }
+.hd .tiles .stat:first-child input { padding: 0 0.15rem; font-size: 0.88rem; }
+/* A row per hit die size: ticks for spent dice, how many are left, Spend (rests in sheet.js). */
+.hd-rows { display: grid; gap: 0.3rem; margin-top: 0.4rem; }
+.hd-row { display: flex; align-items: center; gap: 0.4rem; min-height: var(--row); font-size: 0.82rem; }
+.hd-row .hd-die { font-weight: 600; min-width: 2.2em; }
+.hd-row .pips { flex: 1; justify-content: flex-start; }
+.hd-row .hd-left { white-space: nowrap; }
+.hd-spend, .hd-short-rest { padding: 0.2rem 0.6rem; font-size: 0.8rem; }
+.hd-short-rest { align-self: center; margin-top: 0.4rem; }
+.ds { flex: 1; display: grid; gap: 0.35rem; align-content: center; }
+.ds-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: var(--row); font-size: 0.82rem; }
+.ds-failures input[type=checkbox]:checked { background: var(--error); border-color: var(--error); }
+@container (max-width: 300px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* Coins, traits */
+.coins { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; margin-bottom: 0.6rem; }
+.coins .fld { align-items: center; }
+.coins input { text-align: center; padding: 0 0.2rem; }
+@container (max-width: 250px) { .coins { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.traits { display: flex; flex-direction: column; gap: var(--gap); }
+.traits > .sh-box { flex: 1 1 auto; }
+
+/* Character details and spells: sections that fold away. */
+.sh-section > summary {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.1rem; cursor: pointer; list-style: none;
+  font: 700 1.05rem var(--font-head); color: var(--head-color); border-bottom: 2px solid var(--border);
+}
+.sh-section > summary::-webkit-details-marker { display: none; }
+.sh-section > summary::before { content: "▸"; font-size: 0.8em; color: var(--accent); transition: transform 0.15s; }
+.sh-section[open] > summary { margin-bottom: var(--gap); }
+.sh-section[open] > summary::before { transform: rotate(90deg); }
+.sh-details, .sh-spells { display: grid; gap: var(--gap); }
+.looks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem; }
+@container (max-width: 560px) { .looks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Backstory is the tall one; the others fill in around it, so no box is left on its own. */
+.details-grid {
+  display: grid; gap: var(--gap); grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas: "pictures backstory allies" "appearance backstory additional" "treasure backstory additional";
+}
+.d-pictures { grid-area: pictures; } .d-appearance { grid-area: appearance; } .d-backstory { grid-area: backstory; } .d-allies { grid-area: allies; }
+.d-treasure { grid-area: treasure; } .d-additional { grid-area: additional; }
+@container (max-width: 820px) {
+  .details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "pictures appearance" "backstory allies" "backstory additional" "backstory treasure"; }
+}
+@container (max-width: 520px) {
+  .details-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "pictures" "appearance" "backstory" "allies" "additional" "treasure"; }
+}
+/* Pictures of the character: the token as it looks on the map, and the full picture. */
+.pictures { display: flex; flex-wrap: wrap; gap: var(--gap); align-items: flex-start; }
+.pic { margin: 0; display: grid; gap: 0.35rem; justify-items: start; min-width: 0; }
+.pic-full { flex: 1 1 9rem; }
+.pic figcaption { display: grid; gap: 0.1rem; }
+.pic-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.token-preview { width: 4.5rem; height: 4.5rem; border-radius: 50%; object-fit: cover; border: 3px solid #ffd54a; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
+.full-preview { max-width: 100%; max-height: 14rem; border-radius: 6px; object-fit: contain; }
+:is(.token-preview, .full-preview).no-picture { display: grid; place-items: center; background: rgb(127 127 127 / 0.15); color: var(--muted); border-style: dashed; }
+.full-preview.no-picture { width: 100%; height: 6rem; border: 1px dashed var(--border); font-size: 0.85rem; }
+.unused-description { margin-top: 0.6rem; padding: 0.5rem 0.6rem; border-left: 3px solid var(--accent); }
+.unused-description p { margin: 0 0 0.35rem; white-space: pre-wrap; }
+@media print { .pic-actions { display: none; } }
+
+/* Tabs (the Tabs layout) */
+.sh-tabs { display: flex; flex-direction: column; min-width: 0; }
+.sh-tabbar { display: flex; gap: 0.15rem; overflow-x: auto; border-bottom: 2px solid var(--border); scrollbar-width: thin; }
+.sh-tabbar button {
+  flex: none; margin-bottom: -2px; padding: 0.5rem 0.8rem; white-space: nowrap;
+  border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted);
+}
+.sh-tabbar button:hover { color: var(--text); }
+.sh-tabbar button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.sh-tabpanel { container-type: inline-size; flex: 1; display: flex; flex-direction: column; gap: var(--gap); padding-top: var(--gap); }
+.sh-tabpanel > :last-child { flex-grow: 1; }
+.sh-tabpanel .traits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 480px) { .sh-tabpanel .traits { grid-template-columns: minmax(0, 1fr); } }
+
+/* Spells */
+.spell-head { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); }
+.spell-head .stat.pick { align-items: stretch; }
+.spell-head .auto-select, .spell-head select { width: 100%; }
+.slots { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0.5rem; }
+.slot { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0.35rem; min-width: 0; padding: 0.45rem 0.3rem 0.55rem; }
+.slot.none { opacity: 0.5; }
+.slot-level { font-size: 0.85rem; font-weight: 700; }
+.slot .auto input { width: 2.7rem; height: 1.8rem; padding: 0; font-weight: 600; }
+.slot.pact { grid-column: span 2; }
+.pact-nums { display: flex; gap: 0.6rem; }
+.slot-help { margin: -0.25rem 0 0; }
+.add-spell { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.add-spell input { flex: 1 1 14rem; width: auto; }
+.add-spell button { height: var(--ctl); padding: 0 1rem; }
+.add-spell .muted { flex-basis: 100%; }
+.add-spell .muted:empty { display: none; }
+.spell-list { display: grid; gap: 0.6rem; }
+/* Folds (sheet-fold.js): options that open when asked, to keep the sheet short. */
+.sh-fold > summary { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; color: var(--accent); font-size: 0.9rem; font-weight: 600; list-style: none; }
+.sh-fold > summary::-webkit-details-marker { display: none; }
+.sh-fold > summary::before { content: "▸"; font-size: 0.8em; transition: transform 0.15s; }
+.sh-fold[open] > summary::before { transform: rotate(90deg); }
+.sh-fold[open] { display: grid; gap: 0.5rem; }
+.slots.only-used > .slot.none { display: none; }
+.slot-levels { font-size: 0.85rem; }
+.add-spell-wrap { display: grid; gap: 0.35rem; }
+.add-spell-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.add-spell-foot .muted:empty, .add-spell-foot button[hidden] { display: none; }
+.add-spell-foot:not(:has(> :not([hidden]):not(:empty))) { display: none; }
+/* Class features (sheet-class-features.js): a row per feature with its uses or points, and the player's own rows. */
+.class-features { display: grid; gap: 0.5rem; align-content: start; }
+.cf-rows { display: grid; gap: 0.4rem; }
+.cf-row { display: grid; gap: 0.25rem; padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; }
+.cf-row.cf-info { border-style: dashed; }
+.cf-row.cf-empty .cf-name strong { opacity: 0.6; }
+.cf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.cf-head .spacer { flex: 1; }
+.cf-count { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.cf-count input.num { width: 3rem; height: 1.8rem; text-align: center; }
+.cf-count input.cf-max.own { font-style: italic; }
+.cf-step { height: 1.8rem; min-width: 1.8rem; padding: 0 0.4rem; }
+.cf-recharge { white-space: nowrap; }
+.cf-note, .cf-rules { margin: 0; }
+/* A feature's text is one line until its name or the line is clicked. */
+.cf-note { cursor: pointer; }
+.cf-note.folded { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cf-name-toggle { border: none; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cf-name-toggle::after { content: " ▾"; font-size: 0.7em; color: var(--muted, currentColor); }
+.cf-name-toggle[aria-expanded="true"]::after { content: " ▴"; }
+.cf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.cf-actions button.small, .cf-actions select { height: 1.8rem; padding: 0 0.6rem; }
+.cf-actions select { width: auto; max-width: 100%; }
+.cf-actions input.num { width: 3rem; }
+.cf-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.cf-add input[type="text"] { flex: 1 1 10rem; width: auto; }
+.cf-add input.num { width: 4rem; }
+.cf-add .muted { flex-basis: 100%; margin: 0; }
+.cf-add-open { justify-self: start; }
+.cf-subclass { display: grid; gap: 0.4rem; }
+.cf-subclass h4 { margin: 0.3rem 0 0; }
+.cf-unknown { margin: 0; }
+.cf-portent { min-width: 2.2rem; font-weight: 600; }
+
+/* Wild Shape (druids): forms, and the form they're in (sheet-wild-shape.js), under the Wild Shape row of Class features. */
+.wild-shape { display: grid; gap: 0.5rem; align-content: start; }
+.wild-shape[hidden] { display: none; }
+.ws-rules { margin: 0; }
+.ws-forms { display: grid; gap: 0.35rem; }
+.ws-form { border: 1px solid var(--border); border-radius: 6px; padding: 0.3rem 0.5rem; }
+.ws-form > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; cursor: pointer; }
+.ws-form > summary .spacer, .ws-attack-head .spacer, .ws-active-head .spacer { flex: 1; }
+.ws-form-name { font-weight: 600; }
+.ws-form.now { border-color: var(--accent); }
+.ws-form.not-yet .ws-form-name { opacity: 0.6; }
+.ws-form button.small { height: 1.8rem; padding: 0 0.7rem; }
+.ws-form p { margin: 0.3rem 0; }
+.ws-active { display: grid; gap: 0.5rem; padding: 0.5rem; border: 2px solid var(--accent); border-radius: 8px; }
+.ws-active-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; justify-content: space-between; }
+.ws-active-head h4 { margin: 0; }
+.ws-vitals { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.4rem; }
+.ws-vitals .stat { padding: 0.3rem; border: 1px solid var(--border); border-radius: 6px; }
+.ws-val, .ws-hp-val { font-size: 1.15rem; font-weight: 600; }
+.ws-hp-val { white-space: nowrap; }
+.ws-speed .ws-val { font-size: 0.85rem; }
+.ws-hp input { width: 3.5rem; height: 2.2rem; font-size: 1.15rem; font-weight: 600; text-align: center; }
+.ws-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+.ws-score { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.3rem 0.2rem; border: 1px solid var(--border); border-radius: 6px; }
+.ws-mod { font-size: 1.1rem; font-weight: 600; }
+.ws-skills { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; margin: 0; }
+.ws-attacks, .ws-traits { display: grid; gap: 0.3rem; }
+.ws-attack-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.ws-text { margin: 0.1rem 0; }
+.ws-banner { margin: 0.2rem 0 0; color: var(--accent); font-weight: 600; }
+.ws-banner[hidden] { display: none; }
+/* Level up (sheet-level-up.js): under the name; the DM's levels given stand out. */
+.level-up-banner { margin: 0.2rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.level-up-banner[hidden] { display: none; }
+.level-up-banner.granted span { color: var(--accent); font-weight: 600; }
+.level-up-banner:not(.granted) span:empty { display: none; }
+@media print { .level-up-banner { display: none; } }
+.level-up-dialog fieldset { border: 1px solid var(--border); border-radius: 6px; padding: 0.4rem 0.6rem; margin: 0.5rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; }
+.level-up-dialog fieldset [hidden], .level-up-dialog [hidden] { display: none; }
+.level-up-warning { color: var(--warn, #b45309); }
+.level-up-changes { margin: 0.2rem 0 0.5rem; padding-left: 1.2rem; max-height: 14rem; overflow: auto; }
+.level-levels { list-style: none; padding: 0; margin: 0.3rem 0; }
+.level-levels li { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.2rem 0; }
+.level-levels li .spacer { flex: 1; }
+.level-given { color: var(--accent); }
+.ws-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.ws-add input { flex: 1 1 12rem; width: auto; }
+.ws-add button { height: var(--ctl); padding: 0 1rem; }
+.ws-add .muted { flex-basis: 100%; }
+.ws-add .muted:empty { display: none; }
+.spell-list > p { margin: 0; }
+.spell-group { display: grid; gap: 0.35rem; }
+.spell-group h4 { margin: 0.3rem 0 0.1rem; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; }
+details.spell { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+details.spell > summary { display: flex; align-items: center; gap: 0.55rem; min-height: var(--ctl); padding: 0.3rem 0.7rem; cursor: pointer; flex-wrap: wrap; list-style: none; }
+details.spell > summary::-webkit-details-marker { display: none; }
+.prep-space { width: var(--pip); flex: none; }
+.spell-meta { flex: 1; min-width: 8rem; }
+.tags { display: inline-flex; gap: 0.2rem; }
+.tag { font-size: 0.68rem; font-weight: 700; border: 1px solid var(--border); border-radius: 4px; padding: 0 0.25rem; color: var(--muted); }
+.source { font-size: 0.7rem; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.source-ai { color: #9a5b00; background: #fbecd0; }
+.source-custom { color: var(--accent); border: 1px solid var(--accent); }
+.spell-body { padding: 0.4rem 0.7rem 0.7rem; display: grid; gap: 0.55rem; border-top: 1px solid var(--border); }
+.spell-body p { margin: 0; }
+.spell-body p:empty { display: none; }
+.spell-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.55rem; align-items: end; }
+.fld.wide { grid-column: 1 / -1; }
+.flags { display: flex; gap: 1rem; align-items: center; height: var(--ctl); }
+.flags label.check { flex: none; }
+.spell-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.spell-actions button { padding: 0.3rem 0.75rem; font-size: 0.9rem; }
+@media (prefers-color-scheme: dark) {
+  .source-ai { color: #ffcc80; background: #4a3416; }
+}
+
+/* Your own values: after everything else, so it wins over the borderless big numbers. */
+.sheet .auto.mine input { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-weight: 700; }
+.sheet .auto-select.mine select { border-color: var(--accent); }
+
+/* Narrow sheets (container width, so the page layout doesn't matter). Wider breakpoints per layout are in themes.css. */
+@container (max-width: 1000px) {
+  .sh-head { grid-template-columns: minmax(0, 1fr); }
+  .slots { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@container (max-width: 640px) {
+  .spell-head { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spell-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media print {
+  body { background: #fff; color: #000; }
+  .topbar, .sheet-bar, .sheet-review, .add-spell, .sh-fold > summary, .ws-add, .cf-add, .cf-add-open, .cf-actions, .cf-step, .spell-actions, .slot-help, .reset, .add-row, .icon-x, .icon-roll, .spell-rolls select, .sh-tabbar, button.link { display: none !important; }
+  .cf-note.folded { white-space: normal; }
+  #app-view, #app-view.wide { --page-width: none; height: auto; display: block; }
+  .panel { display: block; overflow: visible; padding: 0; }
+  .panel:not(#tab-sheet) { display: none !important; }
+  /* Every tab prints, one after the other. */
+  .sh-tabs .sh-tabpanel[hidden] { display: flex !important; }
+  .sh-box, .sh-line, .ability, .stat, .slot, details.spell { break-inside: avoid; }
+  textarea { resize: none; border: none; }
+  .md-preview { max-height: none; overflow: visible; border: none; padding: 0; }
+}

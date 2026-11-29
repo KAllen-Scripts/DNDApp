@@ -1,0 +1,11 @@
+/* The DM's Archivist tab: questions and corrections (archivist.js). */
+
+.dm-questions { display: grid; gap: 0.6rem; }
+.dm-question { padding: 0.7rem 0.9rem; display: grid; gap: 0.4rem; }
+.dm-question p { margin: 0; }
+.dm-q { font-weight: 600; }
+.dm-corrections { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.correction { padding: 0.5rem 0.8rem; }
+.correction p { margin: 0.2rem 0 0; white-space: pre-wrap; }
+.archivist-panel h2 { margin: 0.5rem 0 0; font-size: 1.05rem; }
+.archivist-panel h3 { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--muted); }

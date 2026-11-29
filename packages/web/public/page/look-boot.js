@@ -78,7 +78,7 @@
   }
 
   var deviceDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
-  // A phone (narrow, or a phone on its side): the page switches to its phone layout (mobile.css, page/phone.js).
+  // A phone (narrow, or a phone on its side): the page switches to its phone layout (styles/phone.css, page/phone.js).
   var PHONE_QUERY = '(max-width: 640px), (pointer: coarse) and (max-height: 500px)';
   var phoneSize = window.matchMedia ? window.matchMedia(PHONE_QUERY) : { matches: false };
 

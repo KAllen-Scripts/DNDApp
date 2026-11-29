@@ -163,7 +163,10 @@ DNDApp/
                               text to safe HTML), look.js + page/look-boot.js (the Look dialog, applied before first paint), pick-login.js (Log in as,
                               on the example data), phone.js (the phone
                               layout's ☰ and ⋯ menus), page/topbar-fit.js, side-panel.js (a panel beside the map, Sheet window), page/pan-zoom.js, page/mini-views.js
-                  styles/     style.css, themes.css, mobile.css (the phone layout)
+                  styles/     the Look: themes.css, layouts.css, chat-styles.css, sheet-styles.css, look-dialog.css, print.css, and
+                              phone.css (the phone layout, loaded last). Every other part's CSS sits in its own folder beside its
+                              code (page/base.css, page/frame.css, sheet/sheet.css, map/map.css, wiki/views/web.css…); index.html
+                              links them all in the order they apply (a later rule wins a tie), tested by web/test/styles.test.js
                   admin/      admin.js (the admin screen)
                   campaign/   settings.js (the DM's Campaign settings) with backgrounds.js, calendar.js and levels.js; sessions.js (the DM's
                               Sessions tab: recording from Discord, transcript uploads); archivist.js (the DM's Archivist tab); table.js (the
@@ -217,7 +220,7 @@ Electron was dropped (owner's call: overkill, since there's a server and an addr
 
 - Static files in `packages/web/public`, served by the server at `/` (each file gets its own public route; everything else needs a login). Same origin as the API, so no CORS, and all API calls use relative paths: the page works at any address.
 - **Login:** name + password set by the admin (§7). The token is kept in the browser's localStorage; a 401 sends the player back to the login screen.
-- **Name, top bar, Markdown descriptions, Look, phone layout:** the site is **The Party Ledger**; the top bar keeps to one row in every theme (`page/topbar-fit.js`) with an ⚙ account menu; descriptions that are often Markdown show formatted (`markdown.js` `markdownEditor`); Look (themes, layouts, styles, per browser, `page/look-boot.js`, `themes.css`); the phone layout (`data-phone`, `mobile.css`, `phone.js`). Detail: [docs/spec/page.md](docs/spec/page.md).
+- **Name, top bar, Markdown descriptions, Look, phone layout:** the site is **The Party Ledger**; the top bar keeps to one row in every theme (`page/topbar-fit.js`) with an ⚙ account menu; descriptions that are often Markdown show formatted (`markdown.js` `markdownEditor`); Look (themes, layouts, styles, per browser, `page/look-boot.js`, `styles/`); the phone layout (`data-phone`, `styles/phone.css`, `phone.js`). Detail: [docs/spec/page.md](docs/spec/page.md).
 - **Passwords:** if the admin requires it, a "Choose a new password" screen comes straight after login and can't be skipped (the server enforces it too). "Change password" in the account menu lets anyone change theirs at any time.
 - **Campaign choice:** after logging in, someone in several campaigns picks one from a dropdown (last choice pre-selected); in one campaign, they go straight in. The choice holds for that browser tab (survives reloads; a new visit asks again). "Switch campaign" (beside the campaign's name, and in the ⚙ account menu; shown only to someone in two or more campaigns) goes back to the picker. Ask, Notes and past conversations all belong to the chosen campaign.
 - **Admin screen** (admin login only, instead of Ask/Notes): accounts (add with the campaigns they can access, "Edit campaigns" to change that later, set password, require a new password at next login, log out everywhere, block/unblock, delete if unused), campaigns (each a colour-coded card; create with a unique name, delete with typed-name confirmation; add people as player or DM, change roles and characters, remove). Messages appear as a toast that's always on screen. Transcripts aren't uploaded here (the owner, 2026-10-28: the DM uploads them).

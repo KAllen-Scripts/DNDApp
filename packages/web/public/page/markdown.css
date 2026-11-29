@@ -1,0 +1,15 @@
+/* Markdown text shown formatted until clicked to edit (markdown.js). */
+
+/* Markdown text shown formatted until it's clicked to edit (markdown.js markdownEditor). */
+.md-editor { display: grid; gap: 0.15rem; min-width: 0; }
+.md-editor > textarea { width: 100%; }
+.md-preview {
+  min-height: calc(min(var(--md-rows, 4), 6) * 1.45em + 0.9rem); max-height: max(calc(var(--md-rows, 4) * 1.45em * 1.6), 14rem); overflow: auto;
+  padding: 0.45rem 0.6rem; border-radius: 8px; box-shadow: none; cursor: text; text-align: left;
+}
+.md-preview:hover { border-color: var(--muted); }
+.md-preview > :first-child { margin-top: 0; }
+.md-preview > :last-child { margin-bottom: 0; }
+.md-preview p { margin: 0.35rem 0; }
+.md-bar { display: flex; justify-content: flex-end; }
+.md-toggle { font-size: 0.8rem; }

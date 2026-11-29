@@ -1,0 +1,21 @@
+/* The admin screen's tables and the Sessions tab's rows on a narrow screen. */
+
+/* Admin tables become stacked cards on phones, so every button stays reachable. */
+@media (max-width: 560px) {
+  .admin-section { margin: 0.75rem 12px 0; padding: 0.75rem; }
+  .campaign-list { margin: 0.75rem 12px 0; }
+  .campaign-head, .campaign-body { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .admin table, .admin tbody, .admin tr, .admin td { display: block; width: 100%; }
+  .admin thead { display: none; }
+  .admin tr { padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+  .admin td { border: none; padding: 0.2rem 0; }
+  .admin td.actions { text-align: left; white-space: normal; }
+  .admin td.actions button { margin: 0.2rem 0.2rem 0 0; }
+  .admin td select, .admin td input { width: 100%; }
+  .inline-form button { flex: 1 1 100%; }
+  .access-row { grid-template-columns: 1fr 1fr; }
+  .upload-grid { grid-template-columns: 1fr 1fr; }
+  .upload-grid .grow { grid-column: 1 / -1; }
+  .speaker-row { grid-template-columns: 1fr; }
+  .access-name { grid-column: 1 / -1; }
+}

@@ -1,3 +1,5 @@
+/* The phone layout. Loaded last so it wins over everything (phone.js). */
+
 /*
  * The phone layout. look-boot.js puts data-phone on <html> on a phone (or when
  * chosen under Look); phone.js adds the buttons. Not a squeezed desktop: each

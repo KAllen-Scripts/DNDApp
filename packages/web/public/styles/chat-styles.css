@@ -1,0 +1,69 @@
+/* Look, part 3: chat styles. */
+
+/* =====================================================================
+   4. Chat styles (#tab-ask[data-chat], or a preview)
+   ===================================================================== */
+
+[data-chat="bubbles"] .q { border-bottom-right-radius: 4px; }
+[data-chat="bubbles"] .a { border-bottom-left-radius: 4px; }
+
+/* Play script: speakers in the margin. */
+[data-chat="script"] .thread { gap: 0; }
+[data-chat="script"] :is(.q, .a) {
+  position: relative; align-self: stretch; max-width: none; margin: 0; padding: 0.6rem 0 0.6rem 6.5rem;
+  background: none; border: none; border-radius: 0; box-shadow: none; color: var(--text);
+}
+[data-chat="script"] .q { border-top: 1px dashed var(--border); font-style: italic; }
+[data-chat="script"] :is(.q, .a)::before {
+  position: absolute; left: 0; top: 0.75rem; width: 5.6rem; text-align: right;
+  font: 700 0.7rem/1.4 var(--font-head); letter-spacing: 0.14em; text-transform: uppercase; font-style: normal;
+}
+[data-chat="script"] .q::before { content: "You"; color: var(--accent); }
+[data-chat="script"] .a::before { content: "Archivist"; color: var(--muted); }
+@media (max-width: 560px) {
+  [data-chat="script"] :is(.q, .a) { padding-left: 0; }
+  [data-chat="script"] :is(.q, .a)::before { position: static; display: block; text-align: left; width: auto; margin-bottom: 0.15rem; }
+}
+
+/* Letters: the question as a quoted aside, the answer as a sealed letter. */
+[data-chat="letters"] .thread { gap: 1.6rem; padding-bottom: 1.2rem; }
+[data-chat="letters"] .q {
+  align-self: center; max-width: 85%; background: none; color: var(--muted); font-style: italic; text-align: center; padding: 0;
+}
+[data-chat="letters"] .q::before { content: "“"; }
+[data-chat="letters"] .q::after { content: "”"; }
+[data-chat="letters"] .a {
+  position: relative; padding: 1.3rem 1.6rem 1.7rem; border-radius: 2px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--surface) 88%, #e0b870), var(--surface) 60%);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.16); font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  transform: rotate(-0.25deg);
+}
+[data-chat="letters"] .a:nth-child(4n) { transform: rotate(0.3deg); }
+[data-chat="letters"] .a::before {
+  content: "To the adventurer,"; display: block; margin-bottom: 0.5rem; font-family: var(--font-head); font-style: italic; color: var(--muted);
+}
+[data-chat="letters"] .a::after {
+  content: ""; position: absolute; right: 1.3rem; bottom: -0.95rem; width: 2.3rem; height: 2.3rem; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--accent) 65%, #fff), var(--accent) 55%, color-mix(in srgb, var(--accent) 65%, #000));
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.35), inset 0 0 0 4px color-mix(in srgb, var(--accent) 80%, #000);
+}
+
+/* Terminal: a command line, whatever the theme. */
+[data-chat="terminal"] .thread {
+  --text: #b6f2ad; --muted: #6fa86a; --border: #244224; --surface-2: #122012; --accent: #5cff5c; --cite: #173317;
+  gap: 0.45rem; padding: 0.9rem 1rem; color: var(--text); background: #0a0d0a;
+  border: 1px solid #1d3a1d; border-radius: var(--radius);
+  font: 0.92rem/1.55 "Cascadia Mono", Consolas, "Lucida Console", monospace; text-shadow: 0 0 3px rgb(92 255 92 / 0.25);
+}
+[data-chat="terminal"] :is(.q, .a) {
+  align-self: stretch; max-width: none; padding: 0; background: none; border: none; border-radius: 0; color: var(--text); font: inherit;
+  box-shadow: none !important; transform: none;
+}
+[data-chat="terminal"] .q { color: #eaffe6; }
+[data-chat="terminal"] .q::before { content: "> "; color: var(--accent); font-weight: 700; }
+[data-chat="terminal"] .a { padding-bottom: 0.4rem; border-bottom: 1px dashed #1d3a1d; }
+[data-chat="terminal"] .a .cite { color: #7dff7d; }
+[data-chat="terminal"] .status::after { content: " ▋"; animation: blink 1s steps(1) infinite; }
+[data-chat="terminal"] .empty { color: var(--muted); }
+[data-chat="terminal"] .empty::before { content: "archive@campaign:~$ "; color: var(--accent); }
+@keyframes blink { 50% { opacity: 0; } }

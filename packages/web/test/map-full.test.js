@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { withPage, addDm, importMap, createFakeLLM, mapReading } from './helpers.js';
+import { pageCss } from './css.js';
 
 const SHOWN = { shown: true, grid: { size: 35, x: 0, y: 0 }, scale: { distance: 5, unit: 'ft', per: 'square' } };
 const withMap = {
@@ -171,12 +172,12 @@ test('regression: edit mode: Edit map swaps the play tools for the walls, height
     await page.settle();
     assert.ok(!page.$('#tab-map').classList.contains('editing'));
   });
-  const css = await readFile(new URL('../public/styles/style.css', import.meta.url), 'utf8');
+  const css = pageCss();
   assert.match(css, /\.map-panel\.editing #map-main-bar > :is\([^)]*#map-ping[^)]*\.map-play-tool\) \{ display: none; \}/);
 });
 
 test('full screen: the floating tools are see-through, solid when pointed at, focused or switched on', async () => {
-  const css = await readFile(new URL('../public/styles/style.css', import.meta.url), 'utf8');
+  const css = pageCss();
   const rule = (selector) => {
     const at = css.indexOf(`${selector} {`) >= 0 ? css.indexOf(`${selector} {`) : css.indexOf(`${selector},`);
     assert.ok(at >= 0, `no rule for ${selector}`);

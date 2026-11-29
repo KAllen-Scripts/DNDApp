@@ -1,0 +1,27 @@
+/* The wiki's layers on a map (wiki-layers.js). */
+
+/* The wiki's layers on a map (map-wiki.js): pins with the page's picture, faction lands, people and quests. */
+.map-wiki-lands { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.map-wiki-land { fill: color-mix(in srgb, var(--kind) 28%, transparent); stroke: var(--kind); stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.map-wiki { position: absolute; inset: 0; pointer-events: none; }
+.map-wiki-at { position: absolute; width: 0; height: 0; transform: scale(var(--unzoom, 1)) rotate(var(--unturn, 0rad)); z-index: 1; }
+.map-wiki-at:has(.map-wiki-card) { z-index: 3; }
+.map-wiki-pin {
+  position: absolute; left: calc(-17px + var(--dx, 0px)); top: -52px; width: 34px; height: 34px; padding: 0; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center; border: 3px solid var(--kind, #8a6d3b); background: var(--surface); color: var(--kind); font-size: 16px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.5); pointer-events: auto; cursor: pointer;
+}
+.map-wiki-pin img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.map-wiki-pin.person { top: -17px; width: 28px; height: 28px; left: calc(-14px + var(--dx, 0px)); border-width: 2px; }
+.map-wiki-pin.quest { top: -17px; border-radius: 30%; }
+.map-wiki-card {
+  position: absolute; left: 22px; top: -40px; width: 15rem; display: grid; grid-template-columns: auto 1fr; gap: 0.6rem;
+  padding: 0.6rem; border-radius: var(--radius); background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-top: 4px solid var(--kind); box-shadow: var(--shadow); pointer-events: auto; text-align: left;
+}
+.map-wiki-card-art img { width: 4rem; height: 4rem; object-fit: cover; border-radius: calc(var(--radius) - 2px); display: block; }
+.map-wiki-card-body { display: grid; gap: 0.2rem; min-width: 0; }
+.map-wiki-card-body p { margin: 0; }
+.map-wiki-card-kind { color: var(--kind); text-transform: capitalize; }
+.map-wiki-card-actions { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.2rem; }
+.map-wiki-none { position: absolute; left: 1rem; top: 1rem; }

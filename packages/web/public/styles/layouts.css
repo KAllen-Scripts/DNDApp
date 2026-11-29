@@ -1,0 +1,52 @@
+/* Look, part 2: page layouts and text size. */
+
+/* =====================================================================
+   3. Layouts
+   ===================================================================== */
+
+/* Sidebar and full width: the chat list stays open on the left when there's room. */
+:root[data-layout="sidebar"] #app-view { --page-width: 1180px; --bar-width: 1180px; }
+:root[data-layout="wide"] #app-view, :root[data-layout="wide"] #app-view.wide { --page-width: none; --bar-width: 100%; }
+@media (min-width: 900px) {
+  :root:is([data-layout="sidebar"], [data-layout="wide"]) .chats {
+    position: static; transform: none; visibility: visible; transition: none; box-shadow: var(--shadow);
+    width: 17rem; flex: none; margin-right: 1rem; border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  :root:is([data-layout="sidebar"], [data-layout="wide"]) :is(.chats-toggle, .chats-close, .chats-scrim) { display: none; }
+  /* Ask beside the map has no room for it: the chat list is a drawer there. */
+  :root:is([data-layout="sidebar"], [data-layout="wide"]) .beside-panel .chats {
+    position: absolute; transform: translateX(-105%); visibility: hidden; width: min(20rem, 86%); margin-right: 0;
+    border-width: 0 1px 0 0; border-radius: 0; box-shadow: 4px 0 24px rgb(0 0 0 / 0.18);
+  }
+  :root:is([data-layout="sidebar"], [data-layout="wide"]) .beside-panel.chats-open .chats { transform: none; visibility: visible; }
+  :root:is([data-layout="sidebar"], [data-layout="wide"]) .beside-panel :is(.chats-toggle, .chats-scrim) { display: block; }
+  :root:is([data-layout="sidebar"], [data-layout="wide"]) .beside-panel .chats-close { display: inline-grid; }
+  /* Full width: keep lines readable in the middle of the space. */
+  :root[data-layout="wide"] .thread, :root[data-layout="wide"] #ask-form { padding-inline: max(0px, calc((100% - 56rem) / 2)); }
+  :root[data-layout="wide"] .topbar { padding-inline: 24px; }
+}
+
+/* App: tabs along the bottom, like a phone app. */
+:root[data-layout="app"] #app-view { padding-bottom: calc(4.3rem + env(safe-area-inset-bottom)); }
+:root[data-layout="app"] #app-view > .topbar .tabs {
+  position: fixed; z-index: 8; left: 0; right: 0; bottom: 0; justify-content: space-around; gap: 0;
+  padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom)); border-radius: 0;
+  background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -6px 20px rgb(0 0 0 / 0.12);
+}
+:root[data-layout="app"] #app-view > .topbar .tabs button {
+  flex: 0 1 7rem; display: grid; justify-items: center; gap: 0.05rem; padding: 0.3rem 0.5rem;
+  font-size: 0.78rem; background: none; box-shadow: none; color: var(--muted);
+}
+:root[data-layout="app"] #app-view > .topbar .tabs button[aria-selected="true"] { color: var(--accent); }
+:root[data-layout="app"] .tab-icon { display: block; font-size: 1.35rem; line-height: 1.1; }
+:root[data-layout="app"] #app-view > .topbar { padding-block: 0.5rem; }
+:root[data-layout="app"] #app-view > .topbar .ghost { padding: 0.35rem 0.7rem; font-size: 0.9rem; }
+/* Above the tabs along the bottom. */
+:root[data-layout="app"] .dice-result { bottom: calc(5.2rem + env(safe-area-inset-bottom)); }
+@media (max-width: 560px) { :root[data-layout="app"] .dice-panel { bottom: calc(4.3rem + env(safe-area-inset-bottom)); } }
+
+/* Text size: everything is in rem, so this scales the whole page. */
+:root[data-density="compact"] { --base-size: 14px; }
+:root[data-density="roomy"] { --base-size: 18px; }
+:root[data-density="compact"] .thread { gap: 0.6rem; }
+:root[data-density="roomy"] .thread { gap: 1.4rem; }

@@ -1,0 +1,7 @@
+/* The DM's check on what players have equipped (Items tab). */
+
+/* The DM's check on what players have equipped (Items tab). */
+.equipped-gear { margin-top: 1.2rem; }
+.equipped-player { margin: 0.6rem 0; }
+.equipped-player h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; margin: 0 0 0.2rem; font-size: 1rem; }
+.equipped-list { margin: 0; padding-left: 1.2rem; }

@@ -1,0 +1,27 @@
+/* Handouts (table.js) and the tab badge for new ones. */
+
+/* ---------- handouts and the DM's archivist tab ---------- */
+.tab-badge {
+  display: inline-block; min-width: 1.1rem; margin-left: 0.3rem; padding: 0 0.3rem; border-radius: 999px;
+  background: var(--accent); color: var(--surface); font-size: 0.7rem; font-weight: 700; line-height: 1.1rem; text-align: center;
+}
+.handouts-panel, .archivist-panel { overflow-y: auto; }
+.handouts { display: grid; gap: 0.75rem; align-content: start; }
+.handout { padding: 0.75rem 0.9rem; display: grid; gap: 0.5rem; }
+.handout-head { display: flex; align-items: baseline; gap: 0.75rem; justify-content: space-between; flex-wrap: wrap; }
+.handout-head h3 { margin: 0; }
+.handout-text { margin: 0; overflow-wrap: anywhere; }
+.handout-text > :first-child { margin-top: 0; }
+.handout-text > :last-child { margin-bottom: 0; }
+.handout-text table, .md-preview table { border-collapse: collapse; margin: 0.4rem 0; }
+.handout-text :is(th, td), .md-preview :is(th, td) { border: 1px solid var(--border); padding: 0.2rem 0.45rem; vertical-align: top; }
+
+.handout-picture-link { display: block; padding: 0; border: none; background: none; cursor: zoom-in; justify-self: start; max-width: 100%; }
+.handout-picture { display: block; max-width: min(100%, 28rem); max-height: 22rem; border-radius: 8px; object-fit: contain; }
+.handout-picture-link.zoomed { cursor: zoom-out; justify-self: stretch; }
+.handout-picture-link.zoomed .handout-picture { max-width: 100%; max-height: none; }
+.handout-dm { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; border-top: 1px solid var(--border); padding-top: 0.5rem; }
+.handout-dm details { flex: 1 1 14rem; }
+.handout-form { padding: 0.75rem 0.9rem; display: grid; gap: 0.5rem; margin-bottom: 0.75rem; }
+.handout-form h2 { margin: 0; font-size: 1.05rem; }
+.handout-to { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.25rem 0; }

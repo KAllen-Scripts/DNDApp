@@ -1,0 +1,79 @@
+/* The player's characters and the character builder (characters.js, builder.js, creation-help.js). */
+
+/* The player's characters (sheet-characters.js): who they play now, and the list. */
+.sheet-characters { margin: 0.5rem 0; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.chars-strip { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.chars-now { flex: 1; min-width: 10rem; overflow-wrap: anywhere; }
+.chars-list ul { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.3rem; }
+.chars-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; padding: 0.3rem 0.4rem; border-radius: 6px; }
+.chars-row.playing { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.chars-name { flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
+.chars-badge { font-size: 0.8rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid currentColor; opacity: 0.85; }
+.chars-name-form { display: flex; gap: 0.35rem; flex-wrap: wrap; flex: 1; }
+.chars-name-form input { flex: 1; min-width: 8rem; }
+.chars-row button.danger { color: var(--error); }
+.chars-message { margin: 0.3rem 0 0; }
+/* The character builder (sheet/builder.js): steps above the sheet's header; the sheet's tabs hide while it's open.
+   Its steps reuse the help-* parts below (sheet/creation-help.js). */
+.sheet.building .sh-a { display: none; }
+.builder { min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0.5rem 0; padding: 0.7rem 0.9rem; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--surface); }
+.build-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.4rem 1rem; }
+.build-head h2 { margin: 0; font-size: 1.2rem; }
+.build-head p { margin: 0.1rem 0 0; }
+.build-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.build-intro { margin: 0.5rem 0; font-size: 0.92rem; }
+.build-intro .link { padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+.build-steps { display: flex; gap: 0.3rem; margin: 0.6rem 0; overflow-x: auto; scrollbar-width: thin; }
+.build-step { display: inline-flex; align-items: center; gap: 0.35rem; flex: 0 0 auto; padding: 0.3rem 0.65rem; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: inherit; cursor: pointer; font-size: 0.88rem; }
+.build-step .build-n { display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--surface-2); font-size: 0.75rem; font-weight: 700; }
+.build-step.done .build-n { background: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--accent); }
+.build-step.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 600; }
+.build-body { min-height: 8rem; }
+.build-foot { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.8rem; padding-top: 0.6rem; border-top: 1px solid var(--border); }
+.build-gear { margin: 0 0 0.6rem; padding: 0.4rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.build-gear legend { font-size: 0.8rem; color: var(--muted); padding: 0 0.3rem; }
+.build-gear ul { margin: 0.35rem 0 0; padding-left: 1.2rem; }
+.build-gear select { width: auto; max-width: 100%; }
+.build-assign .pb-table { width: auto; }
+.build-done { color: var(--accent); font-weight: 600; }
+.build-assign { display: grid; gap: 0.5rem; justify-items: start; margin-top: 0.6rem; }
+.build-score { font-weight: 700; text-align: center; }
+.build-scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.4rem 0.8rem; margin-top: 0.6rem; }
+.build-scores label, .build-field { display: grid; gap: 0.15rem; font-size: 0.88rem; }
+.build-details { display: grid; gap: 0.5rem; max-width: 40rem; }
+.build-spells ul { list-style: none; margin: 0.2rem 0 0.6rem; padding: 0; columns: 2 16rem; }
+.build-spells li { break-inside: avoid; padding: 0.12rem 0; font-size: 0.9rem; }
+.build-spell-group h5 { margin: 0.4rem 0 0.1rem; font-size: 0.95rem; }
+.build-other-spell { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; margin-top: 0.6rem; }
+.build-other-spell input { min-width: 12rem; }
+.builder .point-buy .pb-toggle { display: none; }
+.help-parts { display: grid; gap: 0.8rem; }
+.help-part { min-width: 0; }
+.help-part h4 { margin: 0 0 0.3rem; font-size: 1.05rem; }
+.help-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.3rem 0.8rem; margin-bottom: 0.3rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
+.help-head h4 { margin: 0; }
+.help-actions { display: flex; gap: 0.3rem; }
+.help-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0 1.5rem; }
+.help-col { min-width: 0; }
+.help-line { display: grid; grid-template-columns: 9rem 1fr; gap: 0.2rem 0.6rem; margin: 0.35rem 0; font-size: 0.9rem; line-height: 1.4; overflow-wrap: anywhere; }
+.help-label { font-weight: 600; color: var(--muted); }
+.help-line ul, .help-line ol { margin: 0 0 0.3rem; padding-left: 1.2rem; }
+.help-line li + li { margin-top: 0.1rem; }
+.help-do { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; margin-top: 0.2rem; }
+.help-pick .help-keep { margin-top: 0.5rem; }
+.help-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.25rem; }
+.help-chip { font-size: 0.84rem; padding: 0.2rem 0.6rem; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: inherit; cursor: pointer; }
+.help-chip.on { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); }
+.help-chip:disabled { opacity: 0.6; cursor: default; }
+.help-count { margin-left: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+.help-count.done { color: var(--accent); }
+.help-levels li.now { font-weight: 600; }
+.help-levels li.next { color: var(--muted); }
+.help-more { margin-top: 0.2rem; }
+.help-more summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
+.help-levels.all { margin-top: 0.3rem; font-size: 0.85rem; }
+@media (max-width: 480px) {
+  .help-line { grid-template-columns: 1fr; gap: 0.05rem; }
+  .help-step { padding: 0.3rem 0.45rem; }
+}
+@media print { .builder { display: none !important; } .sheet.building .sh-a { display: grid !important; } }

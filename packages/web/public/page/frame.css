@@ -1,0 +1,67 @@
+/* The page frame: the app view, the top bar and its tabs, tools and account menu (app.js, topbar-fit.js). */
+
+/* ---------- app ---------- */
+/* The page fills the window. Each tab's panel is as wide as it needs (--page-width:
+   narrow for Ask and Notes, wider for the sheet and the map), but the bar along the
+   top is always the same width (--bar-width), so it never moves when you switch tabs. */
+#app-view { display: flex; flex-direction: column; height: 100%; --page-width: 860px; --bar-width: 1480px; }
+#app-view > .panel { width: 100%; max-width: var(--page-width); margin-inline: auto; }
+.topbar {
+  display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+  padding: 0.75rem 16px; border-bottom: 1px solid var(--border); background: var(--topbar-bg);
+}
+#app-view > .topbar { padding-inline: max(16px, calc((100% - var(--bar-width)) / 2 + 16px)); }
+.tab-icon { display: none; }
+.topbar .who { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.topbar .who select { width: auto; max-width: 100%; padding: 0.3rem 0.5rem; }
+/* A long campaign name is cut short (the whole name is its tooltip) rather than spilling under the DM's ten tabs. */
+#campaign-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabs { display: flex; gap: 0.25rem; background: var(--surface-2); padding: 0.2rem; border-radius: 9px; }
+.tabs button { border: none; background: transparent; padding: 0.35rem 0.9rem; border-radius: 7px; }
+.tabs button[aria-selected="true"] { background: var(--surface); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+/* Each tab keeps room for its name in bold, so picking one doesn't nudge the others. */
+.tabs button > [data-label] { display: inline-flex; flex-direction: column; align-items: center; }
+.tabs button > [data-label]::after { content: attr(data-label); font-weight: 600; height: 0; overflow: hidden; visibility: hidden; }
+/* The tools beside the tabs: small icon-and-word buttons, so the bar fits on one row (two only when the window is too narrow). */
+#app-view > .topbar { gap: 0.5rem; }
+#app-view > .topbar .tabs button { padding-inline: 0.75rem; }
+.bar-tool { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.45rem 0.7rem; white-space: nowrap; }
+.bar-icon { font-size: 1.05em; line-height: 1; }
+.bar-caret { font-size: 0.75em; color: var(--muted); }
+#account-name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+/* The account menu: campaign settings, Look, change password, log out (app.js initAccountMenu). */
+.account-menu { position: relative; }
+.account-menu-list {
+  display: none; position: absolute; z-index: 20; right: 0; top: calc(100% + 0.35rem); min-width: 12rem;
+  flex-direction: column; gap: 0.1rem; padding: 0.35rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.account-menu-list.open { display: flex; }
+.account-menu-list button { border: none; text-align: left; padding: 0.5rem 0.75rem; border-radius: 6px; white-space: nowrap; }
+.account-menu-list button:hover { background: var(--surface-2); }
+/* A narrower window: the tools keep only their icons (the names are in their tooltips). */
+@media (max-width: 1180px) {
+  :root:not([data-phone]) #app-view > .topbar .bar-tool:not(#account-menu-open) .bar-label,
+  :root:not([data-phone]) #app-view > .topbar .dice-open span { display: none; }
+}
+/* The DM's bar has ten tabs, so its tools go to icons sooner, leaving room for the campaign's name. */
+@media (max-width: 1440px) {
+  :root:not([data-phone]) #app-view > .topbar:has([data-tab="sessions"]:not([hidden])) .bar-tool:not(#account-menu-open) .bar-label,
+  :root:not([data-phone]) #app-view > .topbar:has([data-tab="sessions"]:not([hidden])) .dice-open span { display: none; }
+}
+/* Whatever the theme or window, the bar keeps to one row (topbar-fit.js): when it would run onto another, the
+   tools drop their names, then the tabs close up, then the tabs go onto two lines in their own box. The campaign's
+   name keeps 8rem before that happens, so it's never squeezed to nothing. */
+:root:not([data-phone]) #app-view > .topbar .who { flex: 1 1 8rem; }
+:root:not([data-phone]) #app-view > .topbar.fit-icons .bar-tool:not(#account-menu-open) .bar-label,
+:root:not([data-phone]) #app-view > .topbar.fit-icons .dice-open span { display: none; }
+:root:not([data-phone]) #app-view > .topbar.fit-tight .tabs button { padding-inline: 0.45rem; letter-spacing: 0.02em; }
+:root:not([data-phone]) #app-view > .topbar.fit-wrap { flex-wrap: nowrap; }
+:root:not([data-phone]) #app-view > .topbar.fit-wrap .who { flex: 0 1 auto; min-width: 6rem; max-width: 10rem; }
+:root:not([data-phone]) #app-view > .topbar.fit-wrap .tabs { flex: 1 1 0; min-width: 0; flex-wrap: wrap; }
+:root:not([data-phone]) #app-view > .topbar.fit-wrap > :not(.who, .tabs) { flex: none; }
+
+.panel { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0.75rem 16px 16px; gap: 0.75rem; }
+.panel-head { display: flex; gap: 0.5rem; align-items: center; }
+
+#app-view.wide { --page-width: 1280px; }

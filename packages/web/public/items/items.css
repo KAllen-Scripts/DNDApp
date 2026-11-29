@@ -1,0 +1,39 @@
+/* The DM's Items and Merchants, and the shop (items.js, merchants.js). */
+
+/* ---------- the DM's items and merchants, and the shop ---------- */
+.merchants { grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr)); }
+.merchant-open { color: var(--success, #3f8a4a); }
+.merchant-open.closed { color: var(--error); }
+table.stock { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+table.stock td { padding: 0.2rem 0.3rem; border-top: 1px solid var(--border); vertical-align: middle; }
+table.stock td.num { white-space: nowrap; text-align: right; }
+table.stock .stock-actions { white-space: nowrap; text-align: right; }
+table.stock .stock-actions button { padding: 0.15rem 0.45rem; font-size: 0.8rem; }
+.price-inputs { display: flex; gap: 0.3rem; }
+.price-inputs input { min-width: 0; flex: 1; }
+.price-inputs select { width: auto; }
+.sales { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; max-height: 55vh; overflow-y: auto; }
+.shop-dialog { width: min(40rem, calc(100vw - 2rem)); }
+.shop-head { display: flex; gap: 0.75rem; align-items: center; }
+.shop-head h2 { margin: 0; }
+.shop-head p { margin: 0.2rem 0 0; }
+.shop-purse { font-weight: 600; margin: 0.25rem 0; }
+.shop-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; max-height: 55vh; overflow-y: auto; }
+.shop-item { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.4rem 0; border-top: 1px solid var(--border); }
+.shop-item .creature-face { width: 2.4rem; height: 2.4rem; font-size: 0.85rem; }
+.equipped-list .creature-face { display: inline-flex; width: 1.6rem; height: 1.6rem; font-size: 0.6rem; vertical-align: middle; margin-right: 0.4rem; }
+.shop-item-body { display: grid; flex: 1 1 10rem; min-width: 0; }
+.shop-item-name { text-align: left; font-weight: 600; }
+.shop-price { font-weight: 600; white-space: nowrap; }
+.shop-left { white-space: nowrap; }
+.shop-buy { display: flex; gap: 0.3rem; align-items: center; }
+.shop-qty { width: 4rem; }
+
+@media (max-width: 560px) {
+  .topbar { gap: 0.5rem; }
+  .topbar .who { flex-basis: 100%; }
+  .tabs { flex: 1; }
+  .tabs button { flex: 1; }
+  .composer:not(.note-composer) { flex-direction: column; align-items: stretch; }
+  .chats-toggle span:not(.chats-icon), .new-chat-head { display: none; }
+}
