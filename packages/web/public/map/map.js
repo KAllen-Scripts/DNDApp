@@ -900,7 +900,7 @@ export function toView(at) {
 }
 
 function viewDown(e) {
-  if (!state.current || e.target.closest('.map-selection, .map-combat, .map-ai-note, .map-north')) return;
+  if (!state.current || e.target.closest('.map-selection, .map-combat, .map-ai-note, .map-north, .map-trail')) return;
   // Measuring and placing a template can start on a token; otherwise tokens and pins handle their own pointers.
   // Alt+click pings, whatever tool is on.
   if (e.altKey && !state.pointers.size) {

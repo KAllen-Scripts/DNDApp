@@ -86,6 +86,24 @@ test('world: the DM puts a town on the region map that opens its map, for one pl
   });
 });
 
+test('regression: pressing a breadcrumb link is the link\'s, not the map\'s (the map took the pointer, so the click did nothing)', async () => {
+  const setup = async (t) => {
+    const coast = await importMap(t, { patch: { ...SHOWN, name: 'The Coast' } });
+    const house = await importMap(t, { patch: { ...SHOWN, name: 'Stilt-house' } });
+    await t.request('PATCH', `/campaigns/${t.campaign.id}/maps/${coast.id}/places`, { body: { add: { name: 'Stilt-house', x: 200, y: 150, to: house.id, revealed: true, revealed_to: [t.sam.id] } } });
+    return { coast, house };
+  };
+  await withPage({ setup: { llm: mapLLM() }, before: setup, page: (t) => ({ as: t.sam }) }, async (page, t, { house }) => {
+    await openMapTab(page);
+    page.type('#map-pick', house.id);
+    await page.settle();
+    assert.equal(trail(page), 'The Coast›Stilt-house');
+    page.pointer('#map-trail button', 'pointerdown', { clientX: 350, clientY: 10 });
+    assert.ok(!page.$('#map-view').hasPointerCapture(1), 'the map took the pointer, so the browser never clicked the link');
+    page.pointer('#map-trail button', 'pointerup', { clientX: 350, clientY: 10 });
+  });
+});
+
 test('world: a player sees only the places revealed to them, opens the town through one, and can hide a group', async () => {
   const setupWorld = async (t) => {
     const vale = await importMap(t, { patch: { ...SHOWN, name: 'The Vale' } });
