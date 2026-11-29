@@ -181,6 +181,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-29: The map's breadcrumb opens the parent map again
+- Kenny: clicking "The Greyhallow Coast" in the breadcrumb above Mother Sallow's stilt-house did nothing. The breadcrumb sits on the map view, whose press handler took the pointer (to pan), so the browser never clicked the link (jsdom's `click()` skipped that, so the old test passed). The map view now leaves presses on `.map-trail` alone (`map/map.js` viewDown). Regression test in web world.test.js.
+
 ### 2026-11-28: The map looks painted, not marked up
 - Kenny: height and light markers looked "painted on! Immersion killer"; research in `/mnt/project-files/research/map-markers/`, then "make it fancy". Walls, light rings, raised areas, roofs and difficult terrain are now markers: shown while editing, hidden in play, back with the toolbar's **Markers** tick box or by holding **M** (`map/markers.js`; Fog & sight's Show walls is gone). In play instead: soft fog edges, night tinted blue with warm light pools and glowing, flickering lights, darkvision in grey (`map/lighting.js`, `lightPolygons` in shared), soft height shadows from raised areas and roofs (`map/shadows.js`), roofs drawn in thatch, shingles, slate, clay tiles or stone that lift off when a player looks in (`map/roofs.js`; `material` on roofs, picked beside the Roof tool), and flying tokens lifted off their shadow. The Look dialog's **Lights and shadows** (glowing and flickering, still, or plain) turns it down. Design in docs/spec/maps.md "The map's look". Tests: web map-more (markers, M, night and glow, Plain), map/look/layout updates, server flying (roof material), shared map (lightPolygons).
 
