@@ -5,7 +5,7 @@ The owner, 2026-10-14: "We want to start working on a mobile UI. It can't work l
 ## How it works
 
 - **When:** `look-boot.js` puts `data-phone` on `<html>` on a phone (narrower than 640px, or a touch screen under 500px tall, so a phone on its side too). Look → Page → **Phone layout** can set it to Always or Never instead. It switches live when the phone turns.
-- **Styles:** `mobile.css`, loaded after `themes.css`. Every rule starts with `:root[data-phone]`, so the desktop page can't change by accident (a test checks this). It overrides the page layouts, including the App layout's bottom tabs.
+- **Styles:** `styles/phone.css`, loaded last (after the Look files in `styles/`). Every rule starts with `:root[data-phone]`, so the desktop page can't change by accident (a test checks this). It overrides the page layouts, including the App layout's bottom tabs.
 - **Behaviour:** `phone.js`.
   - **☰** (top right corner, always there) opens the top bar as a sheet from the bottom: who you are, the pages as tiles, then Dice, Rest, Settings, Look, password, log out. Choosing anything closes it; so do tapping outside it and Escape.
   - **`phoneMenu(bar, { keep })`** folds a toolbar into a **⋯** button: the bar's children matching `keep` stay in the row, the rest move into a list inside the bar (`display: contents` off a phone, so the desktop page doesn't change) that ⋯ opens from the bottom, with a Close button. Same buttons, so their handlers and ids keep working.

@@ -1,5 +1,5 @@
 /**
- * The phone layout's behaviour (its look is mobile.css). On a phone
+ * The phone layout's behaviour (its look is styles/phone.css). On a phone
  * (page/look-boot.js sets data-phone on <html>) each page fills the screen and the
  * top bar is hidden: a small ☰ button in the corner opens it as a menu sheet
  * from the bottom (the pages, Dice, Rest, Look, Log out…), and any choice in

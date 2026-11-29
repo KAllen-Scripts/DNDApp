@@ -1,0 +1,83 @@
+/* The admin screen: campaigns, their colours and access (admin.js). */
+
+/* ---------- admin ---------- */
+.admin { max-width: 980px; margin: 0 auto; padding-bottom: 2rem; }
+.admin-intro { margin: 0.75rem 16px 0; }
+.admin-section { margin: 1rem 16px 0; padding: 1rem; }
+.admin-section h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
+/* Always on screen, wherever the page is scrolled. */
+.banner {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 10;
+  width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 0.65rem 1rem;
+  border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18); font-weight: 500;
+}
+.banner.error-banner { color: var(--error); border-color: var(--error); }
+.inline-form { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.inline-form input, .inline-form select { flex: 1 1 10rem; width: auto; }
+.inline-form button { flex: none; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+th { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+td select, td input { padding: 0.3rem 0.45rem; min-width: 7rem; }
+td.actions { white-space: nowrap; text-align: right; }
+td.actions button { padding: 0.3rem 0.6rem; font-size: 0.9rem; }
+button.danger { color: var(--error); }
+.badge {
+  display: inline-block; margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 999px;
+  font-size: 0.75rem; background: var(--surface-2); color: var(--muted); vertical-align: middle;
+}
+.badge.ok { color: #2e7d32; }
+.badge.bad { color: var(--error); }
+.badge.warn { color: #9a5b00; background: #fbecd0; }
+.status-cell .badge { margin: 0 0.3rem 0.2rem 0; }
+.status-cell button.link { display: block; margin-top: 0.15rem; font-size: 0.8rem; white-space: nowrap; }
+label.check { display: flex; align-items: center; gap: 0.4rem; flex: 1 1 100%; font-size: 0.9rem; }
+label.check input { width: auto; flex: none; margin: 0; }
+.login-card .muted.small { font-weight: normal; }
+/* Campaign colours: --hue is set per campaign; .camp turns it into colours for both themes. */
+.camp { --camp: hsl(var(--hue) 48% 36%); --camp-soft: hsl(var(--hue) 50% 45% / 0.1); --camp-line: hsl(var(--hue) 45% 40% / 0.35); }
+.camp-dot { display: inline-block; flex: none; width: 0.6rem; height: 0.6rem; margin-right: 0.4rem; border-radius: 50%; background: var(--camp); }
+.camp-pill {
+  display: inline-block; margin: 0.1rem 0.3rem 0.1rem 0; padding: 0.1rem 0.55rem;
+  border-radius: 999px; background: var(--camp-soft); border: 1px solid var(--camp-line); white-space: nowrap;
+}
+.camp-pill strong { color: var(--camp); font-weight: 600; }
+.camp-pill .camp-dot { vertical-align: 0.05em; }
+
+/* Each campaign is its own card. */
+.campaign-list { display: grid; gap: 1rem; margin: 1rem 16px 0; }
+.campaign {
+  background: var(--surface); border: 1px solid var(--border); border-top: 5px solid var(--camp);
+  border-radius: var(--radius); overflow: hidden;
+}
+.campaign-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+  padding: 0.8rem 1rem; background: var(--camp-soft); border-bottom: 1px solid var(--border);
+}
+.campaign-head h3 { margin: 0; font-size: 1.2rem; color: var(--camp); }
+.campaign-head button { padding: 0.3rem 0.6rem; font-size: 0.9rem; background: var(--surface); }
+.campaign-meta { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.35rem; }
+.pill { font-size: 0.78rem; padding: 0.05rem 0.55rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+.pill.warn { color: var(--error); border-color: var(--error); }
+.campaign-body { padding: 0.5rem 1rem 1rem; }
+.campaign-body h4 { margin: 0.9rem 0 0.4rem; font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.campaign-body .inline-form { margin: 0; }
+@media (prefers-color-scheme: dark) {
+  .badge.ok { color: #81c784; }
+  .badge.warn { color: #ffcc80; background: #4a3416; }
+  .camp { --camp: hsl(var(--hue) 60% 72%); --camp-soft: hsl(var(--hue) 50% 60% / 0.12); --camp-line: hsl(var(--hue) 50% 65% / 0.35); }
+}
+
+.add-access { flex: 1 1 100%; }
+.access-label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 0.3rem; }
+.access { display: grid; gap: 0.35rem; }
+.access-row { display: grid; grid-template-columns: minmax(8rem, 1fr) 8rem minmax(8rem, 1fr); gap: 0.5rem; align-items: center; }
+.access-row select, .access-row input:not([type=checkbox]) { padding: 0.3rem 0.45rem; }
+.access-row input[type=checkbox] { width: auto; flex: none; margin: 0 0.35rem 0 0; }
+.access-row :disabled { opacity: 0.45; }
+.access-name { display: flex; align-items: center; font-weight: 500; }
+.editor-row > td { background: var(--surface-2); padding: 0.75rem; border-radius: 8px; }
+.editor-row p { margin: 0 0 0.5rem; }
+.editor-buttons { display: flex; gap: 0.5rem; margin-top: 0.6rem; }

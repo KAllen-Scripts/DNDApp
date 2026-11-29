@@ -1,0 +1,24 @@
+/* The wiki's Wheel (views/wheel.js). */
+
+/* The Wheel (wiki-wheel.js): the kind families round the party. */
+.wiki-wheel { display: block; width: 100%; max-width: 26rem; height: auto; }
+.wiki-wheel.small { max-width: 12rem; margin-inline: auto; }
+.wiki-slice { cursor: pointer; outline: none; }
+.wiki-slice path { fill: color-mix(in srgb, var(--kind) 70%, var(--surface)); stroke: var(--surface); stroke-width: 1.5; transition: fill 0.15s; }
+.wiki-slice:hover path, .wiki-slice:focus-visible path { fill: var(--kind); }
+.wiki-slice.on path { fill: var(--kind); stroke: var(--text); }
+.wiki-slice.empty { cursor: default; }
+.wiki-slice.empty path { fill: color-mix(in srgb, var(--kind) 18%, var(--surface)); }
+.wiki-slice text { fill: #fff; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.wiki-slice.empty text { fill: var(--muted); }
+.wiki-slice-icon { font-size: 15px; }
+.wiki-wheel.small .wiki-slice-icon { font-size: 18px; }
+.wiki-slice-count { font-size: 10px; font-weight: 700; }
+.wiki-wheel-hub { fill: var(--surface-2); stroke: var(--border); }
+.wiki-wheel-member circle { fill: color-mix(in srgb, var(--accent) 25%, var(--surface)); stroke: var(--accent); stroke-width: 1.5; }
+.wiki-wheel-member text { fill: var(--text); font-size: 11px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; }
+.wiki-wheel-view { display: grid; gap: 1rem; }
+.wiki-wheel-box { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; }
+.wiki-wheel-box .wiki-wheel { flex: 1 1 16rem; }
+.wiki-wheel-side { flex: 1 1 14rem; display: grid; gap: 0.5rem; align-content: center; }
+.wiki-wheel-side h2 { margin: 0; }

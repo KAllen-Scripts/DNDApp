@@ -46,7 +46,7 @@ function room(panel) {
   return { box, w: Math.max(0, box.width - own.width), h: Math.max(0, box.height - own.height) };
 }
 
-/** Put the panel where it was moved to (kept on screen), or back in its usual corner. On a phone it stays put (mobile.css). */
+/** Put the panel where it was moved to (kept on screen), or back in its usual corner. On a phone it stays put (styles/phone.css). */
 export function placeCombat() {
   const panel = $('#map-combat');
   const place = savedPlace();

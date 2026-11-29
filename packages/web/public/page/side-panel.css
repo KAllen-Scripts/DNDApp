@@ -1,0 +1,40 @@
+/* A panel beside the map, or the sheet in its own window (side-panel.js). */
+
+/* ---------- a panel beside the map, or the sheet in its own window (sheet-place.js) ---------- */
+
+#app-view.beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, var(--side-width, 540px));
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#app-view.beside > .topbar { grid-column: 1 / -1; }
+#app-view.beside > .panel { max-width: none; margin-inline: 0; }
+#app-view.beside > #tab-map { grid-column: 1; grid-row: 2; padding-right: 8px; }
+#app-view.beside > #sheet-splitter { grid-column: 2; grid-row: 2; }
+#app-view.beside > .beside-panel { grid-column: 3; grid-row: 2; padding-left: 8px; overflow-y: auto; }
+/* On the left instead (Look). */
+:root[data-beside-side="left"] #app-view.beside { grid-template-columns: minmax(0, var(--side-width, 540px)) auto minmax(0, 1fr); }
+:root[data-beside-side="left"] #app-view.beside > #tab-map { grid-column: 3; padding-right: 16px; padding-left: 8px; }
+:root[data-beside-side="left"] #app-view.beside > .beside-panel { grid-column: 1; padding-left: 16px; padding-right: 8px; }
+.sheet-splitter {
+  width: 10px; margin-block: 0.75rem 16px; border-radius: 5px; cursor: col-resize; touch-action: none;
+  background: linear-gradient(var(--border), var(--border)) center / 2px 3rem no-repeat;
+}
+.sheet-splitter:hover, .sheet-splitter:focus-visible, .sheet-splitter.dragging { background-color: var(--surface-2); outline: none; }
+/* Too narrow to sit side by side: the panel goes under the map (over it, if it was on the left), each with half the height. */
+@media (max-width: 760px) {
+  #app-view.beside,
+  :root[data-beside-side="left"] #app-view.beside { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); }
+  #app-view.beside > #tab-map,
+  :root[data-beside-side="left"] #app-view.beside > #tab-map { grid-column: 1; grid-row: 2; padding-inline: 16px; }
+  #app-view.beside > .beside-panel,
+  :root[data-beside-side="left"] #app-view.beside > .beside-panel { grid-column: 1; grid-row: 3; padding-inline: 16px; border-top: 1px solid var(--border); }
+  :root[data-beside-side="left"] #app-view.beside > #tab-map { grid-row: 3; }
+  :root[data-beside-side="left"] #app-view.beside > .beside-panel { grid-row: 2; border-top: none; border-bottom: 1px solid var(--border); }
+  #app-view.beside > #sheet-splitter { display: none; }
+  /* Half the height: the map shrinks rather than pushing its toolbar out of sight. */
+  #app-view.beside .map-view { min-height: 6rem; }
+}
+/* A popped-out window: just the one page. */
+.popped-window #app-view { --page-width: none; --bar-width: 100%; }
+.popped-window :is(.tabs, .switch-campaign, .change-password, #tab-popout, #map-beside) { display: none !important; }

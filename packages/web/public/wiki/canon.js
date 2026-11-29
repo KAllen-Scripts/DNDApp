@@ -1,6 +1,6 @@
 /**
  * Truth and rumour on the wiki's pages (docs/notes/wiki-space.md): every section, fact and picture caption has a
- * canon. The badge, the class that styles a part (style.css, "truth and rumour", one place for every view), the
+ * canon. The badge, the class that styles a part (wiki/wiki.css, "truth and rumour", one place for every view), the
  * editor's picker, and the DM's Truth toggle in the space's bar. The server already gives a player a falsehood as a
  * rumour and never a planned part or the truth; this only draws what it gets.
  */

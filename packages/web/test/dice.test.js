@@ -6,6 +6,7 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { withPage } from './helpers.js';
+import { pageCss } from './css.js';
 
 /** The server's dice come up as these numbers, in order (then 1s). */
 function fixDice(values) {
@@ -231,7 +232,7 @@ test('dice: when the device asks for less motion, no 3D dice and no effects', as
 
 test('regression: dice: every roller\'s canvas sits on top of the others in the stage (a second 3D roller was pushed below the window)', async () => {
   const fs = await import('node:fs');
-  const css = fs.readFileSync(new URL('../public/styles/style.css', import.meta.url), 'utf8');
+  const css = pageCss();
   const rule = /\.dice-stage canvas\s*{([^}]*)}/.exec(css)?.[1] ?? '';
   assert.match(rule, /position:\s*absolute/);
   assert.match(rule, /inset:\s*0/);

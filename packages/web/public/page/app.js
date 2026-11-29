@@ -114,7 +114,7 @@ async function start() {
 /**
  * The top bar's account button opens a small menu under it (campaign
  * settings, Look, change password, log out), so the bar fits on one row.
- * On a phone the menu's buttons sit in the ☰ sheet with the rest (mobile.css).
+ * On a phone the menu's buttons sit in the ☰ sheet with the rest (styles/phone.css).
  */
 function initAccountMenu() {
   const button = $('#account-menu-open');

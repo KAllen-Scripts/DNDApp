@@ -1,7 +1,7 @@
 /**
  * The fonts for map labels (shared/map-design.js LABEL_FONTS): the server
  * draws a made map's labels with them, and the page loads the same files
- * (style.css @font-face) so the creator's preview matches. Both are open
+ * (web/public/page/base.css @font-face) so the creator's preview matches. Both are open
  * fonts (SIL Open Font License) from the @fontsource packages.
  */
 import { fileURLToPath } from 'node:url';

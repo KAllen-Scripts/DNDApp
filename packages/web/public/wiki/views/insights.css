@@ -1,0 +1,9 @@
+/* A Home that thinks (views/insights.js). */
+
+/* A Home that thinks (wiki space stage 8d). */
+.wiki-insights { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.5rem; }
+.wiki-insight { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.6rem; border-radius: 10px; background: var(--surface-2); border-left: 4px solid var(--accent); }
+.wiki-insight.insight-contradiction { border-left-color: #b0504a; }
+.wiki-insight.insight-previously { grid-column: 1 / -1; }
+.wiki-insight p { margin: 0; }
+.wiki-insight-recap { font-style: italic; line-height: 1.5; }

@@ -1,0 +1,31 @@
+/* Look, part 6: printing and reduced motion. */
+
+/* =====================================================================
+   8. Printing and motion
+   ===================================================================== */
+
+@media print {
+  /* Printing is always plain black on white, whatever the look. */
+  :root[data-theme], #tab-sheet[data-sheet-style] {
+    --bg: #fff; --surface: #fff; --surface-2: #f4f4f4; --text: #000; --muted: #444; --border: #888;
+    --accent: #000; --accent-text: #fff; --cite: #eee; --bg-art: none; --shadow: none; color-scheme: light;
+  }
+  #tab-sheet[data-sheet-style] { background: #fff !important; color: #000; text-shadow: none !important; }
+  #tab-sheet :is(.sh-box, .sh-line, .ability, .stat, .slot) { transform: none !important; box-shadow: none !important; }
+  #tab-sheet .sh-box::before, #tab-sheet .sh-box::after { display: none !important; }
+  .look-dialog { display: none; }
+  /* A chosen accent colour is set on the page itself; printing still wins. */
+  :root[data-accent] { --accent: #000 !important; --accent-text: #fff !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
+
+/* The abilities' short names where the tiles are narrow. */
+.ability .ab-short { display: none; }
+@container (max-width: 380px) { .sh-stats .ability .ab-long { display: none; } .sh-stats .ability .ab-short { display: inline; } }
+/* The character strip above the sheet: just the Characters button (the header names who is played). */
+.sheet-characters:has(+ .sheet-review + .sheet .sh-header) { border: none; background: none; padding: 0; margin: 0.3rem 0 0; }
+.sheet-characters .chars-strip { justify-content: flex-end; }
+#tab-sheet .sheet-characters .chars-now { display: none; }

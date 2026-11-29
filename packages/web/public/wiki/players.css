@@ -1,0 +1,30 @@
+/* A player's wiki, a character's page and players' lore (character-sheet.js, lore.js). */
+
+/* A player's wiki (stage 6a): they only read, so the DM's tools aren't there. */
+#tab-wiki[data-player] #wiki-truth,
+#tab-wiki[data-player] #wiki-new,
+#tab-wiki[data-player] #wiki-review,
+#tab-wiki[data-player] select[aria-label="View as"] { display: none; }
+
+/* A character's page (stage 6b): their sheet's parts, drawn live, and what the other players see. */
+.wiki-from-sheet { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem 0.9rem; margin: 0 0 0.9rem; background: var(--surface); }
+.wiki-from-sheet h3 { margin: 0 0 6px; font-size: 1rem; }
+.wiki-from-sheet h4 { margin: 10px 0 2px; font-size: .9rem; }
+.wiki-sheet-facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+.wiki-sheet-facts dt { color: var(--muted); }
+.wiki-sheet-facts dd { margin: 0; }
+.wiki-sheet-text { white-space: pre-wrap; margin: 0; }
+.wiki-sheet-share { border: 0; padding: 8px 0 0; margin: 8px 0 0; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.wiki-sheet-share legend { padding: 0; color: var(--muted); }
+.wiki-character-offers { margin: 0 0 14px; }
+.wiki-wheel-member.has-page { cursor: pointer; }
+
+/* Players' lore (stage 6c): their story on their character's page, and the DM's choice of canon. */
+.wiki-lore { border: 1px dashed var(--border); border-radius: var(--radius); padding: 0.6rem 0.9rem; margin: 0 0 0.9rem; }
+.wiki-lore-head { display: flex; align-items: center; gap: 0.6rem; justify-content: space-between; flex-wrap: wrap; }
+.wiki-lore-head h3 { margin: 0; font-size: 1rem; }
+.wiki-lore-list { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+.wiki-lore-list .wiki-lore-rejected { color: var(--muted); }
+.wiki-lore-edit { display: grid; gap: 0.4rem; }
+.wiki-lore-change { margin-top: 0.3rem; }
+.wiki-lore-canon { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin: 0.4rem 0; }

@@ -1,0 +1,26 @@
+/* The Atlas: the map inside the wiki (views/atlas.js). */
+
+/* The Atlas (wiki-atlas.js): the table's map moved into the wiki, its play tools hidden. */
+#wiki-view.wiki-atlas-on { grid-template-columns: minmax(0, 1fr); align-items: stretch; overflow: hidden; }
+#wiki-view.wiki-atlas-on .wiki-side { display: none; }
+#wiki-view.wiki-atlas-on #wiki-main { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.wiki-atlas { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.wiki-atlas-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.wiki-atlas-bar h2 { margin: 0; }
+.wiki-atlas > #tab-map { flex: 1; min-height: 0; max-width: none; padding: 0 0 0.75rem; }
+.wiki-atlas > #tab-map .map-view { min-height: 14rem; }
+:root[data-browse] #tab-map :is(#map-bring, #map-party, #map-pin, #map-ping, #map-draw, #map-template, #map-attacks-log, #map-combat-open, #map-add-companion,
+  #map-beside, #map-full, #map-more, #map-sheet-window, #map-add-token, #map-fog-open, #map-variant, #map-edit, #map-new, #map-fog-tools, #map-wall-tools, #map-combat) { display: none !important; }
+.wiki-onmap-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.wiki-onmap-head h3 { margin: 0; }
+.wiki-atlas-placing { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.6rem; border-radius: 999px; background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
+.wiki-atlas-placing[hidden] { display: none; }
+.wiki-atlas-bar select { width: auto; max-width: 100%; }
+/* Zooming through the maps in the Atlas: a short zoom as the next map comes in. */
+.map-view.zoom-in .map-stage { animation: map-zoom-in 0.35s ease-out; }
+.map-view.zoom-out .map-stage { animation: map-zoom-out 0.35s ease-out; }
+@keyframes map-zoom-in { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
+@keyframes map-zoom-out { from { opacity: 0; scale: 1.6; } to { opacity: 1; scale: 1; } }
+.wiki-compass-map { padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); line-height: 0; }
+.wiki-tile-map { grid-row: span 2; width: 4.5rem; height: 3rem; border-radius: 6px; object-fit: cover; }
+button.wiki-tile { text-align: left; border: 1px solid var(--border); color: inherit; cursor: pointer; }

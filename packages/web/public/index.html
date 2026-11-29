@@ -7,9 +7,70 @@
   <meta name="application-name" content="The Party Ledger">
   <meta name="apple-mobile-web-app-title" content="The Party Ledger">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles/style.css">
+  <!-- The styles, each beside the code it styles. The order matters (a later rule wins a tie): the page's
+       parts first, then the Look (styles/), then the phone layout last. A test keeps this list complete. -->
+  <link rel="stylesheet" href="page/base.css">
+  <link rel="stylesheet" href="page/frame.css">
+  <link rel="stylesheet" href="page/ask.css">
+  <link rel="stylesheet" href="campaign/notes.css">
+  <link rel="stylesheet" href="campaign/handouts.css">
+  <link rel="stylesheet" href="page/markdown.css">
+  <link rel="stylesheet" href="campaign/archivist.css">
+  <link rel="stylesheet" href="wiki/space.css">
+  <link rel="stylesheet" href="wiki/views/wheel.css">
+  <link rel="stylesheet" href="wiki/views/home.css">
+  <link rel="stylesheet" href="wiki/wiki.css">
+  <link rel="stylesheet" href="creatures/creatures.css">
+  <link rel="stylesheet" href="items/items.css">
+  <link rel="stylesheet" href="admin/admin.css">
+  <link rel="stylesheet" href="campaign/sessions.css">
+  <link rel="stylesheet" href="admin/narrow.css">
+  <link rel="stylesheet" href="dice/dice.css">
+  <link rel="stylesheet" href="sheet/builder.css">
+  <link rel="stylesheet" href="sheet/background.css">
+  <link rel="stylesheet" href="campaign/settings.css">
+  <link rel="stylesheet" href="page/side-panel.css">
+  <link rel="stylesheet" href="sheet/sheet.css">
+  <link rel="stylesheet" href="items/equipped.css">
+  <link rel="stylesheet" href="wiki/views/transfer.css">
+  <link rel="stylesheet" href="wiki/views/boards.css">
+  <link rel="stylesheet" href="wiki/asof.css">
+  <link rel="stylesheet" href="map/map.css">
+  <link rel="stylesheet" href="campaign/rests.css">
+  <link rel="stylesheet" href="map/world.css">
+  <link rel="stylesheet" href="creatures/stat-block.css">
+  <link rel="stylesheet" href="map/combat.css">
+  <link rel="stylesheet" href="sheet/inventory.css">
+  <link rel="stylesheet" href="map/creator/creator.css">
+  <link rel="stylesheet" href="map/travel.css">
+  <link rel="stylesheet" href="sheet/traits.css">
+  <link rel="stylesheet" href="sheet/companions.css">
+  <link rel="stylesheet" href="sheet/item-actions.css">
+  <link rel="stylesheet" href="map/attacks.css">
+  <link rel="stylesheet" href="wiki/on-map.css">
+  <link rel="stylesheet" href="map/wiki-layers.css">
+  <link rel="stylesheet" href="wiki/views/atlas.css">
+  <link rel="stylesheet" href="wiki/views/web.css">
+  <link rel="stylesheet" href="wiki/views/timeline.css">
+  <link rel="stylesheet" href="wiki/write.css">
+  <link rel="stylesheet" href="wiki/players.css">
+  <link rel="stylesheet" href="wiki/embeds.css">
+  <link rel="stylesheet" href="wiki/views/prep.css">
+  <link rel="stylesheet" href="wiki/views/quests.css">
+  <link rel="stylesheet" href="wiki/views/knows.css">
+  <link rel="stylesheet" href="wiki/views/tidy.css">
+  <link rel="stylesheet" href="wiki/views/insights.css">
+  <link rel="stylesheet" href="wiki/panels.css">
+  <link rel="stylesheet" href="campaign/recording.css">
   <link rel="stylesheet" href="styles/themes.css">
-  <link rel="stylesheet" href="styles/mobile.css">
+  <link rel="stylesheet" href="styles/layouts.css">
+  <link rel="stylesheet" href="styles/chat-styles.css">
+  <link rel="stylesheet" href="styles/sheet-styles.css">
+  <link rel="stylesheet" href="sheet/layout.css">
+  <link rel="stylesheet" href="styles/look-dialog.css">
+  <link rel="stylesheet" href="styles/print.css">
+  <link rel="stylesheet" href="sheet/mock-up.css">
+  <link rel="stylesheet" href="styles/phone.css">
   <!-- Applies the chosen look before the page draws, so it doesn't flash. -->
   <script src="page/look-boot.js"></script>
   <script type="module" src="page/app.js"></script>

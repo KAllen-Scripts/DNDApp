@@ -1,0 +1,103 @@
+/* The base of every page: fonts, the colours themes override (:root), boxes and buttons, cards, the login. */
+
+/* Map label fonts (served by the server from open font packages; the creator's labels use them). */
+@font-face { font-family: "IM Fell English"; src: url("/fonts/im-fell-english.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "IM Fell English"; src: url("/fonts/im-fell-english-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Cinzel"; src: url("/fonts/cinzel-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+
+:root {
+  --bg: #f6f1e7;
+  --surface: #fffdf8;
+  --surface-2: #efe7d8;
+  --text: #2a2420;
+  --muted: #7a6f63;
+  --border: #ddd2bf;
+  --accent: #8b2e2e;
+  --accent-text: #fff;
+  --cite: #f1dfc0;
+  --error: #b3261e;
+  --radius: 10px;
+  /* Themes (themes.css) override these too. */
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: var(--font-body);
+  --head-color: var(--text);
+  --bg-art: none;
+  --topbar-bg: transparent;
+  --q-bg: var(--surface-2);
+  --q-text: var(--text);
+  --shadow: none;
+  --base-size: 16px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17140f;
+    --surface: #221d17;
+    --surface-2: #2c261e;
+    --text: #ece3d3;
+    --muted: #a3978a;
+    --border: #3b3328;
+    --accent: #c0574a;
+    --accent-text: #fff;
+    --cite: #4a3a24;
+    --error: #ff8a80;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+html { font-size: var(--base-size); }
+body {
+  background: var(--bg-art), var(--bg);
+  background-attachment: fixed;
+  color: var(--text);
+  font: 1rem/1.5 var(--font-body);
+}
+h1 { font-size: 1.4rem; margin: 0.25rem 0; }
+h1, h2, .who strong, .tabs button, .chat-title { font-family: var(--font-head); color: var(--head-color); }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+.error { color: var(--error); margin: 0; }
+
+input, textarea, select, button { font: inherit; color: inherit; }
+input, textarea, select {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem 0.7rem;
+}
+textarea { resize: vertical; }
+input:focus, textarea:focus, select:focus, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 0.55rem 1rem;
+  cursor: pointer;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+button.ghost { background: transparent; }
+button:disabled { opacity: 0.6; cursor: default; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* ---------- login ---------- */
+.login { min-height: 100%; display: grid; place-items: center; padding: 16px; }
+.login-card { width: 100%; max-width: 360px; padding: 1.75rem; display: grid; gap: 0.9rem; text-align: center; }
+.login-card label { display: grid; gap: 0.3rem; text-align: left; font-weight: 500; }
+.login-card p { margin: 0; }
+.login-icon { width: 56px; height: 56px; margin: 0 auto; }
+.campaign-form { display: grid; gap: 0.9rem; }
+.campaign-form label { display: grid; gap: 0.3rem; text-align: left; font-weight: 500; }
+button.link { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline; font-size: 0.9rem; }

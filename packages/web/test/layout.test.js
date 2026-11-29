@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { withPage, addDm } from './helpers.js';
+import { pageCss } from './css.js';
 
 const NO_3D = { 'dndapp.dice': JSON.stringify({ threeD: false, sound: false }) };
 const lookOf = (look) => ({ 'dndapp.look': JSON.stringify(look) });
@@ -121,7 +122,7 @@ test('beside the map under Look: pick what goes there; its side is greyed out un
 });
 
 test('regression: the bar along the top stays put: every tab has room for its bold name, and its width never depends on the tab', async () => {
-  const css = fs.readFileSync(new URL('../public/styles/style.css', import.meta.url), 'utf8') + fs.readFileSync(new URL('../public/styles/themes.css', import.meta.url), 'utf8');
+  const css = pageCss();
   // Only the panels change width with the tab; the page itself doesn't.
   const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, sel, body]) => [sel.trim(), body]);
   for (const [sel, body] of rules) {
@@ -274,7 +275,7 @@ test('accent colour: your own over any theme, with readable text on it; back to 
 
 test("regression: a long campaign name in the DM's bar is cut short with its tooltip, not spilled under the tabs", async () => {
   // "The Lanterns of Saltreach" wrapped a word a line in a 25 px column and ran under the DM's ten tabs.
-  const css = fs.readFileSync(new URL('../public/styles/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = pageCss().replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = css.split('}').find((r) => r.split('{')[0].trim() === '#campaign-name') ?? '';
   assert.match(rule, /white-space:\s*nowrap/);
   assert.match(rule, /text-overflow:\s*ellipsis/);
@@ -287,7 +288,7 @@ test("regression: a long campaign name in the DM's bar is cut short with its too
 test("regression: the Sessions tab's table scrolls in its own box on a phone instead of pushing the page past the screen's edge", () => {
   // .sessions was a grid with an automatic column, which grew to the table's width, so the table's own scroll box
   // never scrolled and the campaign picker, the table and the upload box ran off the right of a phone.
-  const css = fs.readFileSync(new URL('../public/styles/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = pageCss().replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = css.split('}').find((r) => r.split('{')[0].trim() === '.sessions') ?? '';
   assert.match(rule, /grid-template-columns:\s*minmax\(0,\s*1fr\)/);
 });
@@ -308,8 +309,8 @@ test('regression: in themes with wide capital tabs the top bar keeps to one row,
   assert.deepEqual(fitBar(bar, () => false), []);
   assert.deepEqual([...bar.classList], ['topbar']);
 
-  const css = fs.readFileSync(new URL('../public/styles/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  for (const step of FIT_STEPS) assert.ok(css.includes(`#app-view > .topbar.${step}`), `style.css has the ${step} step`);
+  const css = pageCss().replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const step of FIT_STEPS) assert.ok(css.includes(`#app-view > .topbar.${step}`), `the page's CSS has the ${step} step`);
   assert.match(css, /\.topbar\.fit-wrap \.tabs \{[^}]*flex-wrap:\s*wrap/, 'the last step puts the tabs on two lines, it never hides them');
   // The campaign's name has room of its own before the bar has to step down, so it isn't squeezed to nothing.
   assert.match(css, /#app-view > \.topbar \.who \{ flex: 1 1 8rem; \}/);

@@ -369,7 +369,7 @@ export function pips(path, label, count, max = 20) {
 // ---------- building blocks ----------
 //
 // Every part of the sheet is a block built by one function below. Layouts
-// (further down) arrange the same blocks in different ways, and style.css
+// (further down) arrange the same blocks in different ways, and sheet/sheet.css
 // gives them all the same measurements, so boxes line up in any layout.
 
 const lbl = (text) => h('span', { class: 'lbl' }, text);
@@ -1220,7 +1220,7 @@ async function useItem(g, a, extra = 0) {
 // One layout (the 2026-11 redesign, Option A; docs/spec/sheets.md "Layout"): the header (sheet/header.js)
 // stays at the top; under it the stats (abilities, saves, senses, proficiencies, skills) on the left, and
 // tabs for the rest: Actions, Spells, Inventory, Features, Companions, About. On a narrow sheet (a phone,
-// beside the map) the stats become a tab too and the tab bar sits at the bottom (themes.css).
+// beside the map) the stats become a tab too and the tab bar sits at the bottom (sheet/layout.css).
 
 /** Senses and defences: passive scores worked out, and the player's own notes (darkvision, resistances...). */
 function senses() {
