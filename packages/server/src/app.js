@@ -37,6 +37,8 @@ import { registerWikiOverview } from './routes/wiki-overview.js';
 import { registerWikiTransfer } from './routes/wiki-transfer.js';
 import { registerWikiBoards } from './routes/wiki-boards.js';
 import { registerRecordings } from './routes/recordings.js';
+import { registerModules } from './routes/modules.js';
+import { ModuleError } from '@dndapp/shared/modules.js';
 
 /**
  * Open a Server-Sent Events stream on a request. `stillAllowed`, if given, is
@@ -280,7 +282,7 @@ export function exposureWarnings({ host, publicUrl }) {
 
 const trustProxySetting = (v) => (v === 'true' ? true : v === 'false' || v === 'off' || v === '' ? false : v);
 
-export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, items, itemFinder, merchants, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm = null, random = (sides) => crypto.randomInt(1, sides + 1), logger = true }) {
+export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules = null, items, itemFinder, merchants, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm = null, random = (sides) => crypto.randomInt(1, sides + 1), logger = true }) {
   const app = Fastify({
     logger,
     bodyLimit: SMALL_BODY,
@@ -306,6 +308,8 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
   app.setErrorHandler((err, request, reply) => {
     // Saving a sheet that changed elsewhere: send the current one so the page can reload it.
     if (err instanceof SheetConflictError) return reply.status(409).send({ error: err.message, current: err.current, ...(err.switched && { switched: true }) });
+    // A campaign module that doesn't check out: every problem, so the DM (or the module builder) can fix them.
+    if (err instanceof ModuleError) return reply.status(400).send({ error: `That module has problems: ${err.problems.slice(0, 8).join(' ')}`, problems: err.problems });
     const status =
       err instanceof AuthError ? err.status
       : err instanceof NotFoundError ? 404
@@ -391,7 +395,7 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
     !db.prepare('SELECT 1 FROM attendance WHERE session_id = ?').get(sessionId);
 
   // The routes, by part of the app (routes/). Each takes what it needs from r and adds what later ones use.
-  const r = { db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, items, itemFinder, merchants, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm, random, upload, requireAdmin, access, openLiveStream, forViewer, attended, openSse, publicMessage, DATE };
+  const r = { db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules, items, itemFinder, merchants, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm, random, upload, requireAdmin, access, openLiveStream, forViewer, attended, openSse, publicMessage, DATE };
   registerAccounts(app, r);
   registerCampaign(app, r);
   registerRecordings(app, r);
@@ -406,6 +410,7 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
   registerMerchants(app, r);
   registerMapCreator(app, r);
   registerRests(app, r);
+  registerModules(app, r);
   registerLevelUp(app, r);
   registerCompanions(app, r);
   registerItemActions(app, r);

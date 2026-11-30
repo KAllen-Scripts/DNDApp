@@ -10,8 +10,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // v12 added creatures, v13 rests, v14 items and merchants, v15 campaign_settings, v16 map_assets, v17 map_stamps, v18 wiki_pages, v19 wiki_proposals and wiki_chronicle (all created by schema.sql).
 // v20: players have several characters (character_sheets and character_pictures get a character number; migrateV19).
 // v21 added wiki_boards (created by schema.sql). campaign_ai (2026-11-30) is a new table schema.sql creates, so it
-// needed no new version.
-const SCHEMA_VERSION = 21;
+// needed no new version. v22 added modules, module_data and module_log (created by schema.sql).
+const SCHEMA_VERSION = 22;
 
 /**
  * @param {string} file  path to the SQLite file, or ':memory:'

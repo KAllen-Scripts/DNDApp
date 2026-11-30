@@ -357,7 +357,7 @@ export function createStore({ db, archive, config }) {
           }
         }
         for (const entry of archive.readAll()) {
-          const { campaign, sessions, members, speakers, settings = null, ai = null, glossary, corrections, playerNotes, sheets = [], characterLists = [], maps = [], characters = [], handouts = [], creatures = [], rests = [], items = [], merchants = [], mapAssets = [], mapStamps = [], wiki = [], wikiProposals = [], wikiBoards = [] } = entry;
+          const { campaign, sessions, members, speakers, settings = null, ai = null, glossary, corrections, playerNotes, sheets = [], characterLists = [], maps = [], characters = [], handouts = [], creatures = [], rests = [], items = [], merchants = [], mapAssets = [], mapStamps = [], modules = [], moduleData = [], wiki = [], wikiProposals = [], wikiBoards = [] } = entry;
           if (db.prepare('SELECT 1 FROM campaigns WHERE slug = ?').get(campaign.slug)) continue;
           const cid = Number(
             db
@@ -441,6 +441,11 @@ export function createStore({ db, archive, config }) {
           for (const x of mapAssets.map(normalizeMapAsset)) insAsset.run(x.id, cid, JSON.stringify(x), x.created_at, x.updated_at);
           const insStamp = db.prepare('INSERT OR IGNORE INTO map_stamps (id, campaign_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
           for (const x of mapStamps.map(normalizeMapStamp)) insStamp.run(x.id, cid, JSON.stringify(x), x.created_at, x.updated_at);
+          // Campaign modules and their fields' values (modules/store.js), each as its last line.
+          const insModule = db.prepare('INSERT OR IGNORE INTO modules (id, campaign_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
+          for (const x of modules.filter((m) => m?.id)) insModule.run(String(x.id), cid, JSON.stringify(x), String(x.created_at ?? ''), String(x.updated_at ?? ''));
+          const insModuleData = db.prepare('INSERT OR IGNORE INTO module_data (id, campaign_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
+          for (const x of moduleData.filter((m) => m?.id)) insModuleData.run(String(x.id), cid, JSON.stringify(x), String(x.created_at ?? ''), String(x.updated_at ?? ''));
           const insPage = db.prepare('INSERT OR IGNORE INTO wiki_pages (id, campaign_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
           for (const x of wiki.map(normalizeWikiPage)) insPage.run(x.id, cid, JSON.stringify(x), x.created_at, x.updated_at);
           const insBoard = db.prepare('INSERT OR IGNORE INTO wiki_boards (id, campaign_id, owner, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)');

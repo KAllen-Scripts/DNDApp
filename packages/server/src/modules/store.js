@@ -1,0 +1,361 @@
+/**
+ * Campaign modules (SPEC §6.13, docs/spec/modules.md): the DM's house rules as data (shared/modules.js), kept per
+ * campaign like items (library.js: archive first, the whole module after each change, so every version is kept),
+ * their fields' values (one entry per module in module_data), and what they did (module_log, database only).
+ *
+ * `emit` is the engine: the server calls it at each moment a module can join in at (attacks, a creature going down,
+ * turns, rests, rolls, buttons). It runs the enabled modules' rules in their order, does what any moment can do
+ * itself (messages, rolls, tables, fields) and hands back what only the caller can do (an attack's advantage, a
+ * condition on a token, hit points).
+ */
+import vm from 'node:vm';
+import crypto from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import { createLibrary, isLibraryId } from '../library.js';
+import { BadRequestError, NotFoundError } from '../store.js';
+import { EVENTS, MAX_MODULES, ModuleError, checkModule, fillIn, rollAmount, runModule, tableRow } from '@dndapp/shared/modules.js';
+
+/** What each emit may do at most: actions in all, and how deep a table's `then` may chain. */
+const MAX_ACTIONS_PER_EVENT = 40;
+const MAX_DEPTH = 3;
+/** How long a module's script may run, each time. */
+export const SCRIPT_MS = 50;
+
+/** A module as stored: the checked module plus who made it, from what words, its version and whether it's on. */
+export function normalizeStoredModule(x = {}) {
+  const module = checkModule(x.module ?? {}).module ?? { key: 'module', name: 'Module', summary: '', api: 1, fields: {}, tables: {}, settings: {}, buttons: [], rules: [] };
+  return {
+    id: String(x.id),
+    // The library lists by name.
+    name: module.name,
+    module,
+    enabled: !!x.enabled,
+    order: Number.isFinite(Number(x.order)) ? Number(x.order) : 0,
+    version: Math.max(1, Number(x.version) || 1),
+    source: {
+      made_by: ['dm', 'ai', 'catalogue', 'import'].includes(x.source?.made_by) ? x.source.made_by : 'dm',
+      asked: String(x.source?.asked ?? '').slice(0, 2000),
+      catalogue: x.source?.catalogue ? String(x.source.catalogue).slice(0, 60) : null,
+    },
+    note: String(x.note ?? '').slice(0, 300),
+    paused: x.paused ? String(x.paused).slice(0, 300) : null,
+    created_by: x.created_by ?? null,
+    updated_by: x.updated_by ?? x.created_by ?? null,
+    created_at: String(x.created_at ?? ''),
+    updated_at: String(x.updated_at ?? x.created_at ?? ''),
+    removed: !!x.removed,
+  };
+}
+
+const normalizeData = (x = {}) => ({
+  id: String(x.id),
+  name: '',
+  values: x.values && typeof x.values === 'object' && !Array.isArray(x.values) ? x.values : {},
+  created_at: String(x.created_at ?? ''),
+  updated_at: String(x.updated_at ?? x.created_at ?? ''),
+  removed: false,
+});
+
+/** A field's value made to fit its type (and its most, for a counter). */
+export function fitValue(field, v) {
+  switch (field.type) {
+    case 'check': return !!v;
+    case 'text': return String(v ?? '').slice(0, 500);
+    case 'list': return (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).map((x) => String(x).slice(0, 300)).slice(-50);
+    default: {
+      const n = Math.round(Number(v) || 0);
+      const top = field.max ?? Infinity;
+      return Math.max(field.type === 'counter' ? 0 : -9999, Math.min(top, n));
+    }
+  }
+}
+
+/**
+ * Run a module's script: `code` is a function body given `facts` (a copy) and `roll(dice)` (a total), returning
+ * a value (a condition) or actions (an action: { "message": { "text": … } } or a list of them). Runs in its own
+ * context with a time limit, so a loop can't hang the server; anything it returns is copied out as plain JSON.
+ */
+export function runScript(code, facts, { random = (sides) => crypto.randomInt(1, sides + 1), timeout = SCRIPT_MS } = {}) {
+  const sandbox = {
+    facts: JSON.parse(JSON.stringify(facts ?? {})),
+    roll: (dice) => rollAmount(String(dice), random).total,
+  };
+  const out = vm.runInNewContext(`(function (facts, roll) {\n${code}\n})(facts, roll)`, sandbox, { timeout, filename: 'module-script.js' });
+  return out === undefined ? undefined : JSON.parse(JSON.stringify(out));
+}
+
+export function createModules({ db, archive, store, rolls, random = (sides) => crypto.randomInt(1, sides + 1) }) {
+  const events = new EventEmitter();
+  events.setMaxListeners(0);
+  const lib = createLibrary({ db, archive, store, folder: 'modules', normalize: normalizeStoredModule, noun: 'module', max: MAX_MODULES });
+  const dataLib = createLibrary({ db, archive, store, folder: 'module_data', normalize: normalizeData, noun: 'module data', max: 100_000 });
+
+  const slugOf = (cid) => store.getCampaign(cid).slug;
+  const sorted = (list) => [...list].sort((a, b) => a.order - b.order || a.created_at.localeCompare(b.created_at));
+
+  /** A module's field values: { key: { field: value } } (key: "c" for the campaign, "u:<user>" a character, "t:<map>:<token>" a creature). */
+  const valuesOf = (cid, id) => {
+    try {
+      return dataLib.get(cid, id).values;
+    } catch {
+      return {};
+    }
+  };
+  const writeValues = (cid, id, values) => {
+    const now = new Date().toISOString();
+    let created = now;
+    try { created = dataLib.get(cid, id).created_at; } catch { /* first values */ }
+    dataLib.write(cid, { id, values, created_at: created, updated_at: now });
+    events.emit('data', { campaign_id: cid, module_id: id });
+  };
+
+  /** A field's value for one key, or its start. */
+  const fieldValue = (mod, values, key, f) => {
+    const field = mod.module.fields[f];
+    const v = values[key]?.[f];
+    return v === undefined ? fitValue(field, field.start) : fitValue(field, v);
+  };
+  /** Which fields a key holds: the campaign's; a character's (and creature fields, on their token); a creature's. */
+  const kindsFor = (key) => (key === 'c' ? ['campaign'] : String(key).startsWith('u:') ? ['character', 'creature'] : ['creature']);
+  const fieldsFor = (mod, values, key) => Object.fromEntries(
+    Object.entries(mod.module.fields).filter(([, fd]) => kindsFor(key).includes(fd.on)).map(([f]) => [f, fieldValue(mod, values, key, f)]),
+  );
+
+  const log = (cid, moduleId, entry) => {
+    db.prepare('INSERT INTO module_log (campaign_id, module_id, at, data) VALUES (?, ?, ?, ?)').run(cid, moduleId, new Date().toISOString(), JSON.stringify(entry));
+  };
+
+  const modules = {
+    events,
+
+    list: (cid) => sorted(lib.list(cid)),
+    enabled: (cid) => sorted(lib.list(cid).filter((m) => m.enabled && !m.paused)),
+    get: (cid, id) => lib.get(cid, id),
+    valuesOf,
+    fieldValue,
+    fieldsFor,
+    kindsFor,
+
+    /** Add a module (off until the DM switches it on). raw: the module's JSON. Throws ModuleError with its problems. */
+    create(cid, raw, { by, source = {} }) {
+      const { module, problems } = checkModule(raw);
+      if (problems.length) throw new ModuleError(problems);
+      const all = lib.list(cid);
+      return lib.create(cid, { module, enabled: false, order: all.length ? Math.max(...all.map((m) => m.order)) + 1 : 0, version: 1, source, updated_by: by }, { by });
+    },
+
+    /**
+     * Change a module: { module (a new version of its JSON), enabled, order, settings ({ key: value }: the DM's
+     * choices), note }. A new version keeps the DM's setting values where the setting is still there.
+     */
+    update(cid, id, { module: raw, enabled, order, settings, note, source }, { by }) {
+      const old = lib.get(cid, id);
+      const next = { updated_by: by };
+      if (raw !== undefined) {
+        const { module, problems } = checkModule(raw);
+        if (problems.length) throw new ModuleError(problems);
+        for (const [k, s] of Object.entries(module.settings)) {
+          const was = old.module.settings[k];
+          if (was && was.type === s.type && (s.type !== 'choice' || s.options.includes(was.value))) s.value = was.value;
+        }
+        Object.assign(next, { module, version: old.version + 1, paused: null });
+        if (source) next.source = { ...old.source, ...source };
+      }
+      if (settings && typeof settings === 'object') {
+        const mod = structuredClone(next.module ?? old.module);
+        for (const [k, v] of Object.entries(settings)) {
+          const s = mod.settings[k];
+          if (!s) throw new BadRequestError(`This module has no setting "${k}".`);
+          if (s.type === 'check') s.value = !!v;
+          else if (s.type === 'number') s.value = Number(v) || 0;
+          else if (s.type === 'choice') {
+            if (!s.options.includes(v)) throw new BadRequestError(`${s.label}: pick one of ${s.options.join(', ')}.`);
+            s.value = v;
+          } else s.value = String(v ?? '').slice(0, 200);
+        }
+        next.module = mod;
+      }
+      if (enabled !== undefined) Object.assign(next, { enabled: !!enabled, ...(enabled && { paused: null }) });
+      if (order !== undefined) next.order = Number(order) || 0;
+      if (note !== undefined) next.note = String(note ?? '').slice(0, 300);
+      return lib.update(cid, id, next);
+    },
+
+    remove: (cid, id) => lib.remove(cid, id),
+
+    /** Every version kept (from the archive): [{ version, updated_at, updated_by, name, made_by, asked, module }], newest first. */
+    history(cid, id) {
+      lib.get(cid, id);
+      const out = new Map();
+      for (const line of archive.libraryLines(slugOf(cid), 'modules', id)) {
+        const m = normalizeStoredModule(line);
+        out.set(m.version, { version: m.version, updated_at: m.updated_at, updated_by: m.updated_by, name: m.module.name, made_by: m.source.made_by, asked: m.source.asked, module: m.module });
+      }
+      return [...out.values()].reverse();
+    },
+
+    /** Go back to an earlier version (as a new version, so going back can be undone too). */
+    revert(cid, id, version, { by }) {
+      const v = modules.history(cid, id).find((h) => h.version === Number(version));
+      if (!v) throw new NotFoundError('No such version');
+      return modules.update(cid, id, { module: v.module, note: `Back to version ${v.version}` }, { by });
+    },
+
+    /** Pause a module that went wrong (its script failed or it hit a limit): it stays off until the DM switches it on. */
+    pause(cid, id, why) {
+      try {
+        const m = lib.get(cid, id);
+        lib.write(cid, { ...m, paused: why, updated_at: new Date().toISOString() });
+        events.emit('message', { campaign_id: cid, module: m.module.name, text: `Paused: ${why}`, to: 'dm', user_id: null });
+      } catch { /* gone */ }
+    },
+
+    /** Set a field (the DM, or a player on their own character when the field lets them). */
+    setField(cid, id, key, field, value) {
+      const m = lib.get(cid, id);
+      const f = m.module.fields[field];
+      if (!f) throw new NotFoundError('No such field');
+      const values = structuredClone(valuesOf(cid, id));
+      values[key] = { ...(values[key] ?? {}), [field]: fitValue(f, value) };
+      writeValues(cid, id, values);
+      return values[key][field];
+    },
+
+    /** What modules did lately (the DM's log): [{ id, module_id, at, ...entry }], newest first. */
+    log(cid, { limit = 100, moduleId = null } = {}) {
+      const rows = moduleId
+        ? db.prepare('SELECT * FROM module_log WHERE campaign_id = ? AND module_id = ? ORDER BY id DESC LIMIT ?').all(cid, moduleId, limit)
+        : db.prepare('SELECT * FROM module_log WHERE campaign_id = ? ORDER BY id DESC LIMIT ?').all(cid, limit);
+      return rows.map((r) => ({ id: r.id, module_id: r.module_id, at: r.at, ...JSON.parse(r.data) }));
+    },
+
+    /** Run one module that isn't saved (the DM trying it, the module builder's examples): nothing is kept or sent. */
+    tryWith: (cid, mod, event, facts, { button = null } = {}) => modules.emit(cid, event, facts, { list: [mod], dry: true, button: button ? { module: mod.id, id: button } : null }),
+
+    /**
+     * Run the enabled modules at one moment. facts: what the moment knows (shared/modules.js FACTS); each
+     * creature in it ({ attacker, target, creature }) carries `key` (whose fields: "u:<user>" or
+     * "t:<map>:<token>"), `user_id` (its player, for "owner") and `name`. opts: { by (who caused it, a user id),
+     * button (button.pressed: { module, id }), only (one module's id: a button's), dry (try it: nothing is kept
+     * or sent) }.
+     * Returns { actions: what the caller must do ([{ kind, who?, ..., module, name }]), notes: what happened, in
+     * words, for the caller to show where it fits (an attack's card), problems }.
+     */
+    emit(cid, event, facts, opts = {}) {
+      if (!EVENTS[event]) throw new Error(`Unknown module event: ${event}`);
+      const list = opts.list ?? (opts.only ? [lib.get(cid, opts.only)].filter((m) => m.enabled && !m.paused) : modules.enabled(cid));
+      const out = { actions: [], notes: [], problems: [], messages: [] };
+      if (!list.length) return out;
+      let budget = MAX_ACTIONS_PER_EVENT;
+      for (const m of list) {
+        const values = valuesOf(cid, m.id);
+        const changed = { values: null };
+        const f = withFields(m, values, facts);
+        let run;
+        try {
+          run = runModule(m.module, event, { facts: f, random, runScript: (code, fx) => runScript(code, fx, { random }), button: opts.button?.module === m.id ? opts.button.id : null });
+        } catch (err) {
+          out.problems.push(`${m.module.name}: ${err.message}`);
+          if (!opts.dry) modules.pause(cid, m.id, `its rules failed at ${event}: ${err.message}`);
+          continue;
+        }
+        if (run.problems.length) {
+          out.problems.push(...run.problems.map((p) => `${m.module.name}: ${p}`));
+          if (!opts.dry && run.problems.some((p) => /script/.test(p))) modules.pause(cid, m.id, run.problems.find((p) => /script/.test(p)));
+        }
+        const apply = (actions, depth, fx) => {
+          for (const a of actions) {
+            if (budget-- <= 0) {
+              out.problems.push(`${m.module.name}: more than ${MAX_ACTIONS_PER_EVENT} actions at once; the rest were skipped.`);
+              if (!opts.dry) modules.pause(cid, m.id, `it tried more than ${MAX_ACTIONS_PER_EVENT} actions at once at ${event}`);
+              return;
+            }
+            const who = a.who ? fx[a.who] : null;
+            const tag = { module: m.id, name: m.module.name };
+            switch (a.kind) {
+              case 'message':
+                say(a.text, a.to, who ?? firstCreature(event, fx), tag);
+                break;
+              case 'roll': {
+                const r = rollFor(a.dice, a.label || m.module.name, a.to, who ?? firstCreature(event, fx));
+                say(`${a.label || 'Rolled'}: ${r.total}`, a.to, who ?? firstCreature(event, fx), tag, { quiet: true });
+                break;
+              }
+              case 'roll_table': {
+                const table = m.module.tables[a.table];
+                if (!table) break;
+                const r = rollFor(table.dice, `${table.label}${who?.name ? ` (${who.name})` : ''}`, a.to, who);
+                const row = tableRow(table, r.total);
+                const rowFacts = { ...fx, table: { label: table.label, total: r.total, text: row.text } };
+                const said = fillIn(row.text, rowFacts);
+                say(`${table.label}${who?.name ? ` for ${who.name}` : ''} (${r.total}): ${said}`, a.to, who, tag);
+                if (row.then?.length && depth < MAX_DEPTH) {
+                  apply(row.then.map((x) => ({ kind: Object.keys(x)[0], ...x[Object.keys(x)[0]], module: m.module.key })).map((x) => ({ ...x, text: x.text ? fillIn(x.text, rowFacts) : x.text })), depth + 1, rowFacts);
+                }
+                break;
+              }
+              case 'set_field': case 'add_field': {
+                const field = m.module.fields[a.field];
+                if (!field) break;
+                const key = field.on === 'campaign' ? 'c' : who?.key;
+                // A character's field only goes on a player character (not an enemy the rule also fires for).
+                if (!key || !kindsFor(key).includes(field.on)) break;
+                changed.values ??= structuredClone(values);
+                const now = fieldValue(m, changed.values, key, a.field);
+                let next;
+                if (a.kind === 'set_field') next = typeof a.value === 'string' ? fillIn(a.value, fx) : a.value;
+                else if (field.type === 'list') next = [...now, typeof a.amount === 'string' && !/\d*d\d/.test(a.amount) ? fillIn(a.amount, fx) : String(a.amount)];
+                else next = Number(now) + rollAmount(a.amount, random).total;
+                if (field.type === 'list' && a.kind === 'set_field' && !Array.isArray(next)) next = [...now, String(next ?? '')];
+                changed.values[key] = { ...(changed.values[key] ?? {}), [a.field]: fitValue(field, next) };
+                out.notes.push({ ...tag, text: `${field.label}${who?.name ? ` (${who.name})` : ''}: ${fmt(changed.values[key][a.field])}` });
+                break;
+              }
+              default:
+                // An attack's advantage, a condition, hit points: the caller does these.
+                out.actions.push({ ...a, ...tag });
+            }
+            if (!opts.dry) log(cid, m.id, { event, kind: a.kind, who: who?.name ?? null, text: a.text ?? a.reason ?? a.label ?? a.condition ?? a.field ?? '' });
+          }
+        };
+        apply(run.actions, 0, f);
+        if (changed.values && !opts.dry) writeValues(cid, m.id, changed.values);
+      }
+      return out;
+
+      function say(textOut, to, who, tag, { quiet = false } = {}) {
+        out.notes.push({ ...tag, text: textOut, to });
+        if (quiet || opts.dry) return;
+        out.messages.push({ ...tag, text: textOut, to });
+        events.emit('message', { campaign_id: cid, module: tag.name, text: textOut, to, user_id: to === 'owner' ? who?.user_id ?? null : null });
+      }
+      function rollFor(dice, label, to, who) {
+        if (opts.dry || !rolls) return rollAmount(dice, random);
+        // A roll in the table's log: everyone's, or the DM's (and its player's) for dm and owner.
+        const user = (to === 'owner' ? who?.user_id : null) ?? opts.by ?? null;
+        if (user == null) return rollAmount(dice, random);
+        if (typeof dice === 'number' || /^-?\d+$/.test(String(dice))) return { total: Number(dice), result: null };
+        const r = rolls.roll(cid, user, { notation: String(dice), label: label.slice(0, 120), visibility: to === 'table' ? 'party' : 'dm' });
+        return { total: r.total, result: r };
+      }
+    },
+  };
+
+  /** The facts as one module sees them: its fields on each creature, its campaign fields. */
+  function withFields(m, values, facts) {
+    const f = { ...facts };
+    for (const who of ['attacker', 'target', 'creature']) {
+      if (f[who]) f[who] = { ...f[who], fields: f[who].key ? fieldsFor(m, values, f[who].key) : {} };
+    }
+    if (f.combat?.turn) f.combat = { ...f.combat, turn: { ...f.combat.turn, fields: f.combat.turn.key ? fieldsFor(m, values, f.combat.turn.key) : {} } };
+    f.campaign = fieldsFor(m, values, 'c');
+    return f;
+  }
+
+  return modules;
+}
+
+const firstCreature = (event, facts) => facts[EVENTS[event].who[0]] ?? null;
+const fmt = (v) => (Array.isArray(v) ? v.at(-1) ?? '' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v));
+
+export { isLibraryId as isModuleId };

@@ -1,0 +1,328 @@
+/**
+ * Campaign modules (SPEC §6.13, docs/spec/modules.md): the format and its checker, the rules engine, the store
+ * (versions, values, the archive), and the moments they run at (attacks, turns, rests, rolls, buttons).
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { setup, createFakeLLM, fakeEmbedder, terrain } from './helpers.js';
+import { createContext } from '../src/context.js';
+import { checkModule, evaluate, runModule, fillIn, describeModule } from '@dndapp/shared/modules.js';
+import { CATALOGUE, catalogueEntry } from '@dndapp/shared/module-catalogue.js';
+import { runScript } from '../src/modules/store.js';
+
+const readOut = { readable: true, kind: 'battle', name: 'Cave', description: '', grid: { visible: true, columns: 20, rows: 14 }, scale: { distance: null, unit: null, per: null }, notes: '' };
+
+/** Dice the tests decide: each roll takes the next number (then 10s). */
+function scripted() {
+  const queue = [];
+  return { random: (sides) => Math.min(sides, queue.length ? queue.shift() : 10), next: (...n) => queue.push(...n) };
+}
+
+/** A campaign with a shown map, and helpers to add modules and tokens. */
+async function table() {
+  const dice = scripted();
+  const t = await setup({ llm: createFakeLLM({ structured: async () => readOut }), random: dice.random });
+  const png = await terrain(700, 490, { size: 35 });
+  const id = (await t.request('POST', `/campaigns/${t.campaign.id}/maps`, { body: { read: true, filename: 'cave.png', data: png.toString('base64') } })).json().id;
+  while (t.maps.get(t.campaign.id, id).reading.status === 'pending') await new Promise((r) => setTimeout(r, 10));
+  const base = `/campaigns/${t.campaign.id}/maps/${id}`;
+  await t.request('PATCH', base, { body: { shown: true, grid: { size: 35, x: 0, y: 0 }, scale: { distance: 5, unit: 'ft', per: 'square' } } });
+  const add = async (body) => (await t.request('POST', `${base}/tokens`, { body })).json().token;
+  const mods = `/campaigns/${t.campaign.id}/modules`;
+  const module = async (mod, { on = true } = {}) => {
+    const res = await t.request('POST', mods, { body: { module: mod } });
+    assert.equal(res.statusCode, 201, res.body);
+    if (on) assert.equal((await t.request('PATCH', `${mods}/${res.json().id}`, { body: { enabled: true } })).statusCode, 200);
+    return res.json();
+  };
+  const sheet = async (who, changes) => {
+    const got = (await t.request('GET', `/campaigns/${t.campaign.id}/sheet`, { as: who.token })).json();
+    const r = await t.request('PUT', `/campaigns/${t.campaign.id}/sheet`, { as: who.token, body: { sheet: { ...got.sheet, ...changes }, version: got.version } });
+    assert.equal(r.statusCode, 200, r.body);
+  };
+  return { t, dice, id, base, add, mods, module, sheet };
+}
+
+const RAPIER = { name: 'Rapier', qty: 1, equipped: 1, proficient: true, kind: 'weapon', weapon: { damage: '1d8 piercing', ability: 'finesse', category: 'martial', properties: ['finesse'] } };
+
+test('the catalogue: every module passes the checker and says what it does in words', () => {
+  const keys = new Set();
+  for (const c of CATALOGUE) {
+    const { module, problems } = checkModule(c.module);
+    assert.deepEqual(problems, [], c.module.key);
+    assert.ok(describeModule(module).length > 0);
+    assert.ok(c.inspired_by, `${c.module.key} credits its idea`);
+    assert.ok(!keys.has(c.module.key));
+    keys.add(c.module.key);
+  }
+  assert.equal(catalogueEntry('flanking').module.name, 'Flanking');
+  assert.equal(catalogueEntry('nope'), null);
+});
+
+test('the checker turns away what the engine can’t do, and says why', () => {
+  const bad = checkModule({
+    key: 'bad', name: 'Bad', summary: '',
+    rules: [
+      { when: 'lunch.time', do: [{ message: { text: 'hi' } }] },
+      { when: 'turn.start', do: [{ advantage: { reason: 'too late' } }] },
+      { when: 'rest.long', do: [{ roll_table: { table: 'missing' } }] },
+      { when: 'attack.before', do: [{ explode: {} }] },
+    ],
+  });
+  assert.ok(bad.problems.length >= 4, 'it cleans what it can and lists every problem');
+  const all = bad.problems.join('\n');
+  assert.match(all, /lunch\.time/);
+  assert.match(all, /advantage/);
+  assert.match(all, /missing/);
+  assert.match(all, /explode/);
+  assert.ok(checkModule('not a module').problems.length);
+});
+
+test('conditions: all, any, not, comparisons, settings and fill-ins', () => {
+  const facts = { target: { hp: 3, hp_max: 10, conditions: ['prone'], name: 'Goblin' }, attack: { melee: true } };
+  const ctx = { facts: { ...facts, settings: { who: 'everyone' } } };
+  assert.equal(evaluate({ all: [{ var: 'attack.melee' }, { lt: [{ var: 'target.hp' }, 5] }] }, ctx), true);
+  assert.equal(evaluate({ any: [{ var: 'attack.ranged' }, { has: [{ var: 'target.conditions' }, 'stunned'] }] }, ctx), false);
+  assert.equal(evaluate({ not: { has: [{ var: 'target.conditions' }, 'stunned'] } }, ctx), true);
+  assert.equal(evaluate({ in: ['prone', { var: 'target.conditions' }] }, ctx), true);
+  assert.equal(evaluate({ eq: [{ setting: 'who' }, 'everyone'] }, ctx), true);
+  assert.equal(fillIn('{target.name} has {target.hp} left', facts), 'Goblin has 3 left');
+  // A rule with no `if` always runs; one whose `if` fails doesn't.
+  const mod = checkModule({ key: 'm', name: 'M', rules: [{ when: 'rest.long', do: [{ message: { text: 'rested' } }] }, { when: 'rest.long', if: { var: 'creature.down' }, do: [{ message: { text: 'no' } }] }] }).module;
+  const run = runModule(mod, 'rest.long', { facts: { creature: { name: 'A', down: false } } });
+  assert.deepEqual(run.actions.map((a) => a.text), ['rested']);
+});
+
+test('scripts: return more actions; a script that runs forever is stopped, and its module paused', async () => {
+  assert.deepEqual(runScript('return { message: { text: "hi " + facts.n } };', { n: 2 }), { message: { text: 'hi 2' } });
+  assert.throws(() => runScript('while (true) {}', {}), /time|timed out/i);
+
+  const { t, module, mods } = await table();
+  try {
+    const m = await module({ key: 'forever', name: 'Forever', rules: [{ when: 'rest.long', do: [{ script: 'while (true) {}' }] }] });
+    const res = await t.request('POST', `/campaigns/${t.campaign.id}/rests`, { body: { kind: 'long' } });
+    assert.equal(res.statusCode, 201, res.body);
+    const now = (await t.request('GET', `${mods}/${m.id}`)).json();
+    assert.ok(now.paused, 'paused after its script ran too long');
+    assert.equal(now.enabled, true, 'still switched on: the DM sees it paused and why');
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('only the DM adds and changes modules; a new one starts switched off; players see enabled ones in words', async () => {
+  const { t, mods } = await table();
+  try {
+    const mod = catalogueEntry('morale').module;
+    assert.equal((await t.request('POST', mods, { as: t.sam.token, body: { module: mod } })).statusCode, 403);
+    const bad = await t.request('POST', mods, { body: { module: { key: 'x', name: 'X', rules: [{ when: 'nope', do: [] }] } } });
+    assert.equal(bad.statusCode, 400);
+    assert.ok(bad.json().problems.length);
+
+    const made = await t.request('POST', `${mods}/install`, { body: { key: 'morale' } });
+    assert.equal(made.statusCode, 201, made.body);
+    assert.equal(made.json().enabled, false);
+    assert.equal(made.json().source.made_by, 'catalogue');
+    assert.deepEqual((await t.request('GET', mods, { as: t.sam.token })).json().modules, []);
+    const cat = (await t.request('GET', `${mods}/catalogue`)).json().catalogue;
+    assert.equal(cat.find((c) => c.key === 'morale').installed, true);
+
+    await t.request('PATCH', `${mods}/${made.json().id}`, { body: { enabled: true } });
+    const seen = (await t.request('GET', mods, { as: t.sam.token })).json().modules;
+    assert.deepEqual(seen.map((m) => m.name), ['Morale']);
+    assert.equal(seen[0].module, undefined, 'players get the words, not the rules');
+    assert.equal((await t.request('PATCH', `${mods}/${made.json().id}`, { as: t.sam.token, body: { enabled: false } })).statusCode, 403);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('versions: a change is a new version, settings carry over, the DM can go back; all restored from the archive', async () => {
+  const { t, mods } = await table();
+  try {
+    const made = (await t.request('POST', `${mods}/install`, { body: { key: 'flanking' } })).json();
+    const url = `${mods}/${made.id}`;
+    assert.equal((await t.request('PATCH', url, { body: { settings: { bonus: '+2 to hit' } } })).json().module.settings.bonus.value, '+2 to hit');
+    const changed = { ...made.module, name: 'Flanking (ours)' };
+    const v = (await t.request('PATCH', url, { body: { module: changed, note: 'renamed' } })).json();
+    assert.equal(v.module.name, 'Flanking (ours)');
+    assert.equal(v.module.settings.bonus.value, '+2 to hit', 'the DM’s setting is kept through a new version');
+    const history = (await t.request('GET', `${url}/history`)).json().versions;
+    assert.ok(history.length >= 2);
+    assert.ok(history[0].lines.length);
+    const back = (await t.request('POST', `${url}/revert`, { body: { version: 1 } })).json();
+    assert.equal(back.module.name, 'Flanking');
+    assert.ok(back.version > v.version, 'going back is a new version too');
+    const file = await t.request('GET', `${url}/export`);
+    assert.equal(file.json().key, 'flanking');
+
+    // A field value, then the database rebuilt from the archive.
+    const hero = (await t.request('POST', `${mods}/install`, { body: { key: 'hero_points' } })).json();
+    await t.request('PATCH', `${mods}/${hero.id}`, { body: { enabled: true } });
+    assert.equal((await t.request('PATCH', `${mods}/${hero.id}/fields`, { body: { key: `u:${t.sam.id}`, field: 'hero_points', value: 3 } })).json().value, 3);
+    const ctx = await createContext({ config: t.config, paths: { ...t.paths, db: path.join(t.dir, 'restored.sqlite') }, llm: createFakeLLM(), embedder: fakeEmbedder, log: { error() {} } });
+    try {
+      const cid = ctx.db.prepare('SELECT id FROM campaigns WHERE slug = ?').get(t.campaign.slug).id;
+      const list = ctx.modules.list(cid);
+      assert.deepEqual(list.map((m) => m.module.name).sort(), ['Flanking', 'Hero points']);
+      const h = list.find((m) => m.module.key === 'hero_points');
+      assert.equal(h.enabled, true);
+      assert.equal(ctx.modules.valuesOf(cid, h.id)[`u:${t.sam.id}`].hero_points, 3);
+    } finally {
+      ctx.jobs.stop();
+      ctx.db.close();
+    }
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('attacks: flanking gives advantage, extra damage on a hit, a module can stop an attack, and a crit rolls on a table', async () => {
+  const { t, dice, id, base, add, module, sheet } = await table();
+  try {
+    await sheet(t.sam, { classes: [{ name: 'Fighter', subclass: '', level: 1 }], abilities: { str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 10 }, inventory: [RAPIER] });
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5, hp: { current: 30, max: 30 }, stats: { text: '**Goblin**\n**Armor Class** 12' } });
+    const acts = (await t.request('GET', `${base}/tokens/${thorin.id}/actions?target=${goblin.id}`, { as: t.sam.token })).json();
+    const rapier = acts.actions.find((x) => x.name === 'Rapier');
+    const attack = (body = {}) => t.request('POST', `${base}/attack`, { as: t.sam.token, body: { attacker: thorin.id, action: rapier.id, target: goblin.id, ...body } });
+
+    await module(catalogueEntry('flanking').module);
+    await module({ key: 'blessed_blades', name: 'Blessed blades', rules: [{ when: 'attack.before', if: { var: 'attack.melee' }, do: [{ add_damage: { dice: '1d4', type: 'radiant', reason: 'Blessed blade' } }] }] });
+
+    // Not flanked yet: a normal roll. d20 15 hits; 1d8 4 + 3 and the module's 1d4 2.
+    dice.next(15, 4, 2);
+    const first = await attack();
+    assert.equal(first.statusCode, 200, first.body);
+    let card = first.json().attack;
+    assert.equal(card.targets[0].hit, true);
+    assert.equal(card.targets[0].amount, 9);
+    assert.equal(card.targets[0].attack.mode, 'normal');
+    assert.deepEqual(card.action.riders, ['Blessed blade']);
+
+    // Lyra stands across the goblin from Thorin: flanking, so advantage (two d20s).
+    await add({ kind: 'pc', name: 'Lyra', user_id: t.alex.id, x: 122.5, y: 52.5 });
+    dice.next(3, 16, 4, 2);
+    const res = await attack();
+    assert.equal(res.statusCode, 200, res.body);
+    card = res.json().attack;
+    assert.equal(card.targets[0].attack.mode, 'advantage');
+    assert.deepEqual(card.targets[0].attack.d20, [3, 16]);
+    assert.equal(card.targets[0].hit, true, 'the higher d20 of two');
+    assert.ok(card.targets[0].notes.some((n) => /Flanking: advantage/.test(n)), JSON.stringify(card.targets[0].notes));
+
+    // A module that forbids attacking someone who is prone stops the attack with its reason.
+    await module({ key: 'mercy', name: 'Mercy', rules: [{ when: 'attack.before', if: { has: [{ var: 'target.conditions' }, 'prone'] }, do: [{ cancel: { reason: 'no kicking them while they’re down' } }] }] });
+    await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { conditions: ['prone'] } });
+    const stopped = await attack();
+    assert.equal(stopped.statusCode, 400);
+    assert.match(stopped.json().error, /no kicking them/);
+    await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { conditions: [] } });
+
+    // A critical hit with a table whose every row knocks the target prone.
+    await module({ key: 'crits', name: 'Crits', tables: { c: { label: 'Crit', dice: '1d4', rows: [{ range: [1, 4], text: '{target.name} goes flying', then: [{ add_condition: { who: 'target', condition: 'prone' } }] }] } }, rules: [{ when: 'attack.after', if: { var: 'result.critical' }, do: [{ roll_table: { table: 'c', who: 'target', to: 'table' } }] }] });
+    await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { x: 87.5, y: 87.5 } }); // not flanked now
+    dice.next(20, 4, 4, 2, 2);
+    card = (await attack()).json().attack;
+    assert.equal(card.targets[0].hit, true);
+    assert.ok(card.targets[0].notes.some((n) => /Goblin goes flying/.test(n)), JSON.stringify(card.targets[0].notes));
+    const after = t.maps.get(t.campaign.id, id).tokens.find((x) => x.id === goblin.id);
+    assert.ok(after.conditions.includes('prone'));
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('turns: a module hurts a creature at the start of its turn, and it is in the turn’s notes', async () => {
+  const { t, id, base, add, module } = await table();
+  try {
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5, hp: { current: 10, max: 10 } });
+    await module({ key: 'bleed', name: 'Bleeding', rules: [{ when: 'turn.start', if: { eq: [{ var: 'creature.kind' }, 'enemy'] }, do: [{ change_hp: { who: 'creature', amount: 3 } }, { message: { text: '{creature.name} bleeds.', to: 'table' } }] }] });
+    const fight = (body) => t.request('POST', `${base}/combat`, { body });
+    await fight({ action: 'start' });
+    await fight({ action: 'set', id: goblin.id, init: 12 });
+    const res = (await fight({ action: 'next' })).json();
+    assert.ok(res.notes.some((n) => /Goblin bleeds/.test(n)), JSON.stringify(res.notes));
+    assert.ok(res.notes.some((n) => /takes 3/.test(n)));
+    assert.equal(t.maps.get(t.campaign.id, id).tokens.find((x) => x.id === goblin.id).hp.current, 7);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('buttons and fields: a player spends their own hero point, can’t press the DM’s button, and sees only what they may', async () => {
+  const { t, mods, sheet } = await table();
+  try {
+    await sheet(t.sam, { name: 'Thorin' });
+    const hero = (await t.request('POST', `${mods}/install`, { body: { key: 'hero_points' } })).json();
+    await t.request('PATCH', `${mods}/${hero.id}`, { body: { enabled: true } });
+    const url = `${mods}/${hero.id}`;
+
+    // Thorin starts with 1. Spending it rolls a d6 for the table; then he has none.
+    const spent = await t.request('POST', `${url}/buttons/spend`, { as: t.sam.token, body: {} });
+    assert.equal(spent.statusCode, 200, spent.body);
+    assert.ok(spent.json().notes.some((n) => /Thorin’s hero point: \d/.test(n)), JSON.stringify(spent.json()));
+    assert.equal(t.modules.valuesOf(t.campaign.id, hero.id)[`u:${t.sam.id}`].hero_points, 0);
+    const none = (await t.request('POST', `${url}/buttons/spend`, { as: t.sam.token, body: {} })).json();
+    assert.ok(none.notes.some((n) => /no hero points left/.test(n)));
+
+    // The DM's button is the DM's; the DM gives one to Thorin.
+    assert.equal((await t.request('POST', `${url}/buttons/give`, { as: t.sam.token, body: {} })).statusCode, 403);
+    assert.equal((await t.request('POST', `${url}/buttons/give`, { body: { user_id: t.sam.id } })).statusCode, 200);
+    assert.equal(t.modules.valuesOf(t.campaign.id, hero.id)[`u:${t.sam.id}`].hero_points, 1);
+
+    // Hero points are seen by their owner only (and the DM); a player can't set them by hand.
+    const samSees = (await t.request('GET', `/campaigns/${t.campaign.id}/module-fields`, { as: t.sam.token })).json();
+    assert.equal(samSees.modules[0].values[`u:${t.sam.id}`].hero_points, 1);
+    const alexSees = (await t.request('GET', `/campaigns/${t.campaign.id}/module-fields`, { as: t.alex.token })).json();
+    assert.equal(alexSees.modules[0].values[`u:${t.sam.id}`], undefined);
+    assert.equal((await t.request('PATCH', `${url}/fields`, { as: t.sam.token, body: { key: `u:${t.sam.id}`, field: 'hero_points', value: 5 } })).statusCode, 403);
+    // Counters stay within their maximum.
+    assert.equal((await t.request('PATCH', `${url}/fields`, { body: { key: `u:${t.sam.id}`, field: 'hero_points', value: 99 } })).json().value, 5);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('rests and rolls: a long rest tops up a field; a roll the party sees runs roll.made', async () => {
+  const { t, mods, module } = await table();
+  try {
+    const m = await module({ key: 'grit', name: 'Grit', fields: { grit: { on: 'character', type: 'counter', label: 'Grit', max: 3, start: 0, see: 'party' } }, rules: [{ when: 'rest.long', do: [{ add_field: { field: 'grit', who: 'creature', amount: 2 } }] }] });
+    assert.equal((await t.request('POST', `/campaigns/${t.campaign.id}/rests`, { body: { kind: 'long' } })).statusCode, 201);
+    const values = t.modules.valuesOf(t.campaign.id, m.id);
+    assert.equal(values[`u:${t.sam.id}`].grit, 2);
+    assert.equal(values[`u:${t.alex.id}`].grit, 2);
+
+    const said = [];
+    t.modules.events.on('message', (e) => said.push(e));
+    await module({ key: 'cheer', name: 'Cheer', rules: [{ when: 'roll.made', if: { gte: [{ var: 'roll.total' }, 1] }, do: [{ message: { text: '{creature.name} rolled {roll.total}', to: 'table' } }] }] });
+    assert.equal((await t.request('POST', `/campaigns/${t.campaign.id}/roll`, { as: t.sam.token, body: { notation: '1d20' } })).statusCode, 200);
+    assert.equal(said.length, 1);
+    assert.match(said[0].text, /rolled \d+/);
+    const log = (await t.request('GET', `${mods}/log`)).json().log;
+    assert.ok(log.some((l) => l.event === 'roll.made'));
+    assert.equal((await t.request('GET', `${mods}/log`, { as: t.sam.token })).statusCode, 403);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('trying a module keeps nothing and sends nothing', async () => {
+  const { t, mods } = await table();
+  try {
+    const said = [];
+    t.modules.events.on('message', (e) => said.push(e));
+    const res = await t.request('POST', `${mods}/try`, {
+      body: { module: catalogueEntry('flanking').module, event: 'attack.before', facts: { attacker: { name: 'A', side: 'party' }, target: { name: 'B' }, attack: { melee: true, flanking: true } } },
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.deepEqual(res.json().actions.map((a) => a.kind), ['advantage']);
+    const msg = (await t.request('POST', `${mods}/try`, { body: { module: catalogueEntry('morale').module, event: 'creature.down', facts: { creature: { name: 'Orc', side: 'enemy' } } } })).json();
+    assert.match(msg.notes[0].text, /Orc is down/);
+    assert.equal(said.length, 0);
+    assert.deepEqual((await t.request('GET', `${mods}/log`)).json().log, []);
+  } finally {
+    await t.cleanup();
+  }
+});

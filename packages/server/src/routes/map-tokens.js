@@ -12,9 +12,12 @@ import { BadRequestError, NotFoundError } from '../store.js';
 import { MAX_PICTURE_BYTES, createImageCache, inspectPicture } from '../images.js';
 import { newTokenId } from '../maps/store.js';
 import { RADII } from './maps.js';
+import { computeSheet } from '@dndapp/shared/sheet.js';
+import { mapFacts, tokenFacts } from '../modules/facts.js';
+import { applyToMap } from '../modules/apply.js';
 
 export function registerMapTokens(app, r) {
-  const { access, archive, auth, maps, statBlocks } = r;
+  const { access, archive, auth, maps, modules, sheets, statBlocks, store } = r;
   const { clearCharacter, linkPage, linkRecord, mapAiAllowed, moveGroup, viewableMap } = r;
 
   const TOKEN = z.object({
@@ -190,6 +193,9 @@ export function registerMapTokens(app, r) {
       const top = highestElevation(map, { ...mover, under: body.under ?? token.under }, end.x, end.y);
       if (top != null && body.elevation > top) body.elevation = Math.max(token.elevation ?? 0, top);
     }
+    // Dropped to 0 by hand: campaign modules hear creature.down once it's saved (below).
+    const hpWas = token.hp?.current ?? token.hp?.max ?? null;
+    const droppedToZero = body.hp?.current === 0 && hpWas > 0;
     // A player character with a saved sheet has the sheet's hit points: a change goes on the sheet (current only).
     if (body.hp !== undefined && token.kind === 'pc' && token.hp_sheet && (body.user_id === undefined || body.user_id === token.user_id)) {
       const { hp } = body;
@@ -228,7 +234,21 @@ export function registerMapTokens(app, r) {
         }
       }, { by: request.user.id, reason: moving ? 'token moved' : 'token changed' })
       : null;
-    const out = maps.view(changed ?? maps.get(a.cid, map.id), a);
+    if (droppedToZero && modules) {
+      const now = maps.get(a.cid, map.id);
+      const tok = now.tokens.find((x) => x.id === token.id);
+      const sheetOf = (t) => {
+        if (t.user_id == null) return null;
+        const { sheet, version } = sheets.get(a.cid, t.user_id);
+        return version ? { sheet, calc: computeSheet(sheet, store.getSettings(a.cid)) } : null;
+      };
+      if (tok) {
+        const fx = { creature: tokenFacts(now, tok, { sheetOf }), map: mapFacts(now) };
+        const res = modules.emit(a.cid, 'creature.down', fx, { by: request.user.id });
+        applyToMap({ maps, cid: a.cid, mapId: map.id, actions: res.actions, fx, by: request.user.id });
+      }
+    }
+    const out = maps.view(droppedToZero ? maps.get(a.cid, map.id) : changed ?? maps.get(a.cid, map.id), a);
     return { map: out, token: out?.tokens.find((t) => t.id === token.id) ?? null };
   });
 

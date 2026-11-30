@@ -9,6 +9,8 @@ import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
+import { mapFacts, tokenFacts } from '../modules/facts.js';
+import { applyToMap } from '../modules/apply.js';
 
 /** A player character's initiative from their sheet (their own number if they typed one); 0 without a sheet. */
 export function sheetInitiative(sheets, cid, userId) {
@@ -17,7 +19,7 @@ export function sheetInitiative(sheets, cid, userId) {
 }
 
 export function registerCombat(app, r) {
-  const { access, maps, sheets, viewableMap } = r;
+  const { access, maps, modules, sheets, store, viewableMap } = r;
 
   // ---------- initiative (a fight on a map) ----------
 
@@ -42,6 +44,30 @@ export function registerCombat(app, r) {
    * Rolls are d20 + the token's initiative modifier, by the server.
    * Returns { map, rolls: [{ id, name, d20, mod, total }] }.
    */
+  /** round.start and turn.start for modules; returns what they did, in words. */
+  const turnModules = (a, map, roundBefore, by) => {
+    const sheetOf = (tok) => {
+      if (tok.user_id == null) return null;
+      const { sheet, version } = sheets.get(a.cid, tok.user_id);
+      return version ? { sheet, calc: computeSheet(sheet, store.getSettings(a.cid)) } : null;
+    };
+    const notes = [];
+    const turnToken = map.tokens.find((t) => t.id === map.combat?.turn);
+    const creature = turnToken ? tokenFacts(map, turnToken, { sheetOf }) : null;
+    const combatFacts = { round: map.combat?.round ?? null, turn: creature };
+    if (map.combat && map.combat.round > roundBefore) {
+      const res = modules.emit(a.cid, 'round.start', { combat: combatFacts, map: mapFacts(map) }, { by });
+      notes.push(...res.notes.filter((n) => n.to === 'table').map((n) => `${n.name}: ${n.text}`));
+    }
+    if (creature) {
+      const fx = { creature, combat: combatFacts, map: mapFacts(map) };
+      const res = modules.emit(a.cid, 'turn.start', fx, { by });
+      notes.push(...res.notes.filter((n) => n.to === 'table').map((n) => `${n.name}: ${n.text}`));
+      notes.push(...applyToMap({ maps, cid: a.cid, mapId: map.id, actions: res.actions, fx, by }));
+    }
+    return notes;
+  };
+
   app.post('/campaigns/:cid/maps/:mid/combat', async (request) => {
     const a = access(request);
     const { map, view } = viewableMap(request);
@@ -111,7 +137,10 @@ export function registerCombat(app, r) {
         Object.assign(m.combat.entries.find((e) => e.id === token.id), { init: body.init, mod: initiativeMod(a.cid, token) });
       }
     }, { by: request.user.id, reason: reasons[body.action] ?? 'initiative' });
-    return { map: maps.view(saved, a), rolls };
+    // Campaign modules: a new round, then the new turn's creature (regeneration, ongoing damage, morale…).
+    const notes = body.action === 'next' && modules ? turnModules(a, saved, combat.round, request.user.id) : [];
+    const latest = notes.length ? maps.get(a.cid, map.id) : saved;
+    return { map: maps.view(latest, a), rolls, ...(notes.length && { notes }) };
   });
 
   // ---------- spell templates (areas of effect anyone can place) ----------

@@ -24,7 +24,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 **Most recent work** (2026-10-28 to 2026-11-16, see the change log): the character sheet redesigned (one layout with a header and tabs, Play/Edit, conditions, a Spend list; a step-by-step builder where everything can be undone); a code review and tidy-up (dead code out, big files split, one list of shared modules); docs compacted and split; pick who to log in as on the example data; code in feature folders; Discord recording; the DM's own effects and NPC spells; spells that aren't attacks; casting from the sheet spends slots; the Bestiary; Items and Merchants moved into the wiki; level up; a shorter sheet; Ask's faster model (`MODEL_QA_FAST`).
 
-**Numbers** (2026-11-16): schema **v21**, `PIPELINE_VERSION` **39**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **955 tests** (server 376, shared 253, web 326; all pass 2026-11-16, after the sheet redesign). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
+**Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **39**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **955 tests** (server 376, shared 253, web 326; all pass 2026-11-16, after the sheet redesign). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
 
 **Live:** https://thepartyledger.fyi when the server runs on the owner's PC (Cloudflare Tunnel `thepartyledger` → `127.0.0.1:4400`, `cloudflared` as a Windows service, https forced). Merged PRs aren't live until his checkout is pulled and restarted (`npm run restart`); the permission check in a Remote Control session blocks that unless he says so in words. On 2026-10-28 `.env` had `DATA_SET=example` (the live server ran on the example data); take it out to go back to the real data. `API_key` in the repo root holds the Cloudflare token (git-ignored; never print or commit it). No player guide yet.
 
@@ -180,6 +180,11 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-11-30: Campaign modules, stage 1 (the engine)
+- Kenny: "What if the DM could have an AI assistant that added, changed, or removed features specifically for a campaign? Like how foundry works… Get building." Research in `/mnt/project-files/research/campaign-modules/`; the design is docs/spec/modules.md (SPEC §6.13). Modules are **rules as data** (when, if, do), with scripts allowed (Kenny isn't worried about security: `node:vm`, 50 ms, a failing script pauses its module).
+- Stage 1: `shared/modules.js` (format, checker, engine), `shared/module-catalogue.js` (11 ready-made: flanking, crit table, fumbles, lingering injuries, hero points, bloodied, massive damage, morale, going down is exhausting, sanity, nat 20 cheer), `server/src/modules/` (store, facts, apply), `routes/modules.js`, hooks in attacks, combat turns, hit points set by hand, rests and rolls. Schema v22 (`modules`, `module_data`, `module_log`). No page yet: stage 2 is the DM's Modules screen, the players' fields and buttons, live messages, Ask reading the summaries. Stage 4 is the module builder AI (a `modules` AI task).
+- Tests: server test/modules.test.js (11).
 
 ### 2026-11-30: AI model and effort per campaign (admin screen)
 - Kenny: "Anything at all that uses the AI should have a setting in the admin panel to set, per campaign, the model and effort level". Each campaign's card on the admin screen has **AI**: every task in `config.llm.tasks` (new tasks appear by themselves; each has a `label` and `about`) with a model box and an effort list, defaults shown. Stored in `campaign_ai` + archive `ai.json`; `llm/settings.js` `taskSetting` resolves call pick > campaign > default, used by both providers. Ask's quick way and fast answers became tasks of their own (`qa_quick`, `qa_fast`) and the wiki's Make a list `wiki_list`, so they can be set too; defaults unchanged. SPEC §3.5.

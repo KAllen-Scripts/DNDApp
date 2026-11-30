@@ -70,7 +70,7 @@ const userDir = (id) => {
   return String(Number(id));
 };
 /** The archive folders the DM's items, merchants, and map creator assets and stamps live in. */
-const LIBRARY_FOLDERS = ['items', 'merchants', 'map_assets', 'map_stamps'];
+const LIBRARY_FOLDERS = ['items', 'merchants', 'map_assets', 'map_stamps', 'modules', 'module_data'];
 const libraryDir = (folder) => {
   if (!LIBRARY_FOLDERS.includes(folder)) throw new Error(`Bad library folder: ${folder}`);
   return folder;
@@ -311,6 +311,8 @@ export function createArchive(root) {
 
     /** The whole item or merchant after a change. */
     appendLibrary: (slug, folder, id, entry) => appendLine(path.join(campaignDir(slug), libraryDir(folder), mapDir(id), 'changes.jsonl'), entry),
+    /** Every line kept for one entry (its history: a module's versions). */
+    libraryLines: (slug, folder, id) => readLines(path.join(campaignDir(slug), libraryDir(folder), mapDir(id), 'changes.jsonl')),
     appendRest: (slug, entry) => appendLine(path.join(campaignDir(slug), 'rests.jsonl'), entry),
 
     /** Knowledge-base snapshot and journal after an archivist run. */
@@ -425,6 +427,8 @@ export function createArchive(root) {
           merchants: lastOfEach('merchants'),
           mapAssets: lastOfEach('map_assets'),
           mapStamps: lastOfEach('map_stamps'),
+          modules: lastOfEach('modules'),
+          moduleData: lastOfEach('module_data'),
           wiki: lastOfEach('wiki'),
           wikiBoards: lastOfEach(path.join('wiki', 'boards')),
           // The last line for each proposal is where it stands.
