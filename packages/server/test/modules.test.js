@@ -663,6 +663,11 @@ test('stage 6: a cantrip cast from the sheet is heard (nothing spent); arriving 
     assert.deepEqual(said, ['Thorin casts the cantrip Light']);
     await sheet(t.alex, { name: 'Lyra', spells: [{ id: 's1', name: 'Shield', level: 1 }] });
     assert.match((await t.request('POST', `/campaigns/${t.campaign.id}/sheet/spells/cantrip`, { as: t.alex.token, body: { id: 's1' } })).json().error, /isn't a cantrip/);
+    // A ritual cast as a ritual spends nothing; a spell that isn't one is refused.
+    await sheet(t.alex, { name: 'Lyra', spells: [{ id: 's1', name: 'Shield', level: 1 }, { id: 'r1', name: 'Detect Magic', level: 1, ritual: true }] });
+    assert.match((await t.request('POST', `/campaigns/${t.campaign.id}/sheet/spells/cantrip`, { as: t.alex.token, body: { id: 's1', ritual: true } })).json().error, /isn't a ritual/);
+    const rit = await t.request('POST', `/campaigns/${t.campaign.id}/sheet/spells/cantrip`, { as: t.alex.token, body: { id: 'r1', ritual: true } });
+    assert.deepEqual(rit.json(), { level: 1, ritual: true });
 
     // Down the stairs to another map: Thorin arrives there, and the module blinds him.
     const png = await terrain(700, 490, { size: 35 });

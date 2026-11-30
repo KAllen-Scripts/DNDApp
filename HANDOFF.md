@@ -182,6 +182,8 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-30: Sheet gaps 1: spell counts and rituals
+- `shared/src/spell-counts.js` (cantrips and spells known/prepared against the class limit, 2014 and 2024 tables); a line under the slots on the Spells tab, red when over (never blocks). Ritual spells get "Ritual (no slot, +10 min)" in their slot list (`/sheet/spells/cantrip` with `ritual: true`) and are offered as a ritual when slots run out. Tests: shared spell-counts, web sheet-spells, server modules stage 6.
 ### 2026-11-30: Inline rolls ([[2d6]] as a button)
 - From the gaps list (Table and DM): `[[2d6+3]]` or `[[1d20+4|Perception]]` in any formatted text (wiki, handouts, stat blocks, items) is a button that rolls it (`page/markdown.js`, `dice/dice.js`; docs/spec/dice.md). Dice in brackets are no longer wiki links (`shared/wiki.js` `LINK_RE`).
 - Tests: web test/inline-rolls.test.js.
