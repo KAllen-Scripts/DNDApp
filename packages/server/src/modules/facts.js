@@ -4,10 +4,12 @@
  * token), `user_id` (its player) and the numbers a rule can compare.
  */
 import { PLAYER_KINDS } from '@dndapp/shared/map.js';
-import { computeSheet } from '@dndapp/shared/sheet.js';
+import { classKey, computeSheet } from '@dndapp/shared/sheet.js';
 import { tokenGap } from '@dndapp/shared/attacks.js';
 
 export const sideOf = (kind) => (PLAYER_KINDS.includes(kind) ? 'party' : kind === 'enemy' ? 'enemy' : null);
+/** A character's classes, as keys ("fighter", "wizard"). */
+const classesOf = (sheet) => [...new Set((sheet?.classes ?? []).map((c) => classKey(c.name ?? '')).filter(Boolean))];
 const OUT_OF_IT = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 
 /** A creature's numbers: hit points, how hurt, down. */
@@ -26,7 +28,7 @@ export function characterFacts({ sheets, store }, cid, userId) {
   const level = (sheet.classes ?? []).reduce((n, c) => n + (Number(c.level) || 0), 0) || null;
   return {
     key: `u:${userId}`, user_id: userId, name: sheet.name || 'A character', kind: 'pc', side: 'party', is_pc: true,
-    ...health(hp, max), conditions: [...(sheet.conditions ?? [])], ac: values.ac ?? null, level,
+    ...health(hp, max), conditions: [...(sheet.conditions ?? [])], ac: values.ac ?? null, level, classes: classesOf(sheet),
   };
 }
 
@@ -58,6 +60,7 @@ export function tokenFacts(map, token, { sheetOf = () => null, ac = null } = {})
     conditions: [...(token.conditions ?? [])],
     ac: ac ?? s?.calc.values.ac ?? null,
     level,
+    classes: s ? classesOf(s.sheet) : [],
   };
 }
 
@@ -88,3 +91,14 @@ export function flanking(map, attacker, target) {
 
 /** The map, for facts. */
 export const mapFacts = (map) => ({ name: map.name, in_combat: !!map.combat, round: map.combat?.round ?? null });
+
+/** A spell as campaign modules see it (spell.cast). level: the slot it used (0 for a cantrip). */
+export const spellFacts = (spell, level, from) => ({
+  name: spell.name || '',
+  level: Number(level ?? spell.level) || 0,
+  cantrip: !(Number(spell.level) >= 1),
+  school: String((spell.spell_info ?? spell).school ?? '').toLowerCase(),
+  concentration: !!(spell.spell_info ?? spell).concentration,
+  ritual: !!(spell.spell_info ?? spell).ritual,
+  from,
+});

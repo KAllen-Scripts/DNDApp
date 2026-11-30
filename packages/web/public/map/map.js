@@ -27,6 +27,7 @@ import { PIN_PX, followMyCharacter, myCharacterMap, partyDialog, pinFan, travelC
 import { $, h, readBase64 } from '../page/dom.js';
 import { fog, queueFog, renderFog, renderFogTools } from './fog.js';
 import { initMarkers } from './markers.js';
+import { badgeWords, loadBadges, onBadges, tokenBadges } from './badges.js';
 import { initLighting, renderLighting } from './lighting.js';
 import { redrawRoofs } from './roofs.js';
 import { aiGuesses, areaMiddle, climbs, doorAt, doorControls, lights, raised, raisedControls, raisedDown, raisedHeight, raisedMove, raisedShown, raisedUp, renderTerrain, renderWallDraft, renderWalls, roofHeight, roofs, selectDoor, selectedArea, selectRaised, terrain, toggleDoor, walls, wallsDraftDialog, wallUp } from './walls.js';
@@ -241,6 +242,7 @@ function howToSeeAnything(map) {
 export function render() {
   const map = state.current;
   const empty = $('#map-empty');
+  loadBadges();
   renderVariantPicker();
   $('#map-stage').hidden = !map;
   for (const b of document.querySelectorAll('.map-needs-map')) b.disabled = !map;
@@ -415,6 +417,8 @@ function heightBadge(map, t, x, y) {
 
 const canMove = (token) => state.canEdit || (token.user_id != null && token.user_id === state.userId);
 
+onBadges(() => { if (state.current) renderTokens(); });
+
 export function renderTokens() {
   const map = state.current;
   const layer = $('#map-tokens');
@@ -432,7 +436,7 @@ export function renderTokens() {
       const picture = tokenPicture(t);
       const el = h('div', {
         class: `token token-${t.kind}${picture ? ' has-picture' : ''}${canMove(t) ? ' movable' : ''}${t.user_id === state.userId ? ' mine' : ''}${state.selected === t.id ? ' selected' : ''}${dragging ? ' dragging' : ''}${t.hidden ? ' hidden-token' : ''}${health === 'down' ? ' down' : ''}${state.caught.has(t.id) || state.targeting?.picked?.includes(t.id) ? ' caught' : ''}${state.targeting && state.targeting.attacker !== t.id ? ' targetable' : ''}${map.combat?.turn === t.id ? ' turn' : ''}${isUnder(map, t) ? ' under' : ''}${pins ? ' token-pin' : ''}${t.follows ? ' following' : ''}`,
-        title: [t.name, t.merchant ? 'Merchant: pick to shop' : TOKEN_KIND_NAMES[t.kind], hpText(t), ...t.conditions, t.journey ? journeyText(t.journey) : ''].filter(Boolean).join(' · '),
+        title: [t.name, t.merchant ? 'Merchant: pick to shop' : TOKEN_KIND_NAMES[t.kind], hpText(t), ...t.conditions, ...badgeWords(t), t.journey ? journeyText(t.journey) : ''].filter(Boolean).join(' · '),
         role: 'button',
         tabindex: '0',
         'aria-label': t.name,
@@ -443,7 +447,8 @@ export function renderTokens() {
       health ? h('span', { class: `token-hp ${health}` }, h('span', { style: `width:${hpFraction(t, health) * 100}%` })) : null,
       t.conditions.length ? h('span', { class: 'token-conditions', title: t.conditions.join(', ') }, String(t.conditions.length)) : null,
       t.merchant ? h('span', { class: 'token-shop', 'aria-hidden': 'true' }, '⚖') : null,
-      heightBadge(map, t, x, y));
+      heightBadge(map, t, x, y),
+      tokenBadges(t));
       el.style.cssText = `left:${x - d / 2}px;top:${y - d / 2}px;width:${d}px;height:${d}px;--token:${t.color};font-size:${d * 0.38}px`;
       // Up in the air (flying, climbing): its shadow falls further off the higher it is; above a roof it's drawn over it.
       if (!pins && t.elevation > 0) {

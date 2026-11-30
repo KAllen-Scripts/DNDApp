@@ -106,6 +106,9 @@ export function normalizeSettings(s = {}) {
     calendar: normalizeCalendar(s?.calendar),
     wiki: normalizeWikiSettings(s?.wiki),
     discord: normalizeDiscordSettings(s?.discord),
+    // The switched-on modules' sheet rules (stage 5+): the server attaches them
+    // when it reads the settings; they're never saved with them.
+    ...(Array.isArray(s?.sheet_rules) ? { sheet_rules: s.sheet_rules } : {}),
   };
 }
 

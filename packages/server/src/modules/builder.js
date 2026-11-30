@@ -8,7 +8,7 @@
  * admin screen) and builds the nearest thing it can, or nothing.
  */
 import { z } from 'zod';
-import { ACTIONS, AUDIENCES, EVENTS, FACTS, FIELD_ON, FIELD_SEE, FIELD_TYPES, MAX_ACTIONS_PER_RULE, MAX_RULES, checkModule, describeModule } from '@dndapp/shared/modules.js';
+import { ACTIONS, AUDIENCES, EVENTS, FACTS, FIELD_ON, FIELD_SEE, FIELD_TYPES, MAX_ACTIONS_PER_RULE, MAX_RULES, SHEET_STATS, checkModule, describeModule } from '@dndapp/shared/modules.js';
 import { CATALOGUE } from '@dndapp/shared/module-catalogue.js';
 
 const BuildOut = z.object({
@@ -32,7 +32,7 @@ function instructions() {
 <format>
 { "key": "snake_case_id", "name": "Short name", "summary": "One or two sentences for the DM and players.",
   "settings": { "<id>": { "label": "…", "type": "check" | "number" | "text" | "choice", "options": ["…"] (choice only), "value": <default> } },
-  "fields": { "<id>": { "on": "character" | "creature" | "campaign", "type": "number" | "counter" | "check" | "text" | "list", "label": "…", "start": <value>, "max": <counter only>, "see": "owner" | "party" | "dm", "player_edits": false } },
+  "fields": { "<id>": { "on": "character" | "creature" | "campaign", "type": "number" | "counter" | "check" | "text" | "list", "label": "…", "start": <value>, "max": <counter only>, "see": "owner" | "party" | "dm", "player_edits": false, "badge": false (true: shown on the creature's token on the map) } },
   "tables": { "<id>": { "label": "…", "dice": "1d10", "rows": [ { "range": [1, 3], "text": "… {target.name} …", "then": [ <actions> ] } ] } },
   "buttons": [ { "id": "<id>", "label": "…", "who": "player" | "dm" } ],
   "rules": [ { "when": "<event>", "button": "<button id, for button.pressed>", "if": <condition>, "do": [ { "<action>": { <params> } } ] } ] }
@@ -55,6 +55,7 @@ ${list(FACTS, (f) => f)}
 ${list(ACTIONS, (a) => `${a.label}. Params: ${Object.entries(a.params).map(([k, v]) => `${k} (${v})`).join(', ')}.${a.on ? ` Only at: ${a.on.join(', ')}.` : ' At any event.'}`)}
 Audiences ("to"): ${Object.keys(AUDIENCES).join(', ')} (owner: the creature's player, and the DM). Field types: ${Object.keys(FIELD_TYPES).join(', ')}; fields go on: ${Object.keys(FIELD_ON).join(', ')}; who sees them: ${Object.keys(FIELD_SEE).join(', ')}.
 Text can fill in facts: "{target.name} takes {table.total}".
+sheet_bonus stats: ${Object.entries(SHEET_STATS).map(([k, v]) => `${k} (${v})`).join(', ')}. A "sheet" rule reads only the character facts and its settings (no fields, scripts or dice): it is worked out on the character sheet itself.
 </actions>
 
 <scripts>
@@ -66,7 +67,7 @@ ${examples.join('\n')}
 </examples>
 
 Rules for building:
-- Stick to the events, facts and actions listed. If the DM asks for something they can't express (a moment the app doesn't have, a fact it doesn't know, changing the character sheet itself), say so in your reply and in feature_request, and build the nearest useful thing if there is one.
+- Stick to the events, facts and actions listed. If the DM asks for something they can't express (a moment the app doesn't have, a fact it doesn't know, a sheet number not in sheet_bonus's list), say so in your reply and in feature_request, and build the nearest useful thing if there is one.
 - Prefer settings for numbers and choices the DM may want to change.
 - Never change the DM's other modules; a module only knows its own fields.
 - When you're changing an existing module, keep its key and whatever the DM didn't ask to change.

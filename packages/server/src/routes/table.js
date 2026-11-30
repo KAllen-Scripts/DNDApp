@@ -12,6 +12,30 @@ import { canHearRest } from '../sheets/rests.js';
 import { sheetInitiative } from './combat.js';
 import { characterFacts } from '../modules/facts.js';
 
+/**
+ * What modules said before a check: { mode, add: [amounts for the notation], notes }. Advantage and disadvantage
+ * join the roller's own (one of each cancels, 5e's rule), as on an attack.
+ */
+export function checkBefore(res, mode) {
+  let adv = 0;
+  let dis = 0;
+  const add = [];
+  const notes = [];
+  for (const x of res.actions) {
+    const why = x.reason || x.name;
+    if (x.kind === 'advantage') { adv++; notes.push(`${why}: advantage`); }
+    if (x.kind === 'disadvantage') { dis++; notes.push(`${why}: disadvantage`); }
+    if (x.kind === 'add_to_roll' && x.amount !== 0 && x.amount !== '') {
+      add.push(x.amount);
+      notes.push(`${why}: ${String(x.amount).startsWith('-') ? '' : '+'}${x.amount}`);
+    }
+  }
+  for (const n of res.notes) if (n.to === 'table' || n.to == null) notes.push(`${n.name}: ${n.text}`);
+  const chosen = mode === 'advantage' ? 1 : mode === 'disadvantage' ? -1 : 0;
+  const sum = (adv ? 1 : 0) - (dis ? 1 : 0);
+  return { mode: sum && chosen !== sum ? (chosen ? 'normal' : sum > 0 ? 'advantage' : 'disadvantage') : mode, add, notes };
+}
+
 export function registerTable(app, r) {
   const { access, auth, db, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rests, store } = r;
 
@@ -54,30 +78,42 @@ export function registerTable(app, r) {
    */
   app.post('/campaigns/:cid/roll', async (request) => {
     const a = access(request);
-    const { notation, mode, label, visibility, initiative } = z
+    const body = z
       .object({
         notation: z.string().max(100).optional(),
         mode: z.enum(ROLL_MODES).default('normal'),
         label: z.string().max(120).default(''),
         visibility: z.enum(ROLL_VISIBILITY).default('party'),
         initiative: z.boolean().default(false),
+        // A check, skill check or save from the sheet: campaign modules hear it (check.before, check.made).
+        test: z.object({ kind: z.enum(['check', 'save', 'skill']), ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(), skill: z.string().max(40).optional() }).optional(),
       })
       .parse(request.body);
+    const { initiative, visibility, test } = body;
+    let { notation, mode } = body;
+    const label = body.label.trim() || (initiative ? 'Initiative' : '');
     if (notation === undefined && !initiative) throw new BadRequestError('Type some dice, like 1d20+5 or 2d6.');
-    const result = rolls.roll(a.cid, request.user.id, {
-      notation: notation ?? d20Plus(sheetInitiative(sheets, a.cid, a.userId)),
-      mode,
-      label: label.trim() || (initiative ? 'Initiative' : ''),
-      visibility,
-    });
+    notation ??= d20Plus(sheetInitiative(sheets, a.cid, a.userId));
+    // Campaign modules hear rolls the party sees (a secret or private roll stays out of their reach).
+    const heard = modules && visibility === 'party';
+    const creature = heard ? (a.role === 'player' ? characterFacts({ sheets, store }, a.cid, request.user.id) : { key: null, user_id: request.user.id, name: 'The DM', kind: 'dm', side: null, is_pc: false, conditions: [] }) : null;
+    const check = test ? { kind: test.kind, ability: test.ability ?? null, skill: test.skill ?? null, label } : null;
+    const notes = [];
+    if (heard && check) {
+      const before = checkBefore(modules.emit(a.cid, 'check.before', { creature, check }, { by: request.user.id }), mode);
+      mode = before.mode;
+      for (const x of before.add) notation = `${notation}${String(x).startsWith('-') ? '' : '+'}${x}`;
+      notes.push(...before.notes);
+    }
+    const result = rolls.roll(a.cid, request.user.id, { notation, mode, label, visibility });
     // Only a plain d20 roll counts as initiative (the modifier is what's added to the die).
     const joined = initiative && result.natural != null && result.terms.length <= 2 ? joinFights(a.cid, a, result.total, result.total - result.natural, request.user.id) : undefined;
-    // Campaign modules hear rolls the party sees (a secret roll stays secret): a natural 1 on the tray, a sanity check.
-    if (modules && visibility === 'party') {
-      const creature = a.role === 'player' ? characterFacts({ sheets, store }, a.cid, request.user.id) : { key: null, user_id: request.user.id, name: 'The DM', kind: 'dm', side: null, is_pc: false, conditions: [] };
+    if (heard) {
+      // A natural 1 on the tray, a sanity check; a check from the sheet is check.made too.
       modules.emit(a.cid, 'roll.made', { creature, roll: { label: result.roll.label, notation: result.notation, total: result.total, natural: result.natural, d20: result.natural != null } }, { by: request.user.id });
+      if (check) modules.emit(a.cid, 'check.made', { creature, check: { ...check, total: result.total, natural: result.natural } }, { by: request.user.id });
     }
-    return { ...result, ...(joined && { initiative: joined }) };
+    return { ...result, ...(joined && { initiative: joined }), ...(notes.length && { modules: notes }) };
   });
 
   /** The latest rolls you may see in this campaign (newest first). */

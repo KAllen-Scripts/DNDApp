@@ -28,6 +28,15 @@
   background: #2b5f8a; color: #fff; font-size: 0.36em; line-height: 1.2em; white-space: nowrap; pointer-events: none;
 }
 .token-up.falls { background: #b33a3a; }
+/* A campaign module's badges (map/badges.js): above the token, centred. */
+.token-badges {
+  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 0.1em;
+  display: flex; gap: 0.1em; pointer-events: none; white-space: nowrap;
+}
+.token-badge {
+  padding: 0 0.25em; border-radius: 0.3em; background: #8a4b2b; color: #fff; font-size: 0.36em; line-height: 1.3em;
+}
+.token-badge.more { background: rgb(0 0 0 / 0.6); }
 .map-selection .map-num { width: 4.2rem; padding: 0.25rem 0.4rem; }
 .map-fog-tools .map-num { width: 4.2rem; padding: 0.2rem 0.3rem; }
 .map-terrain .raised { fill: rgb(70 130 200 / 0.18); stroke: #4a90d9; stroke-width: 2px; vector-effect: non-scaling-stroke; }

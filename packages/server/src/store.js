@@ -64,19 +64,27 @@ export function createStore({ db, archive, config }) {
     /** The campaign's settings (the defaults if the DM never changed them). */
     getSettings(campaignId) {
       const row = db.prepare('SELECT settings FROM campaign_settings WHERE campaign_id = ?').get(campaignId);
-      return normalizeSettings(row ? json.parse(row.settings, {}) : {});
+      const saved = row ? json.parse(row.settings, {}) : {};
+      delete saved.sheet_rules;
+      // The switched-on modules' sheet rules ride along (modules/store.js sets the hook).
+      const sheet_rules = store.sheetRules?.(campaignId);
+      return normalizeSettings(sheet_rules?.length ? { ...saved, sheet_rules } : saved);
     },
+
+    /** Set by the modules store: (campaignId) → the enabled modules' sheet rules. */
+    sheetRules: null,
 
     /** Change some settings (the rest stay); archived, then sent live. */
     setSettings(campaignId, patch) {
       const c = getCampaign(campaignId);
-      const settings = normalizeSettings({ ...store.getSettings(campaignId), ...patch });
+      const { sheet_rules: _rules, ...settings } = normalizeSettings({ ...store.getSettings(campaignId), ...patch });
       const updated_at = new Date().toISOString();
       archive.saveSettings(c.slug, { ...settings, updated_at });
       db.prepare('INSERT INTO campaign_settings (campaign_id, settings, updated_at) VALUES (?, ?, ?) ON CONFLICT(campaign_id) DO UPDATE SET settings = excluded.settings, updated_at = excluded.updated_at')
         .run(campaignId, json.str(settings), updated_at);
-      store.events.emit('settings', { campaign_id: campaignId, settings });
-      return settings;
+      const now = store.getSettings(campaignId);
+      store.events.emit('settings', { campaign_id: campaignId, settings: now });
+      return now;
     },
 
     /** The admin's AI choices for the campaign: { <task>: { model?, effort? } } ({}: every task on its default). */

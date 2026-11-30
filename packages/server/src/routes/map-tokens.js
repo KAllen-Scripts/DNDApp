@@ -16,6 +16,12 @@ import { computeSheet } from '@dndapp/shared/sheet.js';
 import { mapFacts, tokenFacts } from '../modules/facts.js';
 import { applyToMap } from '../modules/apply.js';
 
+/** A move's length on the map (in its unit) in feet. */
+const feetOf = (map, value) => {
+  const per = map.scale ? feetToUnit(map, 1000) / 1000 : 0;
+  return per ? Math.round(value / per) : 0;
+};
+
 export function registerMapTokens(app, r) {
   const { access, archive, auth, maps, modules, sheets, statBlocks, store } = r;
   const { clearCharacter, linkPage, linkRecord, mapAiAllowed, moveGroup, viewableMap } = r;
@@ -234,7 +240,11 @@ export function registerMapTokens(app, r) {
         }
       }, { by: request.user.id, reason: moving ? 'token moved' : 'token changed' })
       : null;
-    if (droppedToZero && modules) {
+    // Campaign modules hear a creature going down by hand (creature.down) and a creature moving (token.moved).
+    const moved = moves && changed && route.length > 1 && modules?.listens(a.cid, 'token.moved') ? changed.tokens.find((x) => x.id === token.id) : null;
+    const movedFeet = moved ? feetOf(map, pathCost(map, [...route.slice(0, -1), { x: moved.x, y: moved.y }], mover)?.value ?? 0) : 0;
+    let heard = false;
+    if (modules && (droppedToZero || (moved && (moved.x !== token.x || moved.y !== token.y)))) {
       const now = maps.get(a.cid, map.id);
       const tok = now.tokens.find((x) => x.id === token.id);
       const sheetOf = (t) => {
@@ -242,13 +252,19 @@ export function registerMapTokens(app, r) {
         const { sheet, version } = sheets.get(a.cid, t.user_id);
         return version ? { sheet, calc: computeSheet(sheet, store.getSettings(a.cid)) } : null;
       };
-      if (tok) {
+      if (tok && droppedToZero) {
         const fx = { creature: tokenFacts(now, tok, { sheetOf }), map: mapFacts(now) };
         const res = modules.emit(a.cid, 'creature.down', fx, { by: request.user.id });
         applyToMap({ maps, cid: a.cid, mapId: map.id, actions: res.actions, fx, by: request.user.id });
       }
+      if (tok && moved) {
+        const fx = { creature: tokenFacts(now, tok, { sheetOf }), move: { feet: movedFeet, in_combat: !!now.combat, from: { x: token.x, y: token.y }, to: { x: tok.x, y: tok.y } }, map: mapFacts(now) };
+        const res = modules.emit(a.cid, 'token.moved', fx, { by: request.user.id });
+        applyToMap({ maps, cid: a.cid, mapId: map.id, actions: res.actions, fx, by: request.user.id });
+      }
+      heard = true;
     }
-    const out = maps.view(droppedToZero ? maps.get(a.cid, map.id) : changed ?? maps.get(a.cid, map.id), a);
+    const out = maps.view(heard ? maps.get(a.cid, map.id) : changed ?? maps.get(a.cid, map.id), a);
     return { map: out, token: out?.tokens.find((t) => t.id === token.id) ?? null };
   });
 

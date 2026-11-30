@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withPage, addDm, createFakeLLM } from './helpers.js';
+import { withPage, addDm, createFakeLLM, importMap, addToken } from './helpers.js';
 
 const NO_3D = { 'dndapp.dice3d': 'off' };
 const buttonCalled = (page, root, text) => [...page.$(root).querySelectorAll('button')].find((b) => b.textContent.trim() === text);
@@ -152,5 +152,51 @@ test('modules: the admin reads what DMs asked the module builder for that it cou
     await page.settle();
     assert.equal(page.$('#module-requests-dialog').open, true);
     assert.match(page.text('#module-requests-dialog .module-requests'), /A "sound" action\..*Test Campaign, Kenny.*“play a sound on a crit”/);
+  });
+});
+
+test('modules: a save rolled from the sheet is a check modules hear (what they did shows under the result); a house rule adds to the sheet', async () => {
+  await withPage({
+    before: async (t) => {
+      const on = (mod) => t.modules.update(t.campaign.id, t.modules.create(t.campaign.id, mod, { by: null }).id, { enabled: true }, { by: null });
+      on({ key: 'brave', name: 'Brave', rules: [{ when: 'check.before', if: { eq: [{ var: 'check.kind' }, 'save'] }, do: [{ add_to_roll: { amount: 1, reason: 'Brave' } }] }] });
+      on({ key: 'hardy', name: 'Hardy', rules: [{ when: 'sheet', do: [{ sheet_bonus: { stat: 'speed', amount: 10, reason: 'Hardy' } }] }] });
+    },
+    page: (t) => ({ as: t.sam, storage: NO_3D }),
+  }, async (page) => {
+    page.click('[data-tab=sheet]');
+    await page.settle();
+    const save = page.$$('#sheet button.row-name').find((b) => /Strength/.test(b.textContent));
+    page.click(save);
+    await page.waitFor(() => page.$('#dice-result .dr-notes'), { what: 'the result with its notes' });
+    const sent = page.requests.filter((r) => r.path.endsWith('/roll')).at(-1).body;
+    assert.deepEqual(sent.test, { kind: 'save', ability: 'str' });
+    assert.match(page.text('#dice-result .dr-notes'), /Brave: [+]1/);
+    // Speed 30, and the house rule's 10.
+    assert.equal(page.$('#sheet input[aria-label="Speed (feet)"]').value, '40');
+  });
+});
+
+test('modules: badges on tokens show the module fields a player may see', async () => {
+  await withPage({
+    before: async (t) => {
+      const map = await importMap(t, { patch: { shown: true } });
+      const bandit = await addToken(t, map, { kind: 'enemy', name: 'Bandit', x: 100, y: 100 });
+      const m = t.modules.create(t.campaign.id, { key: 'b', name: 'Bounties', fields: { bounty: { on: 'creature', type: 'number', label: 'Bounty', see: 'party', badge: true }, dm: { on: 'creature', type: 'check', label: 'Secret', see: 'dm', badge: true } } }, { by: null });
+      t.modules.update(t.campaign.id, m.id, { enabled: true }, { by: null });
+      t.modules.setField(t.campaign.id, m.id, `t:${map.id}:${bandit.id}`, 'bounty', 50);
+      t.modules.setField(t.campaign.id, m.id, `t:${map.id}:${bandit.id}`, 'dm', true);
+      return { map, bandit, m };
+    },
+    page: (t) => ({ as: t.sam, storage: NO_3D }),
+  }, async (page, t, { map, bandit, m }) => {
+    page.click('[data-tab=map]');
+    const el = () => page.$$('#map-tokens .token').find((x) => x.dataset.id === bandit.id);
+    await page.waitFor(() => el()?.querySelector('.token-badges'), { what: 'the badge' });
+    assert.equal(page.text(el().querySelector('.token-badges')), 'Bounty 50');
+    assert.match(el().title, /Bounty 50/);
+    // Changed live: the badge follows.
+    t.modules.setField(t.campaign.id, m.id, `t:${map.id}:${bandit.id}`, 'bounty', 75);
+    await page.waitFor(() => /75/.test(el()?.querySelector('.token-badges')?.textContent ?? ''), { what: 'the new bounty' });
   });
 });

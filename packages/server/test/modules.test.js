@@ -489,3 +489,154 @@ test('the module builder: writes a module from the DM’s words, tries again wit
     await t.cleanup();
   }
 });
+
+test('stage 5: a check from the sheet hears check.before (advantage, a bonus) and check.made; a secret roll stays out', async () => {
+  const { t, module } = await table();
+  try {
+    const said = [];
+    t.modules.events.on('message', (e) => said.push(e));
+    await module({
+      key: 'sneaky', name: 'Sneaky',
+      rules: [
+        { when: 'check.before', if: { eq: [{ var: 'check.skill' }, 'stealth'] }, do: [{ advantage: { reason: 'Shadows' } }, { add_to_roll: { amount: 2, reason: 'Cloak' } }] },
+        { when: 'check.made', do: [{ message: { text: '{creature.name}: {check.label} {check.total}', to: 'table' } }] },
+      ],
+    });
+    const roll = (body, who = t.sam) => t.request('POST', `/campaigns/${t.campaign.id}/roll`, { as: who.token, body });
+    const res = await roll({ notation: '1d20+3', label: 'Stealth', test: { kind: 'skill', ability: 'dex', skill: 'stealth' } });
+    assert.equal(res.statusCode, 200, res.body);
+    const r = res.json();
+    assert.match(r.notation, /\+2$/, 'the bonus joins the dice');
+    assert.equal(r.roll.mode ?? r.mode, 'advantage');
+    assert.deepEqual(r.modules, ['Shadows: advantage', 'Cloak: +2']);
+    assert.equal(said.length, 1);
+    assert.match(said[0].text, new RegExp(`Stealth ${r.total}$`));
+    // Another skill: no advantage, no bonus, but check.made still hears it.
+    const other = (await roll({ notation: '1d20+1', label: 'Athletics', test: { kind: 'skill', ability: 'str', skill: 'athletics' } })).json();
+    assert.equal(other.notation, '1d20+1');
+    assert.equal(other.modules, undefined);
+    assert.equal(said.length, 2);
+    // A roll only you see: modules don't hear it at all.
+    const secret = (await roll({ notation: '1d20+3', label: 'Stealth', visibility: 'self', test: { kind: 'skill', ability: 'dex', skill: 'stealth' } })).json();
+    assert.equal(secret.notation, '1d20+3');
+    assert.equal(said.length, 2);
+    // Disadvantage the roller chose and a module's advantage cancel out.
+    const both = (await roll({ notation: '1d20', mode: 'disadvantage', label: 'Stealth', test: { kind: 'skill', ability: 'dex', skill: 'stealth' } })).json();
+    assert.equal(both.roll.mode ?? both.mode, 'normal');
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('stage 5: casting a spell from the sheet or on the map runs spell.cast; a module can’t give conditions there', async () => {
+  const { t, base, add, module, sheet } = await table();
+  try {
+    const said = [];
+    t.modules.events.on('message', (e) => said.push(e));
+    await module({ key: 'announce', name: 'Announce', rules: [{ when: 'spell.cast', if: { gte: [{ var: 'spell.level' }, 1] }, do: [{ message: { text: '{creature.name} casts {spell.name} ({spell.from}, level {spell.level}, {spell.school})', to: 'table' } }] }] });
+    await sheet(t.sam, { name: 'Thorin', classes: [{ name: 'Wizard', subclass: '', level: 3 }], abilities: { str: 10, dex: 12, con: 14, int: 16, wis: 10, cha: 8 }, spellcasting: { class: 'Wizard', slots_used: {}, pact_used: 0 }, spells: [{ id: 'sp1', name: 'Shield', level: 1, school: 'Abjuration' }] });
+    const res = await t.request('POST', `/campaigns/${t.campaign.id}/sheet/spells/cast`, { as: t.sam.token, body: { id: 'sp1', slot: 2 } });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.deepEqual(said.map((s) => s.text), ['Thorin casts Shield (sheet, level 2, abjuration)']);
+    // On the map: a druid's Bless (enchantment, concentration).
+    await sheet(t.alex, { name: 'Lyra', classes: [{ name: 'Druid', subclass: '', level: 3 }], abilities: { str: 10, dex: 12, con: 14, int: 10, wis: 16, cha: 10 }, spells: [{ name: 'Bless', level: 1, school: 'Enchantment', concentration: true, range: '30 feet', duration: 'Concentration, up to 1 minute', description: 'You bless up to three creatures of your choice within range.' }] });
+    const lyra = await add({ kind: 'pc', name: 'Lyra', user_id: t.alex.id, x: 87.5, y: 52.5 });
+    const bless = (await t.request('GET', `${base}/tokens/${lyra.id}/actions`, { as: t.alex.token })).json().actions.find((x) => x.name === 'Bless');
+    const cast = await t.request('POST', `${base}/attack`, { as: t.alex.token, body: { attacker: lyra.id, action: bless.id, targets: [lyra.id] } });
+    assert.equal(cast.statusCode, 200, cast.body);
+    assert.equal(said.at(-1).text, 'Lyra casts Bless (map, level 1, enchantment)');
+    const bad = checkModule({ key: 'x', name: 'X', rules: [{ when: 'spell.cast', do: [{ add_condition: { who: 'creature', condition: 'prone' } }] }] });
+    assert.match(bad.problems.join(), /add_condition/);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('stage 5: a token moving runs token.moved with how far it went; a module can knock it prone', async () => {
+  const { t, id, base, add, module } = await table();
+  try {
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5 });
+    const said = [];
+    t.modules.events.on('message', (e) => said.push(e));
+    // Nothing listens yet: a move is just a move.
+    assert.equal((await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { x: 122.5, y: 52.5 } })).statusCode, 200);
+    await module({ key: 'slip', name: 'Slippery', rules: [{ when: 'token.moved', if: { gte: [{ var: 'move.feet' }, 10] }, do: [{ add_condition: { who: 'creature', condition: 'prone' } }, { message: { text: '{creature.name} slips after {move.feet} ft', to: 'table' } }] }] });
+    const short = await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { x: 157.5, y: 52.5 } });
+    assert.equal(short.statusCode, 200, short.body);
+    assert.equal(said.length, 0, '5 ft is too short');
+    const far = (await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { x: 227.5, y: 52.5 } })).json();
+    assert.deepEqual(said.map((s) => s.text), ['Goblin slips after 10 ft']);
+    assert.deepEqual(far.token.conditions, ['prone'], 'the reply has the condition already');
+    assert.deepEqual(t.maps.get(t.campaign.id, id).tokens.find((x) => x.id === goblin.id).conditions, ['prone']);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('stage 5: a module’s sheet rules change the character’s numbers, ride on the settings (never saved there), and are sent when modules change', async () => {
+  const { t, mods, sheet } = await table();
+  try {
+    await sheet(t.sam, { name: 'Thorin', classes: [{ name: 'Fighter', subclass: '', level: 3 }], abilities: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 8 } });
+    const { computeSheet } = await import('@dndapp/shared/sheet.js');
+    const hpMax = () => computeSheet(t.sheets.get(t.campaign.id, t.sam.id).sheet, t.store.getSettings(t.campaign.id)).values.hp_max;
+    const before = hpMax();
+    const heard = [];
+    t.store.events.on('settings', (e) => heard.push(e.settings));
+    const hardy = (await t.request('POST', `${mods}/install`, { body: { key: 'hardy_heroes' } })).json();
+    assert.equal(heard.length, 0, 'installed, it is still off');
+    await t.request('PATCH', `${mods}/${hardy.id}`, { body: { enabled: true } });
+    assert.equal(heard.length, 1);
+    assert.equal(heard[0].sheet_rules.length, 1);
+    assert.equal(hpMax(), before + 5);
+    await t.request('PATCH', `${mods}/${hardy.id}`, { body: { settings: { bonus: '10' } } });
+    assert.equal(hpMax(), before + 10);
+    assert.equal(heard.length, 2);
+    // The players' page gets them with the campaign (and works the sheet out the same way).
+    const me = (await t.request('GET', `/campaigns/${t.campaign.id}`, { as: t.sam.token })).json();
+    assert.equal(me.settings.sheet_rules.length, 1);
+    // Changing another setting doesn't save them with it.
+    assert.equal((await t.request('PATCH', `/campaigns/${t.campaign.id}/settings`, { body: { weight: 'ignore' } })).statusCode, 200);
+    const row = t.db.prepare('SELECT settings FROM campaign_settings WHERE campaign_id = ?').get(t.campaign.id);
+    assert.equal(JSON.parse(row.settings).sheet_rules, undefined);
+    await t.request('PATCH', `${mods}/${hardy.id}`, { body: { enabled: false } });
+    assert.equal(hpMax(), before);
+    assert.equal(t.store.getSettings(t.campaign.id).sheet_rules, undefined);
+    // Only sheet_bonus at sheet, and no scripts.
+    const bad = checkModule({ key: 'x', name: 'X', rules: [{ when: 'sheet', if: { script: 'return true' }, do: [{ message: { text: 'hi' } }, { sheet_bonus: { stat: 'luck', amount: 2 } }] }] });
+    assert.match(bad.problems.join('\n'), /no scripts at sheet/);
+    assert.match(bad.problems.join('\n'), /only sheet_bonus/);
+    assert.match(bad.problems.join('\n'), /stat: one of/);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('stage 5: badges on tokens: each viewer gets the ones they may see, never a hidden token’s', async () => {
+  const { t, id, base, add, mods, module } = await table();
+  try {
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 87.5, y: 52.5 });
+    const bandit = await add({ kind: 'enemy', name: 'Bandit', x: 157.5, y: 52.5 });
+    const lurker = await add({ kind: 'enemy', name: 'Lurker', x: 227.5, y: 52.5, hidden: true });
+    const bounty = (await t.request('POST', `${mods}/install`, { body: { key: 'bounties' } })).json();
+    await t.request('PATCH', `${mods}/${bounty.id}`, { body: { enabled: true } });
+    const m = await module({ key: 'marks', name: 'Marks', fields: { doom: { on: 'character', type: 'counter', label: 'Doom', max: 3, start: 1, see: 'owner', badge: true }, secret: { on: 'creature', type: 'check', label: 'Cursed', start: false, see: 'dm', badge: true } } });
+    const set = (mid, key, field, value) => t.request('PATCH', `${mods}/${mid}/fields`, { body: { key, field, value } });
+    await set(bounty.id, `t:${id}:${bandit.id}`, 'bounty', 50);
+    await set(bounty.id, `t:${id}:${lurker.id}`, 'bounty', 99);
+    await set(m.id, `t:${id}:${bandit.id}`, 'secret', true);
+    const badges = async (who) => (await t.request('GET', `${base}/badges`, { as: who?.token })).json().badges;
+    const dm = await badges();
+    assert.deepEqual(dm[bandit.id].map((b) => b.text), ['Bounty (gp) 50', 'Cursed']);
+    assert.deepEqual(dm[thorin.id].map((b) => b.text), ['Doom 1/3']);
+    assert.ok(dm[lurker.id]);
+    const sam = await badges(t.sam);
+    assert.deepEqual(sam[bandit.id].map((b) => b.text), ['Bounty (gp) 50'], 'not the DM’s own field');
+    assert.deepEqual(sam[thorin.id].map((b) => b.text), ['Doom 1/3'], 'his own');
+    assert.equal(sam[lurker.id], undefined, 'a hidden token isn’t given away');
+    const alex = await badges(t.alex);
+    assert.equal(alex[thorin.id], undefined, 'someone else’s owner-only field');
+    assert.ok(alex[bandit.id]);
+  } finally {
+    await t.cleanup();
+  }
+});

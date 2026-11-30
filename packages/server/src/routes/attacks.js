@@ -21,7 +21,7 @@ import { SPELL_CONDITIONS, endConcentration, endMapSpell } from '@dndapp/shared/
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
-import { flanking, mapFacts, tokenFacts } from '../modules/facts.js';
+import { flanking, mapFacts, spellFacts, tokenFacts } from '../modules/facts.js';
 
 /** Which side a token is on, for "an ally within 5 ft" (Sneak Attack): the party, the enemies, or nobody's. */
 const side = (t) => (PLAYER_KINDS.includes(t.kind) ? 'party' : t.kind === 'enemy' ? 'enemy' : null);
@@ -503,6 +503,8 @@ export function registerAttacks(app, r) {
     }, { by: a.userId, reason: `${action.source === 'spell' ? 'spell' : action.source === 'custom' ? 'the DM\'s own' : 'attack'}: ${from.name}, ${action.name}${again ? ' (again)' : ''}` });
     saveSheets(a.cid, later);
     const fresh = later.length ? maps.get(a.cid, map.id) : saved;
+    // Campaign modules hear a spell cast on the map (spell.cast), after it's done.
+    if (modules && action.source === 'spell') modules.emit(a.cid, 'spell.cast', { creature: creatureFacts(a.cid, fresh, attacker ?? from), spell: spellFacts(action, action.slot ?? action.level, 'map'), map: mapFacts(fresh) }, { by: a.userId });
     const out = maps.view(fresh, a);
     return { map: out, attack: out.attacks.find((e) => e.id === id) ?? null, rolls: result.rolls };
   };
