@@ -6,6 +6,7 @@
  */
 import { marked } from '/vendor/marked.js';
 import DOMPurify from '/vendor/purify.js';
+import { parseRoll } from '/shared/dice.js';
 
 const SAFE_HTML = {
   ALLOWED_TAGS: [
@@ -20,8 +21,49 @@ const SAFE_HTML = {
 // Markdown that's still streaming can end mid-table or mid-tag; marked and the sanitiser cope with both.
 marked.use({ gfm: true, breaks: true });
 
-/** Markdown -> a sanitised DocumentFragment. */
-export const markdownFragment = (text) => DOMPurify.sanitize(marked.parse(text.trim()), { ...SAFE_HTML, RETURN_DOM_FRAGMENT: true });
+/** Markdown -> a sanitised DocumentFragment, with any [[2d6]] as a button that rolls it. */
+export const markdownFragment = (text) => inlineRolls(DOMPurify.sanitize(marked.parse(text.trim()), { ...SAFE_HTML, RETURN_DOM_FRAGMENT: true }));
+
+/**
+ * Inline rolls: dice in double brackets ([[2d6+3]], or [[1d20+5|Longsword]]
+ * to name it) anywhere Markdown is shown (the wiki, handouts, stat blocks,
+ * items, answers) become a button; dice/dice.js rolls it on a click (Shift
+ * for advantage, Alt for disadvantage), on the server like any other roll.
+ * Not inside code. Brackets that aren't dice stay as they are.
+ */
+const ROLL_RE = /\[\[([^\]|\n]{1,100})(?:\|([^\]\n]{1,80}))?\]\]/g;
+export function inlineRolls(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue.includes('[[') && !n.parentElement?.closest('code, pre')) nodes.push(n);
+  for (const node of nodes) {
+    const text = node.nodeValue;
+    const parts = [];
+    let last = 0;
+    for (const m of text.matchAll(ROLL_RE)) {
+      let notation;
+      try { notation = parseRoll(m[1]).notation; } catch { continue; }
+      parts.push(text.slice(last, m.index), rollButton(notation, m[2]?.trim()));
+      last = m.index + m[0].length;
+    }
+    if (!parts.length) continue;
+    parts.push(text.slice(last));
+    node.replaceWith(...parts.filter((p) => p !== ''));
+  }
+  return root;
+}
+
+/** The button for an inline roll (dice/dice.js listens for clicks on .inline-roll). */
+export function rollButton(notation, label = '') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'inline-roll';
+  b.dataset.roll = notation;
+  if (label) b.dataset.label = label;
+  b.title = `Roll ${notation}${label ? ` (${label})` : ''}. Shift for advantage, Alt for disadvantage.`;
+  b.textContent = label ? `${label} (${notation})` : notation;
+  return b;
+}
 
 /** An element showing markdown, sanitised. */
 export function markdownBox(text, attrs = {}) {
@@ -78,6 +120,7 @@ export function markdownEditor(textarea, { showLabel = 'Show formatted', cls = '
     else edit();
   });
   preview.addEventListener('click', (e) => {
+    if (e.target.closest?.('.inline-roll')) return; // a roll in the text rolls; it isn't a click to edit
     e.preventDefault();
     if (!String(window.getSelection?.() ?? '')) edit(); // selecting text to copy isn't a click to edit
   });
