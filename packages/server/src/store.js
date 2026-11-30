@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { normalizeSettings } from '@dndapp/shared/settings.js';
+import { normalizeAiSettings, readAiSettings } from './llm/settings.js';
 import { json } from './db/index.js';
 import { replaySheet } from './sheets/store.js';
 import { replayMap } from './maps/store.js';
@@ -76,6 +77,20 @@ export function createStore({ db, archive, config }) {
         .run(campaignId, json.str(settings), updated_at);
       store.events.emit('settings', { campaign_id: campaignId, settings });
       return settings;
+    },
+
+    /** The admin's AI choices for the campaign: { <task>: { model?, effort? } } ({}: every task on its default). */
+    getAiSettings: (campaignId) => readAiSettings(db, config.llm.tasks, campaignId),
+
+    /** Replace the campaign's AI choices (llm/settings.js); archived. */
+    setAiSettings(campaignId, tasks) {
+      const c = getCampaign(campaignId);
+      const ai = normalizeAiSettings(tasks, config.llm.tasks);
+      const updated_at = new Date().toISOString();
+      archive.saveAiSettings(c.slug, { tasks: ai, updated_at });
+      db.prepare('INSERT INTO campaign_ai (campaign_id, settings, updated_at) VALUES (?, ?, ?) ON CONFLICT(campaign_id) DO UPDATE SET settings = excluded.settings, updated_at = excluded.updated_at')
+        .run(campaignId, json.str(ai), updated_at);
+      return ai;
     },
 
     createCampaign(name) {
@@ -342,7 +357,7 @@ export function createStore({ db, archive, config }) {
           }
         }
         for (const entry of archive.readAll()) {
-          const { campaign, sessions, members, speakers, settings = null, glossary, corrections, playerNotes, sheets = [], characterLists = [], maps = [], characters = [], handouts = [], creatures = [], rests = [], items = [], merchants = [], mapAssets = [], mapStamps = [], wiki = [], wikiProposals = [], wikiBoards = [] } = entry;
+          const { campaign, sessions, members, speakers, settings = null, ai = null, glossary, corrections, playerNotes, sheets = [], characterLists = [], maps = [], characters = [], handouts = [], creatures = [], rests = [], items = [], merchants = [], mapAssets = [], mapStamps = [], wiki = [], wikiProposals = [], wikiBoards = [] } = entry;
           if (db.prepare('SELECT 1 FROM campaigns WHERE slug = ?').get(campaign.slug)) continue;
           const cid = Number(
             db
@@ -366,6 +381,8 @@ export function createStore({ db, archive, config }) {
             const { updated_at, ...rest } = settings;
             db.prepare('INSERT INTO campaign_settings (campaign_id, settings, updated_at) VALUES (?, ?, ?)').run(cid, json.str(normalizeSettings(rest)), updated_at ?? new Date().toISOString());
           }
+          // As archived; readAiSettings drops anything this version doesn't know.
+          if (ai?.tasks) db.prepare('INSERT INTO campaign_ai (campaign_id, settings, updated_at) VALUES (?, ?, ?)').run(cid, json.str(ai.tasks), ai.updated_at ?? new Date().toISOString());
           const insSp = db.prepare('INSERT INTO speakers (campaign_id, speaker, display_name, user_id) VALUES (?, ?, ?, ?)');
           for (const s of speakers) insSp.run(cid, s.speaker, s.display_name, s.user_id ?? null);
           const insG = db.prepare('INSERT INTO glossary (campaign_id, term, variants, note) VALUES (?, ?, ?, ?)');

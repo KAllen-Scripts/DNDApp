@@ -82,7 +82,8 @@ test("Ask: the quick way answers at lower effort, with fewer lookups and none of
     const done = events.find((e) => e.event === 'done').data;
     assert.equal(done.path, 'quick');
     const [quick] = qaCalls(llm);
-    assert.equal(quick.effort, 'low');
+    assert.equal(quick.task, 'qa_quick');
+    assert.equal(t.config.llm.tasks.qa_quick.effort, 'low');
     assert.equal(quick.limits.maxToolCalls, t.config.qa.quickMaxToolCalls);
     assert.match(quick.system, /general Dungeons & Dragons question/);
     assert.match(quick.system, /books \(when listed below\) are there when the exact wording or numbers matter/);
@@ -95,6 +96,7 @@ test("Ask: the quick way answers at lower effort, with fewer lookups and none of
     const events2 = await ask(t, 'Who is the innkeeper?', t.sam.token);
     assert.equal(events2.find((e) => e.event === 'done').data.path, 'full');
     const full = qaCalls(llm)[1];
+    assert.notEqual(full.task, 'qa_quick');
     assert.equal(full.effort, undefined);
     assert.equal(full.limits.maxToolCalls, t.config.qa.maxToolCalls);
     assert.match(full.system, /<archivist_guide>\nKinds: npc, debt, story/);
