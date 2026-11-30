@@ -8,6 +8,7 @@ import { ABILITIES, ABILITY_NAMES, normalizeSheet, normalizeSpell } from '/share
 import { fold, isOpen, setOpen } from './fold.js';
 import { api } from '../page/api.js';
 import { castLevels } from '/shared/spell-slots.js';
+import { spellCounts } from '/shared/spell-counts.js';
 import { spellPlan } from './attacks.js';
 import { D20_ICON, roll, rollModeFromEvent } from '../dice/dice.js';
 
@@ -79,6 +80,21 @@ export function spells() {
   };
   state.renders.push(paintLevels);
 
+  // How many cantrips and spells the class allows (known or prepared), against what's on the sheet; a warning when over.
+  const counts = h('p', { class: 'small spell-counts', role: 'status' });
+  state.renders.push(() => {
+    const c = spellCounts(state.sheet, state.calc);
+    const parts = [];
+    if (c.cantrips.max) parts.push(`Cantrips ${c.cantrips.have} of ${c.cantrips.max}`);
+    if (c.spells?.max) parts.push(`${c.spells.kind === 'known' ? 'Spells known' : 'Prepared'} ${c.spells.have} of ${c.spells.max}`);
+    else if (c.limits.length) parts.push(c.limits.filter((l) => l.spells).map((l) => `${l.name}: ${l.kind === 'known' ? 'knows' : 'prepares'} ${l.spells}`).join(' · '));
+    counts.hidden = !parts.filter(Boolean).length;
+    counts.classList.toggle('over', c.over.length > 0);
+    counts.title = c.limits.map((l) => `${l.why}: ${l.spells} ${l.kind}, ${l.cantrips} cantrips`).join('\n');
+    counts.replaceChildren(parts.filter(Boolean).join(' · '),
+      c.over.length ? h('span', { class: 'spell-over' }, ` · Over the limit (${c.over.join('; ')}). Spells your subclass or race always has prepared don't count; the DM may allow more.`) : '');
+  });
+
   const list = h('div', { class: 'spell-list' });
   const drawList = () => { list.replaceChildren(...spellGroups(drawList)); filterList(); };
   // Filters: which spells show (prepared and cantrips, all, rituals, concentration) and a search by name.
@@ -109,6 +125,7 @@ export function spells() {
     ),
     slots,
     h('p', { class: 'muted small slot-help' }, slotHelp, allLevels),
+    counts,
     addSpell(drawList, list),
     state.sheet.spells.length > 4 ? filters : null,
     list,
@@ -304,10 +321,12 @@ export function spellRollButtons(spell, { where = '' } = {}) {
   const paintSlots = () => {
     if (!slot) return;
     const { levels, first } = castLevels(state.sheet, state.calc, spell.level);
-    const keep = slot.value ? Number(slot.value) : null;
-    slot.replaceChildren(...levels.map((l) => new Option(`${ORDINALS[l.level]} (${l.left} left${l.pact ? ', pact' : ''})`, l.level)));
+    const keep = slot.value === 'ritual' ? 'ritual' : slot.value ? Number(slot.value) : null;
+    slot.replaceChildren(...levels.map((l) => new Option(`${ORDINALS[l.level]} (${l.left} left${l.pact ? ', pact' : ''})`, l.level)),
+      // A ritual can be cast without a slot, taking 10 minutes longer (the DM decides who may).
+      ...(spell.ritual ? [new Option('Ritual (no slot, +10 min)', 'ritual')] : []));
     // The level the player picked stays picked (with none left, casting asks); at first, the lowest with one left.
-    slot.value = String(keep && levels.some((l) => l.level === keep) ? keep : first);
+    slot.value = String(keep === 'ritual' && spell.ritual ? 'ritual' : keep && levels.some((l) => l.level === keep) ? keep : first);
   };
   state.renders.push(paintSlots);
   const draw = () => {
@@ -316,9 +335,11 @@ export function spellRollButtons(spell, { where = '' } = {}) {
     // A cantrip with no roll still has Cast (so the campaign's modules hear it).
     if (!spell.attack && !spell.damage.trim() && !leveled && !spell.name.trim()) return;
     slot = leveled ? h('select', { 'aria-label': `${spell.name} slot level${at_}`, title: 'Cast with a slot of this level', onclick: (e) => e.stopPropagation() }) : null;
-    const rolls = () => spellPlan(state, spell, slot ? Number(slot.value) : spell.level, `spell:${spell.id}`);
-    const at = () => (slot && Number(slot.value) > spell.level ? ` at ${ORDINALS[slot.value]} level` : '');
-    const cast = () => castSpell(spell, slot ? Number(slot.value) : null);
+    const ritual = () => slot?.value === 'ritual';
+    const level = () => (slot && !ritual() ? Number(slot.value) : spell.level);
+    const rolls = () => spellPlan(state, spell, level(), `spell:${spell.id}`);
+    const at = () => (ritual() ? ' as a ritual' : slot && level() > spell.level ? ` at ${ORDINALS[level()]} level` : '');
+    const cast = () => castSpell(spell, ritual() ? 'ritual' : slot ? level() : null);
     const heal = /heal/i.test(spell.damage);
     if (slot) {
       wrap.append(slot);
@@ -369,9 +390,10 @@ export function spellRollButtons(spell, { where = '' } = {}) {
  * Cantrips need nothing. Returns false when the player stops.
  */
 async function castSpell(spell, slot) {
-  if (!(spell.level >= 1)) {
-    // A cantrip spends nothing; the server only tells the campaign's modules (spell.cast). Not waited for.
-    if (spell.id) state.guarded(() => api('POST', `${base()}/sheet/spells/cantrip`, { id: spell.id })).catch(() => {});
+  if (!(spell.level >= 1) || slot === 'ritual') {
+    // A cantrip or a ritual spends nothing; the server only tells the campaign's modules (spell.cast). Not waited for.
+    if (spell.id) state.guarded(() => api('POST', `${base()}/sheet/spells/cantrip`, { id: spell.id, ...(slot === 'ritual' && { ritual: true }) })).catch(() => {});
+    if (slot === 'ritual') concentrateOn(spell);
     return true;
   }
   await flush();
@@ -391,6 +413,8 @@ async function castSpell(spell, slot) {
     concentrateOn(spell);
     return true;
   } catch (err) {
+    // A ritual can still be cast as one (no slot, 10 minutes longer).
+    if (spell.ritual && confirm(`${err.message}\n\n${spell.name} is a ritual: cast it as a ritual instead (no slot, it takes 10 minutes longer)?`)) return castSpell(spell, 'ritual');
     return confirm(`${err.message}\n\nRoll anyway without spending a slot (a scroll, an item, a free casting)?`);
   }
 }

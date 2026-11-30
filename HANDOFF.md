@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-30: Sheet gaps 1: spell counts and rituals
+- `shared/src/spell-counts.js` (cantrips and spells known/prepared against the class limit, 2014 and 2024 tables); a line under the slots on the Spells tab, red when over (never blocks). Ritual spells get "Ritual (no slot, +10 min)" in their slot list (`/sheet/spells/cantrip` with `ritual: true`) and are offered as a ritual when slots run out. Tests: shared spell-counts, web sheet-spells, server modules stage 6.
+
 ### 2026-11-30: Anime cringe nat 20 / nat 1 effects
 - Kenny asked for "hentai themes" as self-aware cringe humour; built as an innuendo-only anime parody group (nothing explicit): 3 for a 20, 4 for a 1, each with a Web Audio sound, in `dice/moments.js` (tone `anime`, `TONES` names the tray's groups) and a "Random: anime cringe" pick. Tests: dice-moments.test.js covers the new tone.
 

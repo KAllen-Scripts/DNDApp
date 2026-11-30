@@ -71,6 +71,8 @@ export const GUIDE = [
       { name: 'Worked-out values', what: 'Modifiers, saves, skills, AC, HP, spell DC and slots come from the rules. Type over one and it stays yours until ↺.', example: 'Type 17 in AC for a homebrew ring; ↺ puts the worked-out 15 back.' },
       { name: 'Tabs', what: 'Actions (with a Spend list), Spells, Inventory, Features, Companions and About.' },
       { name: 'Spells', what: 'Type a name to add one: details come from the SRD, the group\'s books, or the AI (labelled). All editable.', example: 'Add "Healing Word" and its range, level and text fill in.' },
+      { name: 'Spell counts', what: 'The Spells tab shows cantrips and spells known or prepared against your class\'s limit, and warns when over.', example: 'Wizard 5, Int +3: "Prepared 9 of 8 · Over the limit".' },
+      { name: 'Rituals', what: 'A ritual spell\'s slot list has "Ritual (no slot, +10 min)". Out of slots, casting offers it as a ritual.', example: 'Detect Magic as a ritual keeps your last 1st-level slot.' },
       { name: 'Upload a sheet', what: 'A PDF, a photo or a text file. The AI copies it in, keeping numbers that differ from the rules.', example: 'Upload a photo of your paper sheet from last campaign.' },
       { name: 'Review sheet', what: 'Has the AI check the sheet against the books and say what looks off.' },
       { name: 'Several characters', what: 'Characters lists yours: New character, Make active, Rename, Delete. The active one is your token and the one the DM sees.' },
