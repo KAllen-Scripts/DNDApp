@@ -5,7 +5,8 @@
  */
 import fs from 'node:fs';
 import { MAX_TOKENS, snapToken } from '@dndapp/shared/map.js';
-import { payCoins, totalCp, formatPrice } from '@dndapp/shared/coins.js';
+import { addCoins, payCoins, totalCp, formatPrice } from '@dndapp/shared/coins.js';
+import { gearValue, offerFor } from '@dndapp/shared/prices.js';
 import { addToInventory } from '@dndapp/shared/gear.js';
 import { classKey } from '@dndapp/shared/sheet.js';
 import { z } from 'zod';
@@ -25,6 +26,7 @@ export function registerMerchants(app, r) {
     notes: z.string().max(MAX_MERCHANT_NOTES),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a colour like #c9a227'),
     open: z.boolean(),
+    buy_rate: z.number().int().min(0).max(200).nullable(),
     restock_every: z.number().int().min(1).max(1000).nullable(),
     restock_days: z.number().int().min(1).max(3650).nullable(),
   });
@@ -68,6 +70,36 @@ export function registerMerchants(app, r) {
     };
   }
 
+  /**
+   * What one of an inventory line is worth to this merchant, in copper, and the DM's item it is (if any):
+   * the merchant's own price for that item, else the DM's usual price for it (by the line's item, else by
+   * name), else what the app knows (PHB prices, or a magic item's rarity). value null: nobody can say.
+   */
+  function worth(cid, m, line, mine = items.list(cid)) {
+    const lower = line.name.trim().toLowerCase();
+    const byId = line.item_id && /^[a-f0-9]{10}$/.test(line.item_id) ? (mine.find((x) => x.id === line.item_id) ?? (() => {
+      try {
+        return items.get(cid, line.item_id, { removed: true });
+      } catch {
+        return null;
+      }
+    })()) : null;
+    const own = byId || mine.find((x) => x.name.trim().toLowerCase() === lower) || null;
+    const stocked = own && m.stock.find((l) => l.item === own.id);
+    const value = stocked ? stocked.price : own?.price ?? gearValue(line);
+    return { value: value ?? null, item: own };
+  }
+
+  /** What the merchant would pay a player for each line of their inventory (each: null when it can't put a price on it). */
+  function offers(cid, m, sheet) {
+    if (m.buy_rate == null) return [];
+    const mine = items.list(cid);
+    return (sheet.inventory ?? []).map((g) => {
+      const { value } = worth(cid, m, g, mine);
+      return { line: g.id, name: g.name, qty: g.qty, equipped: g.equipped, attuned: g.attuned, each: offerFor(value, m.buy_rate) };
+    });
+  }
+
   /** What a player sees in the shop: no notes, no sales, and what they have to spend. */
   function shopView(cid, m, a) {
     if (a.role === 'dm') return { ...dmView(cid, m), can_edit: true };
@@ -81,6 +113,9 @@ export function registerMerchants(app, r) {
       open: m.open,
       stock: m.stock.filter((l) => known.has(l.item)).map((l) => ({ id: l.id, price: l.price, qty: l.qty, item: itemForPlayers(known.get(l.item)) })),
       purse: sheet.coins,
+      // What it pays for players' things (percent of their worth; null: it doesn't buy), and its offer for each of theirs.
+      buy_rate: m.buy_rate,
+      offers: offers(cid, m, sheet),
       can_edit: false,
     };
   }
@@ -267,5 +302,41 @@ export function registerMerchants(app, r) {
       sales: [...next.sales, sale].slice(-MAX_SALES),
     }));
     return { shop: shopView(a.cid, after, a), sheet_version: saved.version, bought: { name: x.name, qty, paid: cost } };
+  });
+
+  /**
+   * Sell (players): { line (an inventory line's id), qty? (default 1) }. The
+   * merchant pays its rate of what the thing is worth (see worth()); the
+   * coins go onto your sheet (gold, silver, copper), the line goes down (or
+   * away), and if the merchant sells that item with a stock count, its stock
+   * goes up. Returns { shop, sheet_version, sold: { name, qty, paid } }.
+   */
+  app.post('/campaigns/:cid/merchants/:mid/sell', async (request) => {
+    const a = shopFor(request);
+    if (a.role === 'dm') throw new AuthError("The DM doesn't sell: players sell their characters' things.", 403);
+    const { line: lid, qty } = z.object({ line: z.string().max(64), qty: z.number().int().min(1).max(9999).default(1) }).parse(request.body ?? {});
+    const m = a.merchant;
+    if (!m.open) throw new BadRequestError(`${m.name} isn't trading right now.`);
+    if (m.buy_rate == null) throw new BadRequestError(`${m.name} doesn't buy things.`);
+    const current = sheets.get(a.cid, a.userId);
+    const g = (current.sheet.inventory ?? []).find((x) => x.id === lid);
+    if (!g) throw new NotFoundError("That isn't in your inventory any more.");
+    if (g.qty < qty) throw new BadRequestError(`You only have ${g.qty} of ${g.name}.`);
+    const { value, item } = worth(a.cid, m, g);
+    const each = offerFor(value, m.buy_rate);
+    if (each == null) throw new BadRequestError(`${m.name} can't put a price on ${g.name}. Ask the DM.`);
+    const paid = each * qty;
+    const inventory = current.sheet.inventory.flatMap((x) => (x.id !== g.id ? [x] : x.qty > qty ? [{ ...x, qty: x.qty - qty, equipped: Math.min(x.equipped, x.qty - qty) }] : []));
+    const saved = sheets.save(a.cid, a.userId, { ...current.sheet, coins: addCoins(current.sheet.coins, paid), inventory }, {
+      by: a.userId, reason: `sold ${qty > 1 ? `${qty} × ` : ''}${g.name} to ${m.name} for ${formatPrice(paid)}`,
+    });
+    const who = db.prepare('SELECT u.name, m.character_name FROM users u LEFT JOIN memberships m ON m.user_id = u.id AND m.campaign_id = ? WHERE u.id = ?').get(a.cid, a.userId);
+    const sale = { at: new Date().toISOString(), user_id: a.userId, who: current.sheet.name || who?.character_name || who?.name || '', item: item?.id ?? '', name: g.name, qty, paid, sold: true };
+    const after = change(a.cid, m.id, (next) => ({
+      ...next,
+      stock: next.stock.map((l) => (item && l.item === item.id && l.qty != null ? { ...l, qty: l.qty + qty } : l)),
+      sales: [...next.sales, sale].slice(-MAX_SALES),
+    }));
+    return { shop: shopView(a.cid, after, a), sheet_version: saved.version, sold: { name: g.name, qty, paid } };
   });
 }

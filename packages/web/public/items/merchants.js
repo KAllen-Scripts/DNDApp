@@ -7,7 +7,8 @@
  *
  * For everyone, the shop (openShop): players open it from a merchant's
  * token on the map and buy on their own. The coins come off their sheet and
- * the item goes into its inventory (the server does both).
+ * the item goes into its inventory (the server does both). They sell their
+ * things there too, at the merchant's rate (half their worth by default).
  */
 import { api, LoggedOut } from '../page/api.js';
 import { formatPrice, totalCp } from '/shared/coins.js';
@@ -89,6 +90,8 @@ function restockText(m) {
   return parts.length ? `Restocks ${parts.join(', and ')}.` : 'Restocks only when you say.';
 }
 
+const buysText = (m) => (m.buy_rate == null ? "Doesn't buy." : `Buys at ${m.buy_rate}% of what things are worth.`);
+
 const leftText = (l) => (l.qty == null ? 'no limit' : `${l.qty} left${l.full != null && l.full !== l.qty ? `, restocks to ${l.full}` : ''}`);
 
 function stockTable(m) {
@@ -120,7 +123,7 @@ function draw() {
         h('span', { class: `chip merchant-open${m.open ? '' : ' closed'}` }, m.open ? 'Open' : 'Closed')),
       m.description ? h('p', { class: 'small' }, m.description) : null,
       m.notes ? h('p', { class: 'creature-notes small' }, m.notes) : null,
-      h('p', { class: 'muted small' }, restockText(m), ' ', m.on_maps.length ? `On ${[...new Set(m.on_maps.map((x) => x.map_name))].join(', ')}.` : 'Not on a map yet.'),
+      h('p', { class: 'muted small' }, restockText(m), ' ', buysText(m), ' ', m.on_maps.length ? `On ${[...new Set(m.on_maps.map((x) => x.map_name))].join(', ')}.` : 'Not on a map yet.'),
       stockTable(m),
       h('div', { class: 'creature-actions' },
         h('button', { type: 'button', class: 'primary', onclick: () => addDialog(m) }, 'Add item'),
@@ -182,6 +185,8 @@ function editDialog(m = null) {
   const days = countInput(m?.restock.days, 'never');
   days.min = '1';
   const color = h('input', { type: 'color', value: m?.color ?? '#c9a227' });
+  const buys = h('input', { type: 'checkbox', checked: m ? m.buy_rate != null : true });
+  const rate = h('input', { type: 'number', min: '0', max: '200', step: '5', value: m?.buy_rate ?? 50, 'aria-label': 'Pays this % of what things are worth' });
   const picture = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', 'aria-label': 'Picture' });
   formDialog(m ? `Change ${m.name}` : 'New merchant', [
     field('Name', name),
@@ -189,9 +194,10 @@ function editDialog(m = null) {
     field('Notes', notes),
     h('div', { class: 'map-row' }, field('Restock every … long rests', every), field('Or every … in-game days', days), field('Token colour', color)),
     h('label', { class: 'map-check' }, open, ' Open: players can buy'),
+    h('div', { class: 'map-row' }, h('label', { class: 'map-check' }, buys, ' Buys from players, paying'), rate, h('span', { class: 'muted small' }, '% of what things are worth (the PHB price, your price, or the merchant\'s own)')),
     field(m?.picture ? 'New picture (optional)' : 'Picture (optional)', picture),
   ], async () => {
-    const body = { name: name.value.trim(), description: description.value, notes: notes.value, open: open.checked, restock_every: count(every) || null, restock_days: count(days) || null, color: color.value };
+    const body = { name: name.value.trim(), description: description.value, notes: notes.value, open: open.checked, buy_rate: buys.checked ? Math.min(200, Math.max(0, Math.round(Number(rate.value) || 0))) : null, restock_every: count(every) || null, restock_days: count(days) || null, color: color.value };
     let saved = await state.guarded(() => (m ? api('PATCH', `${base()}/${m.id}`, body) : api('POST', base(), body)));
     const f = picture.files[0];
     if (saved && f) {
@@ -290,7 +296,7 @@ function salesDialog(m) {
     h('form', { method: 'dialog', class: 'map-dialog-inner' },
       h('h2', {}, `Sold at ${m.name}`),
       h('ul', { class: 'sales' }, ...[...m.sales].reverse().map((s) => h('li', {},
-        h('span', {}, `${s.who || 'Someone'} bought ${s.qty > 1 ? `${s.qty} × ` : ''}${s.name} for ${formatPrice(s.paid)}`),
+        h('span', {}, `${s.who || 'Someone'} ${s.sold ? 'sold' : 'bought'} ${s.qty > 1 ? `${s.qty} × ` : ''}${s.name} for ${formatPrice(s.paid)}`),
         h('span', { class: 'muted small' }, ` ${new Date(s.at).toLocaleString()}`)))),
       h('div', { class: 'map-dialog-actions' }, h('span', { class: 'spacer' }), h('button', { class: 'primary' }, 'Close'))),
   );
@@ -357,6 +363,7 @@ function drawShop(message = state.shop.message, error = false) {
       s.can_edit ? h('p', { class: 'muted small' }, 'This is what players see (without your notes). They buy from the token on the map.') : null,
       purse != null ? h('p', { class: 'shop-purse' }, `You have ${formatPrice(purse)}`, h('span', { class: 'muted small' }, ' (the coins on your sheet)')) : null,
       rows.length ? h('ul', { class: 'shop-list' }, ...rows) : h('p', { class: 'muted' }, 'Nothing for sale.'),
+      sellSection(s),
       h('p', { class: error ? 'error small' : 'muted small', role: 'status' }, message || ''),
       h('div', { class: 'map-dialog-actions' }, h('span', { class: 'spacer' }), h('button', { type: 'button', class: 'primary', onclick: () => dialog.close() }, 'Close'))),
   );
@@ -374,6 +381,44 @@ async function buyLine(l, qty) {
     if (!res) return;
     state.shop.data = res.shop;
     drawShop(`You bought ${res.bought.qty > 1 ? `${res.bought.qty} × ` : ''}${res.bought.name} for ${formatPrice(res.bought.paid)}. It's in your Inventory.`);
+    await reloadSheet();
+  } catch (err) {
+    if (err instanceof LoggedOut) return state.guarded(() => { throw err; });
+    drawShop(err.message, true);
+  }
+}
+
+/** Players: what the merchant would pay for each of their things, with a Sell button. */
+function sellSection(s) {
+  if (s.can_edit) return s.buy_rate == null ? null : h('p', { class: 'muted small' }, `Players can sell their things here for ${s.buy_rate}% of what they're worth.`);
+  if (s.buy_rate == null) return h('p', { class: 'muted small' }, `${s.name} doesn't buy anything.`);
+  const rows = (s.offers ?? []).map((o) => {
+    const qty = h('input', { type: 'number', min: '1', max: String(o.qty), step: '1', value: '1', class: 'shop-qty', 'aria-label': `How many ${o.name} to sell` });
+    const sell = h('button', { type: 'button', class: 'ghost', disabled: o.each == null || !s.open, onclick: () => sellLine(o, Math.min(o.qty, Math.max(1, Math.round(Number(qty.value) || 1)))) }, 'Sell');
+    return h('li', { class: 'shop-item shop-offer', 'data-offer': o.line },
+      h('div', { class: 'shop-item-body' },
+        h('span', { class: 'shop-item-name' }, o.name),
+        h('span', { class: 'muted small' }, [o.qty > 1 ? `you have ${o.qty}` : '', o.equipped ? 'equipped' : '', o.attuned ? 'attuned' : ''].filter(Boolean).join(' · '))),
+      h('span', { class: 'shop-price' }, o.each == null ? '—' : formatPrice(o.each)),
+      h('span', { class: 'muted small shop-left' }, o.each == null ? "can't price it" : o.qty > 1 ? 'each' : ''),
+      h('span', { class: 'shop-buy' }, o.each == null || o.qty < 2 ? null : qty, sell));
+  });
+  return h('details', { class: 'shop-sell', open: !!state.shop?.sellOpen, ontoggle: (e) => { state.shop.sellOpen = e.target.open; } },
+    h('summary', {}, `Sell to ${s.name}`, h('span', { class: 'muted small' }, ` (pays ${s.buy_rate}% of what things are worth)`)),
+    rows.length ? h('ul', { class: 'shop-list' }, ...rows) : h('p', { class: 'muted small' }, 'Your inventory is empty.'));
+}
+
+async function sellLine(o, qty) {
+  const s = state.shop.data;
+  const total = o.each * qty;
+  if (!confirm(`Sell ${qty > 1 ? `${qty} × ` : ''}${o.name} to ${s.name} for ${formatPrice(total)}?${o.equipped ? ' It is equipped.' : ''} The coins go onto your sheet.`)) return;
+  try {
+    await flushSheet();
+    const res = await state.guarded(() => api('POST', `${base()}/${s.id}/sell`, { line: o.line, qty }));
+    if (!res) return;
+    state.shop.data = res.shop;
+    state.shop.sellOpen = true;
+    drawShop(`You sold ${res.sold.qty > 1 ? `${res.sold.qty} × ` : ''}${res.sold.name} for ${formatPrice(res.sold.paid)}.`);
     await reloadSheet();
   } catch (err) {
     if (err instanceof LoggedOut) return state.guarded(() => { throw err; });

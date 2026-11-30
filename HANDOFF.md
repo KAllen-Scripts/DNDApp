@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-30: Selling to merchants
+- Players sell their things in a merchant's shop (Sell to <name>): the merchant pays its buy rate (50% by default, the DM's per merchant, or doesn't buy) of the merchant's price, the DM's item price, the PHB price or a magic item's rarity price (`shared/src/prices.js`); coins onto the sheet, line down, the merchant's stock up, a "sold" line in Sales. `POST …/merchants/:mid/sell`; docs/spec/creatures-items.md. Tests: merchants (server, web), coins.
+
 ### 2026-11-30: Anime cringe nat 20 / nat 1 effects
 - Kenny asked for "hentai themes" as self-aware cringe humour; built as an innuendo-only anime parody group (nothing explicit): 3 for a 20, 4 for a 1, each with a Web Audio sound, in `dice/moments.js` (tone `anime`, `TONES` names the tray's groups) and a "Random: anime cringe" pick. Tests: dice-moments.test.js covers the new tone.
 
