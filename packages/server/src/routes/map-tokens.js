@@ -15,6 +15,7 @@ import { RADII } from './maps.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { mapFacts, tokenFacts } from '../modules/facts.js';
 import { applyToMap } from '../modules/apply.js';
+import { moduleStartFight } from '../maps/fight.js';
 
 /** A move's length on the map (in its unit) in feet. */
 const feetOf = (map, value) => {
@@ -261,6 +262,7 @@ export function registerMapTokens(app, r) {
         const fx = { creature: tokenFacts(now, tok, { sheetOf }), move: { feet: movedFeet, in_combat: !!now.combat, from: { x: token.x, y: token.y }, to: { x: tok.x, y: tok.y } }, map: mapFacts(now) };
         const res = modules.emit(a.cid, 'token.moved', fx, { by: request.user.id });
         applyToMap({ maps, cid: a.cid, mapId: map.id, actions: res.actions, fx, by: request.user.id });
+        moduleStartFight({ maps, sheets, store, modules }, a.cid, map.id, res.actions, request.user.id);
       }
       heard = true;
     }
