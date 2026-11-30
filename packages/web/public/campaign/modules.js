@@ -156,6 +156,8 @@ function card(m, show) {
       h('span', { class: 'muted small' }, `v${m.version} · ${MADE_BY[m.source.made_by] ?? ''}`),
     ),
     m.paused && h('p', { class: 'error small' }, `Paused: ${m.paused}. Switch it on again when it’s fixed.`),
+    m.page_error && h('p', { class: 'error small module-page-error' }, `Its page code failed (${m.page_error.role === 'dm' ? 'on your page' : 'on a player’s page'}): ${m.page_error.message} `,
+      h('button', { type: 'button', class: 'ghost small', onclick: () => { state.view = 'build'; state.changing = m; state.built = null; state.asked = `Its page code fails with this error, fix it: ${m.page_error.message}`; state.said = null; draw(); } }, 'Fix with the AI')),
     m.module.summary && h('p', { class: 'small' }, m.module.summary),
     h('details', {}, h('summary', {}, 'How it works'), rulesList(m.lines)),
     h('div', { class: 'modules-row' },

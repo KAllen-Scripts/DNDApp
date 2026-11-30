@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-30: Campaign modules stage 7: modules that change the page
+- A module's `page` (CSS, a script run as a blob: module with `app`: panels, fields, buttons, live events; `campaign/module-pages.js`); `GET /module-pages`, `POST …/page-error` (kept for the DM, Fix with the AI); CSP `script-src 'self' blob:`; `?safe` runs none. Doom clock in the catalogue (28). Chromium check: blob: imports work under the CSP, eval doesn't.
+
 ### 2026-11-30: Campaign modules stage 6: more moments, the AI in play
 - `token.arrived` (links, places, leaving, the party panel's Bring here, journeys ending), `map.brought`, `time.passed`, `day.started`; cantrips from the sheet (`POST /sheet/spells/cantrip`, a Cast button on every cantrip); the `ask_ai` action (`modules/play.js`, task `modules_play`, 30 a campaign an hour). Catalogue 27 (crit narrator, rations). `PIPELINE_VERSION` 42.
 

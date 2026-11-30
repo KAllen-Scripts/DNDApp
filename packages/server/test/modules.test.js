@@ -724,3 +724,35 @@ test('stage 6: ask_ai: the AI’s words arrive as the module’s message; tried,
     await t.cleanup();
   }
 });
+
+test('stage 7: modules that change the page: each viewer gets the page parts meant for them; a failing script is kept for the DM once a version', async () => {
+  const { t, mods, module } = await table();
+  try {
+    const all = await module({ key: 'look', name: 'Look', page: { css: '.x { color: red; }', script: 'app.panel("float").append("hi");' } });
+    await module({ key: 'dmtool', name: 'DM tool', page: { who: 'dm', script: 'app.panel("map");' } });
+    await module({ key: 'plain', name: 'Plain', rules: [] });
+    await module({ key: 'off', name: 'Off', page: { css: 'body { }' } }, { on: false });
+    const pages = async (who) => (await t.request('GET', `/campaigns/${t.campaign.id}/module-pages`, { as: who?.token })).json().modules.map((m) => m.name);
+    assert.deepEqual(await pages(), ['Look', 'DM tool']);
+    assert.deepEqual(await pages(t.sam), ['Look']);
+    assert.match(checkModule({ name: 'Bad', page: { script: 'app.(' } }).problems.join(), /page\.script/);
+    assert.match(checkModule({ name: 'Bad', page: { who: 'cats', css: 'a{}' } }).problems.join(), /page\.who/);
+
+    const said = [];
+    t.modules.events.on('message', (e) => said.push(e));
+    const report = (who, version) => t.request('POST', `${mods}/${all.id}/page-error`, { as: who.token, body: { message: 'app.nope is not a function', version } });
+    assert.equal((await report(t.sam, 1)).json().kept, true);
+    assert.equal((await report(t.alex, 1)).json().kept, false, 'once a version');
+    assert.equal((await report(t.sam, 9)).json().kept, false, 'not an old or made-up version');
+    assert.equal(said.length, 1);
+    assert.equal(said[0].to, 'dm');
+    assert.match(said[0].text, /page code failed \(on a player’s page\): app\.nope/);
+    const card = (await t.request('GET', mods)).json().modules.find((m) => m.id === all.id);
+    assert.equal(card.page_error.message, 'app.nope is not a function');
+    // A new version starts clean.
+    await t.request('PATCH', `${mods}/${all.id}`, { body: { module: { key: 'look', name: 'Look', page: { css: '.x { color: blue; }' } } } });
+    assert.equal((await t.request('GET', mods)).json().modules.find((m) => m.id === all.id).page_error, null);
+  } finally {
+    await t.cleanup();
+  }
+});

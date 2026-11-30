@@ -68,6 +68,7 @@ const MODULES = {
   'shared/wiki-time.js': '@dndapp/shared/wiki-time.js',
   'shared/wiki-templates.js': '@dndapp/shared/wiki-templates.js',
   'shared/bestiary.js': '@dndapp/shared/bestiary.js',
+  'shared/modules.js': '@dndapp/shared/modules.js',
   'vendor/marked.js': 'marked',
   'vendor/purify.js': 'dompurify',
 };

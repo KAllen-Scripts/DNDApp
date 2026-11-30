@@ -8,7 +8,7 @@
  * admin screen) and builds the nearest thing it can, or nothing.
  */
 import { z } from 'zod';
-import { ACTIONS, AUDIENCES, EVENTS, FACTS, FIELD_ON, FIELD_SEE, FIELD_TYPES, MAX_ACTIONS_PER_RULE, MAX_RULES, SHEET_STATS, checkModule, describeModule } from '@dndapp/shared/modules.js';
+import { ACTIONS, AUDIENCES, EVENTS, FACTS, FIELD_ON, FIELD_SEE, FIELD_TYPES, MAX_ACTIONS_PER_RULE, MAX_RULES, PAGE_API, SHEET_STATS, checkModule, describeModule } from '@dndapp/shared/modules.js';
 import { CATALOGUE } from '@dndapp/shared/module-catalogue.js';
 
 const BuildOut = z.object({
@@ -35,7 +35,8 @@ function instructions() {
   "fields": { "<id>": { "on": "character" | "creature" | "campaign", "type": "number" | "counter" | "check" | "text" | "list", "label": "…", "start": <value>, "max": <counter only>, "see": "owner" | "party" | "dm", "player_edits": false, "badge": false (true: shown on the creature's token on the map) } },
   "tables": { "<id>": { "label": "…", "dice": "1d10", "rows": [ { "range": [1, 3], "text": "… {target.name} …", "then": [ <actions> ] } ] } },
   "buttons": [ { "id": "<id>", "label": "…", "who": "player" | "dm" } ],
-  "rules": [ { "when": "<event>", "button": "<button id, for button.pressed>", "if": <condition>, "do": [ { "<action>": { <params> } } ] } ] }
+  "rules": [ { "when": "<event>", "button": "<button id, for button.pressed>", "if": <condition>, "do": [ { "<action>": { <params> } } ] } ],
+  "page": { "css": "…", "script": "…", "who": "everyone" | "players" | "dm" } (optional: only to change how the page looks or add a panel) }
 At most ${MAX_RULES} rules and ${MAX_ACTIONS_PER_RULE} actions a rule. Rows' ranges cover every result of the dice.
 </format>
 
@@ -57,6 +58,13 @@ Audiences ("to"): ${Object.keys(AUDIENCES).join(', ')} (owner: the creature's pl
 Text can fill in facts: "{target.name} takes {table.total}".
 sheet_bonus stats: ${Object.entries(SHEET_STATS).map(([k, v]) => `${k} (${v})`).join(', ')}. A "sheet" rule reads only the character facts and its settings (no fields, scripts or dice): it is worked out on the character sheet itself.
 </actions>
+
+<page note="a module's page part runs in each viewer's browser; leave it out unless the DM asks for something on the screen">
+css: plain CSS added to the page (use the module's own class names; the page's colours are var(--surface), var(--text), var(--muted), var(--border), var(--accent)).
+script: the body of an async function given \`app\` (nothing else is promised; no imports, no fetch):
+${list(PAGE_API, (v) => v)}
+It only shows things: what it does goes through the module's fields (app.setField) and buttons (app.press), which the server checks, so rules still do the work. Draw panels with app.h, fill them from app.fields(), and redraw on app.on('data'). Keep it short; an error stops it and tells the DM.
+</page>
 
 <scripts>
 A "script" action or condition is JavaScript run on the server with 50 ms to finish: it gets \`facts\` and \`roll("2d6")\` and returns actions ({ "message": {…} } or a list of them) or, as a condition, true/false. Use one only when conditions and actions can't say it (arithmetic on a field, for example).
