@@ -182,6 +182,10 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-30: Termux install works when run from Claude Code
+
+The last unmerged branch (`claude/phone-install-fix`, 2026-11-16): `scripts/termux/install.sh` sets Termux's PREFIX and HOME when run under proot, and counts a built `better_sqlite3.node` as success when node-gyp fails tidying up. Every other branch was already in main.
+
 ### 2026-11-30: Campaign modules stage 8: the AI keeps them working
 - `ENGINE_VERSION` (a fingerprint of the vocabulary); each module keeps `checked_with`. On start `modules/repair.js` `recheckAll()` re-checks changed ones from their saved JSON: fine ones noted, broken ones fixed by the module builder (new version), unfixable ones paused with `repair_failed` (Fix with the AI on the card). Page errors go to the AI too. 10 a campaign a day; `MODULES_AUTO_REPAIR=off`. `PIPELINE_VERSION` 43 (the builder's page instructions).
 
