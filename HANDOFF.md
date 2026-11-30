@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-30: Roll from a Bestiary stat block (map combat gaps)
+- The stat block dialog (Bestiary and map tokens) has roll buttons: attacks' to-hit and damage, save actions' damage, saving throws, checks and skills (`statRolls` in `creatures/stat-block.js`; `statBlockRolls` in `shared/src/map.js` now also reads saves, skills and save actions). Tests: shared map.test.js, web creatures.test.js. From the gaps list (`/mnt/project-files/research/gaps/gaps-2026-11-30.md`, Map combat).
+
 ### 2026-11-30: Anime cringe nat 20 / nat 1 effects
 - Kenny asked for "hentai themes" as self-aware cringe humour; built as an innuendo-only anime parody group (nothing explicit): 3 for a 20, 4 for a 1, each with a Web Audio sound, in `dice/moments.js` (tone `anime`, `TONES` names the tray's groups) and a "Random: anime cringe" pick. Tests: dice-moments.test.js covers the new tone.
 

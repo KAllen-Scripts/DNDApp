@@ -589,7 +589,21 @@ test('companions: a player controls their companion tokens, which keep their own
     { name: 'Greatclub', hit: 6, damage: ['2d8+4'] },
   ]);
   assert.deepEqual(abilities, [{ ability: 'DEX', mod: 2 }]);
-  assert.deepEqual(statBlockRolls(''), { abilities: [], attacks: [] });
+  assert.deepEqual(statBlockRolls(''), { abilities: [], saves: [], skills: [], attacks: [], actions: [] });
+});
+
+test('statBlockRolls: saving throws, skills and actions with a save, for rolling from the Bestiary', () => {
+  const r = statBlockRolls('| STR | DEX | CON |\n|---|---|---|\n| 19 (+4) | 14 (+2) | 17 (+3) |\n'
+    + '**Saving Throws** Dex +5, Con +6\n**Skills** Perception +4, Animal Handling +2, Stealth +5\n'
+    + '***Fire Breath (Recharge 5-6).*** The dragon exhales fire in a 15-foot cone. Each creature in that area must make a DC 13 Dexterity saving throw, taking 24 (7d6) fire damage on a failed save, or half as much damage on a successful one.\n'
+    + '***Frightful Gaze.*** *Wisdom Saving Throw:* DC 12, one creature. *Failure:* The target has the Frightened condition.');
+  assert.deepEqual(r.saves, [{ ability: 'STR', mod: 4, proficient: false }, { ability: 'DEX', mod: 5, proficient: true }, { ability: 'CON', mod: 6, proficient: true }]);
+  assert.deepEqual(r.skills, [{ name: 'Perception', mod: 4 }, { name: 'Animal Handling', mod: 2 }, { name: 'Stealth', mod: 5 }]);
+  assert.deepEqual(r.actions, [
+    { name: 'Fire Breath (Recharge 5-6)', dc: 13, ability: 'DEX', damage: ['7d6'] },
+    { name: 'Frightful Gaze', dc: 12, ability: 'WIS', damage: [] },
+  ]);
+  assert.deepEqual(r.attacks, []);
 });
 
 test('the world, fourth stage: roads, random encounters, ways to travel and journeys that stop for the night', () => {
