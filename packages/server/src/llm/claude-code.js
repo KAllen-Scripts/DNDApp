@@ -10,7 +10,7 @@
  * research() (the DM looking a creature up online).
  */
 import { query, createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
-import { LLMError, LIMIT_REACHED, toOutputSchema, userContent } from './common.js';
+import { LLMError, LIMIT_REACHED, planUsageView, toOutputSchema, userContent } from './common.js';
 
 const SERVER = 'dnd';
 
@@ -111,8 +111,47 @@ export function createClaudeCodeProvider({ config, usage, queryFn = query }) {
     return result;
   }
 
+  /**
+   * The Claude plan's limits, as Claude Code's /usage shows them: how much of the 5-hour and weekly windows is
+   * used and when each resets (the SDK's experimental usage call; owner, 2026-11-30: "request /usage through the
+   * UI"). Starts Claude Code with no prompt, asks, and closes it: no model call, nothing counted.
+   */
+  async function planUsage() {
+    let done;
+    const waiting = new Promise((resolve) => { done = resolve; });
+    // A prompt that never sends a message: the process starts and answers control requests.
+    async function* idle() { await waiting; }
+    const q = queryFn({
+      prompt: idle(),
+      options: {
+        tools: [],
+        settingSources: [],
+        settings: { disableClaudeAiConnectors: true, syncClaudeAiSkills: false, syncClaudeAiPlugins: false },
+        strictMcpConfig: true,
+        skills: [],
+        persistSession: false,
+        permissionMode: 'dontAsk',
+        env: subscriptionEnv({ quiet: config.llm.quietStart !== false }),
+        ...(config.llm.claudeCodePath && { pathToClaudeCodeExecutable: config.llm.claudeCodePath }),
+      },
+    });
+    let timer;
+    try {
+      const ask = q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET;
+      if (typeof ask !== 'function') throw new LLMError('This version of Claude Code can’t report its usage.');
+      const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new LLMError('Claude Code didn’t report its usage in time.')), 30_000); });
+      return planUsageView(await Promise.race([ask.call(q, { skipBehaviors: true }), timeout]));
+    } finally {
+      clearTimeout(timer);
+      done();
+      try { q.close?.(); } catch { /* already gone */ }
+    }
+  }
+
   return {
     name: 'claude-code',
+
+    planUsage,
 
     async structured({ task, purpose, system, prompt, schema, attachments = [], campaignId, userId, effort }) {
       const result = await run({

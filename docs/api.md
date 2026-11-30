@@ -217,5 +217,6 @@ Log in with `POST /login`; send the token it returns as `Authorization: Bearer <
 | GET / POST | `/campaigns/:cid/maps/:mid/pins` | Your own pins on the map `{pins}` / add one `{x, y, label?, color?}` |
 | PATCH / DELETE | `/campaigns/:cid/maps/:mid/pins/:pid` | Move or relabel one of your pins / remove it |
 | GET | `/campaigns/:cid/usage` | AI usage this month by step and provider, plus average answer times (DM) |
+| GET | `/usage/plan` | The Claude plan's limits as Claude Code's `/usage` shows them: `{ provider, available, subscription, windows: [{ id, label, used (0-100), resets_at }], extra, checked_at, error? }`; asked at most once a minute (`?fresh=1`: again after 10 s). The admin, or anyone who's a DM in a campaign |
 
 `/ask` streams these events: `conversation`, `turn`, `tool` (what it's searching), `text` (answer tokens), `done` (`answer`, `evidence` (the transcript lines behind each citation), cost, `durationMs`, `path`: `quick` for a general D&D lookup answered the quick way, else `full`), and `error`. On each new `turn`, replace any text you've displayed rather than appending to it.

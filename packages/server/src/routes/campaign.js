@@ -9,7 +9,7 @@ import { BadRequestError, NotFoundError, sessionDateFor } from '../store.js';
 import { preparedTranscript } from '../pipeline/prepare.js';
 
 export function registerCampaign(app, r) {
-  const { DATE, access, attended, config, db, forViewer, jobs, kb, openLiveStream, openSse, pipeline, publicMessage, qa, search, store, upload } = r;
+  const { DATE, access, attended, config, db, forViewer, jobs, kb, llm, openLiveStream, openSse, pipeline, publicMessage, qa, search, store, upload } = r;
 
   // ---------- members (DM) ----------
 
@@ -472,5 +472,29 @@ export function registerCampaign(app, r) {
         )
         .get(cid),
     };
+  });
+
+  /**
+   * The Claude plan's limits, as Claude Code's /usage shows them (owner, 2026-11-30: the DM and the admin can see
+   * it): { provider, available, subscription, windows: [{ id, label, used, resets_at }], extra, checked_at }. Asked
+   * at most once a minute (each ask starts Claude Code); `?fresh=1` asks again after 10 seconds. With the API
+   * provider there are no plan limits (`api: true`). For the admin and anyone who's a DM somewhere.
+   */
+  let plan = null;
+  let planAsk = null;
+  app.get('/usage/plan', async (request) => {
+    const dmSomewhere = db.prepare("SELECT 1 FROM memberships WHERE user_id = ? AND role = 'dm' LIMIT 1").get(request.user.id);
+    if (!request.user.is_admin && !dmSomewhere) throw new AuthError('Only the DM and the admin can see the AI plan\'s usage.', 403);
+    const age = plan ? Date.now() - Date.parse(plan.checked_at) : Infinity;
+    const fresh = request.query?.fresh === '1' || request.query?.fresh === 'true';
+    if (age > 60_000 || (fresh && age > 10_000)) {
+      if (!llm?.planUsage) return { provider: config.llm.provider, available: false, subscription: null, windows: [], extra: null, checked_at: new Date().toISOString() };
+      planAsk ??= llm.planUsage()
+        .then((p) => { plan = { provider: config.llm.provider, ...p, checked_at: new Date().toISOString() }; })
+        .catch((err) => { plan = { provider: config.llm.provider, available: false, subscription: null, windows: [], extra: null, error: err.message, checked_at: new Date().toISOString() }; })
+        .finally(() => { planAsk = null; });
+      await planAsk;
+    }
+    return plan;
   });
 }

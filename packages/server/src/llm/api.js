@@ -79,6 +79,9 @@ export function createApiProvider({ config, usage, client = new Anthropic() }) {
 
   return {
     name: 'api',
+
+    /** The API is billed per token: there are no plan limits to show (the page shows this month's spend instead). */
+    planUsage: async () => ({ available: false, subscription: null, windows: [], extra: null, api: true }),
     costOf,
     call,
 
