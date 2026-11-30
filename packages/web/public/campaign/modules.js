@@ -301,7 +301,9 @@ async function log() {
   if (!res.log.length) return [h('p', { class: 'muted' }, 'Nothing yet: what modules do in play shows here.')];
   return [h('ol', { class: 'module-log' }, res.log.map((l) => h('li', {},
     h('span', { class: 'muted small' }, new Date(l.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })), ' ',
-    h('strong', {}, names.get(l.module_id) ?? 'A module'), ` · ${l.event} · ${l.kind}${l.who ? ` (${l.who})` : ''}${l.text ? `: ${l.text}` : ''}`)))];
+    h('strong', {}, names.get(l.module_id) ?? 'A module'), ` · ${l.event} · ${l.kind}${l.who ? ` (${l.who})` : ''}${l.text ? `: ${l.text}` : ''}`,
+    l.change && !l.undone ? h('button', { type: 'button', class: 'ghost small', title: 'Put the field back as it was', onclick: () => act(say, () => api('POST', `${base()}/log/${l.id}/undo`), 'Undone.') }, 'Undo') : null,
+    l.undone ? h('span', { class: 'muted small' }, ' (undone)') : null)))];
 }
 
 /** Write a module as JSON or import a file; it's checked first. */

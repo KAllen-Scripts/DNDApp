@@ -208,6 +208,103 @@ export const CATALOGUE = [
       rules: [{ when: 'roll.made', if: { eq: [{ var: 'roll.natural' }, 20] }, do: [{ message: { text: 'Natural 20 for {creature.name}!', to: 'table' } }] }],
     },
   },
+  {
+    inspired_by: 'The DMG’s Honor score',
+    module: {
+      key: 'honor',
+      name: 'Honor',
+      summary: 'Characters have an Honor score (10 to start) the DM raises and lowers. The DM presses Honor check for a character: a d20 plus their Honor modifier, for the table to see.',
+      fields: { honor: { on: 'character', type: 'number', label: 'Honor', start: 10, see: 'party' } },
+      buttons: [{ id: 'check', label: 'Honor check', who: 'dm' }],
+      rules: [
+        {
+          when: 'button.pressed', button: 'check', if: { var: 'creature.name' },
+          do: [{ script: 'const score = Number(facts.creature.fields.honor ?? 10);\nconst mod = Math.floor((score - 10) / 2);\nconst d20 = roll("1d20");\nreturn { message: { text: `${facts.creature.name} makes an Honor check: ${d20} ${mod >= 0 ? "+" : "-"} ${Math.abs(mod)} = ${d20 + mod}`, to: "table" } };' }],
+        },
+      ],
+    },
+  },
+  {
+    inspired_by: 'Inspiration trackers (many Foundry modules)',
+    module: {
+      key: 'inspiration',
+      name: 'Inspiration',
+      summary: 'Whether each character has Inspiration, on their sheet. The DM gives it; the player spends it, and the table hears.',
+      fields: { inspired: { on: 'character', type: 'check', label: 'Inspiration', see: 'party' } },
+      buttons: [
+        { id: 'give', label: 'Give Inspiration', who: 'dm' },
+        { id: 'use', label: 'Use Inspiration', who: 'player' },
+      ],
+      rules: [
+        { when: 'button.pressed', button: 'give', if: { var: 'creature.name' }, do: [{ set_field: { field: 'inspired', who: 'creature', value: true } }, { message: { text: '{creature.name} is inspired!', to: 'table' } }] },
+        { when: 'button.pressed', button: 'use', if: { var: 'creature.fields.inspired' }, do: [{ set_field: { field: 'inspired', who: 'creature', value: false } }, { message: { text: '{creature.name} uses their Inspiration.', to: 'table' } }] },
+        { when: 'button.pressed', button: 'use', if: { not: { var: 'creature.fields.inspired' } }, do: [{ message: { text: 'You don’t have Inspiration right now.', to: 'owner' } }] },
+      ],
+    },
+  },
+  {
+    inspired_by: 'Wild magic and spell mishap tables (many Foundry modules)',
+    module: {
+      key: 'spell_mishaps',
+      name: 'Spell mishaps',
+      summary: 'A natural 1 on a spell attack rolls on a table of magical mishaps. Mostly harmless; edit the rows to taste.',
+      tables: {
+        mishaps: {
+          label: 'Spell mishap', dice: '1d8',
+          rows: [
+            { range: [1, 2], text: '{attacker.name}’s spell fizzles with a puff of coloured smoke.' },
+            { range: [3, 3], text: '{attacker.name}’s hair stands on end for the next hour.' },
+            { range: [4, 4], text: 'A harmless shower of sparks: everyone within 10 ft of {attacker.name} smells of ozone.' },
+            { range: [5, 5], text: '{attacker.name} speaks only in rhymes until the end of their next turn.' },
+            { range: [6, 6], text: 'Wild light: {attacker.name} glows (dim light, 10 ft) for a minute.' },
+            { range: [7, 7], text: 'The magic snaps back: {attacker.name} takes 1d6 force damage.' },
+            { range: [8, 8], text: 'The spell goes wide and hits the nearest other creature instead (the DM picks).' },
+          ],
+        },
+      },
+      rules: [{ when: 'attack.after', if: { all: [{ var: 'attack.spell' }, { eq: [{ var: 'result.natural' }, 1] }] }, do: [{ roll_table: { table: 'mishaps', who: 'attacker', to: 'table' } }] }],
+    },
+  },
+  {
+    inspired_by: 'A common way to make fights harder',
+    module: {
+      key: 'deadly_monsters',
+      name: 'Deadly monsters',
+      summary: 'Enemies score a critical hit on a lower roll (19 or 20 by default, a setting).',
+      settings: { from: { label: 'Enemies crit on', type: 'choice', options: ['19', '18'], value: '19' } },
+      rules: [
+        { when: 'attack.before', if: { all: [{ eq: [{ var: 'attacker.side' }, 'enemy'] }, { eq: [{ setting: 'from' }, '19'] }] }, do: [{ crit_on: { at: 19 } }] },
+        { when: 'attack.before', if: { all: [{ eq: [{ var: 'attacker.side' }, 'enemy'] }, { eq: [{ setting: 'from' }, '18'] }] }, do: [{ crit_on: { at: 18 } }] },
+      ],
+    },
+  },
+  {
+    inspired_by: 'Combat trackers’ round announcements (Foundry’s Combat Utility Belt and others)',
+    module: {
+      key: 'round_announcer',
+      name: 'Round announcer',
+      summary: 'Each new round of a fight is announced to the table.',
+      rules: [{ when: 'round.start', do: [{ message: { text: 'Round {combat.round} begins.', to: 'table' } }] }],
+    },
+  },
+  {
+    inspired_by: 'Concentration helpers (Foundry’s Concentration Notifier and others)',
+    module: {
+      key: 'concentration_reminder',
+      name: 'Concentration reminder',
+      summary: 'At the start of a concentrating creature’s turn, its player (or the DM) is reminded.',
+      rules: [{ when: 'turn.start', if: { has: [{ var: 'creature.conditions' }, 'concentrating'] }, do: [{ message: { text: '{creature.name} is concentrating on a spell.', to: 'owner' } }] }],
+    },
+  },
+  {
+    inspired_by: 'Death save reminders (many Foundry modules)',
+    module: {
+      key: 'death_saves',
+      name: 'Death save call-out',
+      summary: 'When a player character starts their turn at 0 hit points, the table hears it’s time for a death saving throw.',
+      rules: [{ when: 'turn.start', if: { all: [{ eq: [{ var: 'creature.kind' }, 'pc'] }, { var: 'creature.down' }] }, do: [{ message: { text: '{creature.name} is dying: roll a death saving throw!', to: 'table' } }] }],
+    },
+  },
 ];
 
 /** One catalogue entry by its key, or null. */

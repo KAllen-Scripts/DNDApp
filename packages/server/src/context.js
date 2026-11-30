@@ -71,7 +71,7 @@ export async function createContext({ config = defaultConfig, paths = defaultPat
   // Places and tokens linked to a wiki page follow its title, and lose the link when it's deleted.
   linkWikiToMaps({ wiki, maps });
   // What happened on the maps on a session's day goes to the archivist with the transcript.
-  const archivist = createArchivist({ db, store, kb, search, llm, config, mapEvents: (cid, date) => maps.eventsOn(cid, date, config.notes.rolloverHour) });
+  const archivist = createArchivist({ db, store, kb, search, llm, config, mapEvents: (cid, date) => sessionEvents(cid, date) });
   const handouts = createHandouts({ db, archive, store, llm });
   const creatures = createCreatures({ db, archive, store });
   const items = createItems({ db, archive, store });
@@ -98,6 +98,17 @@ export async function createContext({ config = defaultConfig, paths = defaultPat
   const editions = createEditions({ store, books, config });
   const rolls = createRolls({ db });
   const modules = createModules({ db, archive, store, rolls, off: !!config.modules?.off });
+  // What happened on the maps and what campaign modules said at the table, in order, for the archivist.
+  const sessionEvents = (cid, date) => {
+    const hour = config.notes.rolloverHour;
+    const at = (line) => {
+      const [, hh, mm] = /^\[(\d\d):(\d\d)\]/.exec(line) ?? [0, 0, 0];
+      return ((Number(hh) - hour + 24) % 24) * 60 + Number(mm);
+    };
+    const said = modules.eventsOn(cid, date, hour).map((x) => x.line);
+    if (!said.length) return maps.eventsOn(cid, date, hour);
+    return [...maps.eventsOn(cid, date, hour), ...said].map((line, i) => ({ line, i })).sort((a, b) => at(a.line) - at(b.line) || a.i - b.i).map((x) => x.line);
+  };
   const qa = createQA({ db, store, kb, search, books, creatures, editions, wiki, modules, llm, config });
   const rests = createRests({ db, archive, store, sheets, rolls, books, config, editions });
   // Each long rest the DM calls counts towards merchants restocking.
@@ -143,5 +154,5 @@ export async function createContext({ config = defaultConfig, paths = defaultPat
   // Changes made while the server was off (or before its last run finished) still reach the archivist.
   for (const { id } of db.prepare('SELECT id FROM campaigns').all()) if (updates.pendingSince(id)) jobs.scheduleUpdates(id);
 
-  return { config, paths, db, archive, store, auth, llm, embedder, search, kb, archivist, updates, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules, items, itemFinder, merchants, mapAssets, mapStamps, pipeline, jobs, qa, books, editions, spells, forms, sheets, sheetImport, sheetReview, maps, mapReader, designDrafter, statBlocks, creatureFinder, pictures, pictureDescriber, recordings, discordBots: null, restored };
+  return { config, paths, db, archive, store, auth, llm, embedder, search, kb, archivist, updates, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules, sessionEvents, items, itemFinder, merchants, mapAssets, mapStamps, pipeline, jobs, qa, books, editions, spells, forms, sheets, sheetImport, sheetReview, maps, mapReader, designDrafter, statBlocks, creatureFinder, pictures, pictureDescriber, recordings, discordBots: null, restored };
 }

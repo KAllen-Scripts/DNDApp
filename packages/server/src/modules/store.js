@@ -12,7 +12,7 @@ import vm from 'node:vm';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { createLibrary, isLibraryId } from '../library.js';
-import { BadRequestError, NotFoundError } from '../store.js';
+import { BadRequestError, NotFoundError, sessionDateFor } from '../store.js';
 import { EVENTS, MAX_MODULES, ModuleError, checkModule, fillIn, rollAmount, runModule, tableRow } from '@dndapp/shared/modules.js';
 
 /** What each emit may do at most: actions in all, and how deep a table's `then` may chain. */
@@ -238,6 +238,41 @@ export function createModules({ db, archive, store, rolls, off = false, random =
       return rows.map((r) => ({ id: r.id, module_id: r.module_id, at: r.at, ...JSON.parse(r.data) }));
     },
 
+    /**
+     * Undo a field change a module made (from the log): the field goes back to what it was, if nothing has changed it
+     * since. Conditions and hit points from an attack are undone with the attack (the DM's Undo on its card).
+     */
+    undo(cid, logId) {
+      const row = db.prepare('SELECT * FROM module_log WHERE id = ? AND campaign_id = ?').get(Number(logId), cid);
+      if (!row) throw new NotFoundError('No such entry');
+      const entry = JSON.parse(row.data);
+      if (!entry.change) throw new BadRequestError('Only a change to a field can be undone here (an attack’s changes are undone from its card).');
+      if (entry.undone) throw new BadRequestError('That was undone already.');
+      const m = lib.get(cid, row.module_id);
+      const { key, field, before, after } = entry.change;
+      const now = fieldValue(m, valuesOf(cid, m.id), key, field);
+      if (JSON.stringify(now) !== JSON.stringify(after)) throw new BadRequestError(`${m.module.fields[field]?.label ?? field} has changed since; set it by hand.`);
+      const value = modules.setField(cid, m.id, key, field, before);
+      db.prepare('UPDATE module_log SET data = ? WHERE id = ?').run(JSON.stringify({ ...entry, undone: true }), row.id);
+      return { value };
+    },
+
+    /**
+     * What modules said at the table on a session date, for the archivist (beside the map events): lines
+     * "[HH:MM] Module: text", a player's own marked "[seen only by user N]". Messages to the DM aren't kept.
+     */
+    eventsOn(cid, date, rolloverHour) {
+      const p = (n) => String(n).padStart(2, '0');
+      const lines = [];
+      for (const e of archive.readModuleSaid(slugOf(cid))) {
+        const when = new Date(e.at);
+        if (Number.isNaN(when.getTime()) || sessionDateFor(when, rolloverHour) !== date) continue;
+        const only = e.to === 'owner' ? ` [seen only by user ${e.user_id}]` : '';
+        lines.push({ when, line: `[${p(when.getHours())}:${p(when.getMinutes())}] ${e.module}: ${e.text}${only}` });
+      }
+      return lines;
+    },
+
     /** Run one module that isn't saved (the DM trying it, the module builder's examples): nothing is kept or sent. */
     tryWith: (cid, mod, event, facts, { button = null } = {}) => modules.emit(cid, event, facts, { list: [mod], dry: true, button: button ? { module: mod.id, id: button } : null }),
 
@@ -281,6 +316,7 @@ export function createModules({ db, archive, store, rolls, off = false, random =
             }
             const who = a.who ? fx[a.who] : null;
             const tag = { module: m.id, name: m.module.name };
+            let undoable = null;
             switch (a.kind) {
               case 'message':
                 say(a.text, a.to, who ?? firstCreature(event, fx), tag);
@@ -317,6 +353,7 @@ export function createModules({ db, archive, store, rolls, off = false, random =
                 else next = Number(now) + rollAmount(a.amount, random).total;
                 if (field.type === 'list' && a.kind === 'set_field' && !Array.isArray(next)) next = [...now, String(next ?? '')];
                 changed.values[key] = { ...(changed.values[key] ?? {}), [a.field]: fitValue(field, next) };
+                undoable = { key, field: a.field, before: now, after: changed.values[key][a.field] };
                 out.notes.push({ ...tag, text: `${field.label}${who?.name ? ` (${who.name})` : ''}: ${fmt(changed.values[key][a.field])}` });
                 break;
               }
@@ -324,7 +361,7 @@ export function createModules({ db, archive, store, rolls, off = false, random =
                 // An attack's advantage, a condition, hit points: the caller does these.
                 out.actions.push({ ...a, ...tag });
             }
-            if (!opts.dry) log(cid, m.id, { event, kind: a.kind, who: who?.name ?? null, text: a.text ?? a.reason ?? a.label ?? a.condition ?? a.field ?? '' });
+            if (!opts.dry) log(cid, m.id, { event, kind: a.kind, who: who?.name ?? null, text: a.text ?? a.reason ?? a.label ?? a.condition ?? a.field ?? '', ...(undoable && { change: undoable }) });
           }
         };
         apply(run.actions, 0, f);
@@ -336,6 +373,8 @@ export function createModules({ db, archive, store, rolls, off = false, random =
         out.notes.push({ ...tag, text: textOut, to });
         if (quiet || opts.dry) return;
         out.messages.push({ ...tag, text: textOut, to });
+        // The table's, and a player's own; one meant for the DM (or for no player) stays out of the archivist's hearing.
+        if ((to === 'table' || (to === 'owner' && who?.user_id != null)) && archive) archive.appendModuleSaid(slugOf(cid), { at: new Date().toISOString(), module: tag.name, text: textOut, to, user_id: to === 'owner' ? who?.user_id ?? null : null });
         events.emit('message', { campaign_id: cid, module: tag.name, text: textOut, to, user_id: to === 'owner' ? who?.user_id ?? null : null });
       }
       function rollFor(dice, label, to, who) {

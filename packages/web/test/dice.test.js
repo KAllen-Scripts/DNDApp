@@ -262,7 +262,10 @@ test('dice: the Nat 20 and Nat 1 picks choose one effect by name or a random one
     page.submit('#dice-panel form');
     await page.settle();
     assert.equal(page.text('#dice-result .dr-nat'), 'Natural 1');
-    assert.ok(page.$('#dice-fx-layer .fx-banner.fumble.silly'), 'a silly natural 1');
+    // A silly one (Crickets is silly but looks "awkward", so go by the banner's words, not its look).
+    const { MOMENTS } = await page.module('dice/moments.js');
+    const silly = MOMENTS.filter((m) => m.kind === 'fumble' && m.tone === 'silly').map((m) => m.banner);
+    assert.ok(silly.includes(page.text('#dice-fx-layer .fx-banner.fumble .fx-banner-main')), 'a silly natural 1');
     // One by name: always that one.
     page.type('#dice-nat20', 'lightning');
     assert.equal(JSON.parse(page.window.localStorage.getItem('dndapp.dice')).nat20, 'lightning');

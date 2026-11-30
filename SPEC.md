@@ -383,6 +383,7 @@ data/archive/
     map_stamps/<id>/changes.jsonl     append-only: the whole stamp (one of the DM's own, for the map creator) after each change
     modules/<id>/changes.jsonl        append-only: the whole campaign module after each change (its versions)
     module_data/<id>/changes.jsonl    append-only: that module's fields' values after each change
+    module-messages.jsonl             append-only: what campaign modules said to the table or a player (for the archivist)
     rests.jsonl                       append-only: each rest the DM called
     sessions/0001/transcript.txt      read-only, sha256 in meta.json
     outputs/v<PIPELINE_VERSION>/<timestamp>-<run>/report.json, journal.json, knowledge_base.json, questions.json
