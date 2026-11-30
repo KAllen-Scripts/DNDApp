@@ -1,6 +1,6 @@
 # Using the app
 
-What each part of The Party Ledger does, for the admin, the DM and the players. Setup and hosting are in [hosting.md](hosting.md); the design behind each feature is in [SPEC.md](../SPEC.md) §6.
+What each part of The Party Ledger does, for the admin, the DM and the players. The same, a line each with examples, is in the app under ⚙ → **About the app** (`packages/web/public/page/about-guide.js`); a change to one goes in both. Setup and hosting are in [hosting.md](hosting.md); the design behind each feature is in [SPEC.md](../SPEC.md) §6.
 
 ## The admin screen
 

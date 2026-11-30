@@ -507,6 +507,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 - [x] Q&A with pre-search, staged tool search, streaming, cited transcript evidence.
 - [x] Rebuild and restore from the archive.
 - [x] Usage and timing stats; **AI usage** (owner, 2026-11-30): the DM (⚙ → AI usage) and the admin (admin screen) see the Claude plan's limits as Claude Code's `/usage` shows them (the 5-hour and weekly windows, how much is used, when each resets; `GET /usage/plan`, the Agent SDK's experimental usage call, `planUsage` in `llm/claude-code.js`, asked at most once a minute, no model call) and what the app's AI did this month (`GET /campaigns/:cid/usage`; `page/usage.js`).
+- [x] **About the app** (owner, 2026-11-30): a guide to every feature with examples, indexed, a line each ("No big blocks of text"): ⚙ → About the app and the admin screen's About; `page/about-guide.js` is the content, kept current by every feature PR (AGENTS.md) and checked by `web/test/about.test.js` (docs/spec/page.md).
 - [x] Character sheets: automatic values with player overrides, upload, spells with lookup (§6.4).
 - [x] Dice: rolled by the server, shown as 3D dice landing on those numbers; click-to-roll from the sheet (§6.5).
 - [x] Maps: the DM imports any map, the AI reads its grid and scale, tokens for characters, enemies and NPCs, players move their own, live for everyone (§6.6).

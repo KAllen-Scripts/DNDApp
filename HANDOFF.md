@@ -26,7 +26,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 **Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **40**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **955 tests** (server 376, shared 253, web 326; all pass 2026-11-16, after the sheet redesign). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
 
-**Live:** https://thepartyledger.fyi when the server runs on the owner's PC (Cloudflare Tunnel `thepartyledger` → `127.0.0.1:4400`, `cloudflared` as a Windows service, https forced). Merged PRs aren't live until his checkout is pulled and restarted (`npm run restart`); the permission check in a Remote Control session blocks that unless he says so in words. On 2026-10-28 `.env` had `DATA_SET=example` (the live server ran on the example data); take it out to go back to the real data. `API_key` in the repo root holds the Cloudflare token (git-ignored; never print or commit it). No player guide yet.
+**Live:** https://thepartyledger.fyi when the server runs on the owner's PC (Cloudflare Tunnel `thepartyledger` → `127.0.0.1:4400`, `cloudflared` as a Windows service, https forced). Merged PRs aren't live until his checkout is pulled and restarted (`npm run restart`); the permission check in a Remote Control session blocks that unless he says so in words. On 2026-10-28 `.env` had `DATA_SET=example` (the live server ran on the example data); take it out to go back to the real data. `API_key` in the repo root holds the Cloudflare token (git-ignored; never print or commit it). The in-app guide is ⚙ → About the app (`page/about-guide.js`; every feature PR updates it).
 
 **Installs:** the owner's PC (the server; `data/` holds the admin login "admin" and Kenny's player account; the database upgrades itself on start). His laptop (Node 24.19, `data/` with only the admin login). His Remote Control folder is `D:\Code` (checkout `D:\Code\DNDApp`). His Galaxy A20e in Termux is the host now, with the PC off ([docs/hosting.md](docs/hosting.md), 2026-11-08 change log): checkout `~/DNDApp` on the `claude/phone-host` branch until PR #154 is merged, the real data active since 2026-11-08 (`data-example/` beside it), start and stop with `bash scripts/termux/start.sh` / `stop.sh` (`~/dndapp-start.sh` runs it). The PC's `data/` is a copy from 2026-11-05.
 
@@ -181,6 +181,9 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-11-30: About the app, a guide to every feature
+- ⚙ → **About the app** (and the admin screen's **About**): 25 sections, one line per feature with an example, an index, **Find** and **For** (Players, the DM, the admin). Content in `page/about-guide.js` (data), drawn by `page/about.js`. Standing rule in AGENTS.md: every feature PR updates it. `web/test/about.test.js` flags tabs, menu buttons, wiki views, catalogue modules and docs/spec areas missing from it, and lines that grow too long.
 
 ### 2026-11-30: Campaign modules, stage 4 (the module builder)
 - The DM's **Ask the AI** (and **Change with the AI** on a module): one structured call (`modules/builder.js`, task `modules` with a label for the admin's per-campaign AI settings, campaignId passed) writes the module from the DM's words; the checker checks it (one retry with the problems), its worked examples run dry, and what it couldn't do goes to `module-requests.jsonl` and the admin's **Module requests**. Nothing is saved until the DM adds it. Tests: fake AI only (server and web `modules.test.js`); the real AI is a docs/vscode-checks.md line.

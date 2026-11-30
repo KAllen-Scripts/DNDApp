@@ -33,6 +33,7 @@ import { initBarFit } from './topbar-fit.js';
 import { WINDOW_TAB, SHEET_WINDOW, windowCampaign, besidePanel, placeBeside, setSheetCampaign, initSheetPlace } from './side-panel.js';
 import { $, h } from './dom.js';
 import { initUsage, setUsageCampaign } from './usage.js';
+import { initAbout } from './about.js';
 import { initModules, setModulesCampaign } from '../campaign/modules.js';
 import { offerPickLogin, picking } from './pick-login.js';
 
@@ -888,6 +889,7 @@ initDice();
 initRests();
 initSettings();
 initUsage();
+initAbout();
 initModules();
 initLook();
 start().catch((err) => showLogin(err.message));
