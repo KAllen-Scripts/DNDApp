@@ -134,6 +134,7 @@ export const GUIDE = [
       { name: 'The dice tray', what: 'Click dice to build a roll, or type one. Choose advantage or disadvantage for the next d20.', example: 'Type 2d6+3, or d% for a percentile roll.' },
       { name: 'Who sees it', what: 'Everyone, only the DM, or only you. The DM\'s "only me" is a secret roll.' },
       { name: 'Rolling from the sheet', what: 'Click a save, skill, initiative or attack to roll it. Shift-click for advantage, Alt-click for disadvantage.', example: 'Click Stealth; Shift-click it when you have advantage.' },
+      { name: 'Inline rolls', what: 'Dice in double brackets in the wiki, a handout, a stat block or an item become a button that rolls them. Add | and a name to label it.', example: '[[2d6+3]] or [[1d20+4|Perception]].' },
       { name: 'Dice styles', what: 'The theme\'s colour, or one of 23 styles, each with its own trail.', example: 'Dragonfire leaves embers; Frost leaves snow.' },
       { name: 'Nat 20 and nat 1', what: 'A big moment with its own sound. Pick your effect by name or a random one (epic, silly, anime cringe or anything); Try shows it.', example: 'Nat 20: Senpai noticed you. Nat 1: sad trombone.' },
       { name: 'Roller', what: 'Deluxe (glossy, about 1.7 s) or Classic (about 3.5 s), per browser. Animation, effects and sound can each go off.' },
