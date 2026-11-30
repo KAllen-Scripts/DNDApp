@@ -182,7 +182,7 @@ Don't pursue these unless the owner raises them again.
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
 ### 2026-11-30: More nat 20 and nat 1 effects, epic and silly
-- Kenny: "more visual and sound effects for nat 20 and nat 1 rolls, including genuinely good ones, and silly/funny/immature ones". The one golden burst and one red flash became a pool of 21 moments in `dice/moments.js` (10 for a 20, 11 for a 1), each with its own effects, banner lettering and a Web Audio sound (`dice/sounds.js`, no sound files). The tray has a "Nat 20 and nat 1" setting (epic and silly / epic only / silly only) and Try a 20 / Try a 1. Spec: docs/spec/dice.md.
+- Kenny: "more visual and sound effects for nat 20 and nat 1 rolls, including genuinely good ones, and silly/funny/immature ones". The one golden burst and one red flash became a pool of 21 moments in `dice/moments.js` (10 for a 20, 11 for a 1), each with its own effects, banner lettering and a Web Audio sound (`dice/sounds.js`, no sound files). The tray has a "Nat 20" and a "Nat 1" pick (Kenny: choose which effect you get): one by name, or random (any / epic / silly), each with Try (PR #173, then picks by name). Spec: docs/spec/dice.md.
 - Tests: test/dice-moments.test.js (pools, the setting, every sound on a stand-in for Web Audio that throws where a browser would), a tray test in dice.test.js. Not live until the server restarts.
 
 ### 2026-11-29: The CSS split into files beside the code they style
