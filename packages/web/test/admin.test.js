@@ -230,3 +230,37 @@ test('admin: with no campaigns, the lists say so', async () => {
     assert.match(page.text('#add-user-campaigns'), /No campaigns yet/);
   });
 });
+
+test("admin: a campaign's AI: every task with its default, set a model and effort, reset", async () => {
+  await withPage(asAdmin(), async (page, t) => {
+    const box = () => campaignCard(page, 'Test Campaign').querySelector('details.ai-settings');
+    page.click(box().querySelector('summary'));
+    await page.settle();
+    if (!box().querySelector('.ai-table')) {
+      box().open = true;
+      box().dispatchEvent(new page.window.Event('toggle'));
+      await page.settle();
+    }
+    const row = (id) => box().querySelector(`tr[data-task="${id}"]`);
+    assert.deepEqual([...box().querySelectorAll('tr[data-task]')].map((r) => r.dataset.task), Object.keys(t.config.llm.tasks));
+    const model = row('walls').querySelector('input');
+    const effort = row('walls').querySelector('select');
+    assert.equal(model.placeholder, t.config.llm.tasks.walls.model);
+    assert.equal(effort.options[0].textContent, `Default (${t.config.llm.tasks.walls.effort})`);
+
+    page.type(model, 'claude-sonnet-5-5');
+    page.type(effort, 'low');
+    page.click(button(box(), 'Save AI settings'));
+    await page.settle();
+    assert.equal(message(page), 'Saved the AI settings for Test Campaign.');
+    assert.deepEqual(t.store.getAiSettings(t.campaign.id), { walls: { model: 'claude-sonnet-5-5', effort: 'low' } });
+    // Stays open, showing what's saved.
+    assert.equal(row('walls').querySelector('select').value, 'low');
+    assert.match(page.text(box()), /1 task changed here/);
+
+    page.click(button(box(), 'Reset all to defaults'));
+    await page.settle();
+    assert.deepEqual(t.store.getAiSettings(t.campaign.id), {});
+    assert.equal(row('walls').querySelector('input').value, '');
+  });
+});

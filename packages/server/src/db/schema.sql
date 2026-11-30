@@ -46,6 +46,13 @@ CREATE TABLE IF NOT EXISTS campaign_settings (
   updated_at   TEXT NOT NULL
 );
 
+-- The admin's AI choices for a campaign (llm/settings.js): { <task>: { model?, effort? } } as JSON. No row: the defaults.
+CREATE TABLE IF NOT EXISTS campaign_ai (
+  campaign_id  INTEGER PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,
+  settings     TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+);
+
 -- Maps a name as it appears in the transcript (Discord display name) to who it is.
 CREATE TABLE IF NOT EXISTS speakers (
   campaign_id   INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

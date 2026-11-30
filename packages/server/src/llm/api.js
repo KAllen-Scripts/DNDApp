@@ -19,9 +19,11 @@ export const textOf = (message) =>
  * @param {typeof import('../config.js').config} opts.config
  * @param {ReturnType<import('./common.js').createUsage>} opts.usage
  * @param {Anthropic} [opts.client]
+ * @param {(task: string, campaignId?: number) => { model: string, effort: string }} [opts.taskFor]
+ *   a task's model and effort in a campaign (llm/settings.js); the task's defaults without it
  */
-export function createApiProvider({ config, usage, client = new Anthropic() }) {
-  const { tasks, pricing, fallbacks } = config.llm;
+export function createApiProvider({ config, usage, client = new Anthropic(), taskFor = (task) => config.llm.tasks[task] }) {
+  const { pricing, fallbacks } = config.llm;
 
   function costOf(model, u) {
     const p = pricing[model];
@@ -38,8 +40,9 @@ export function createApiProvider({ config, usage, client = new Anthropic() }) {
   /** One streamed request. Returns the final message and its cost. */
   async function call(params, { task, purpose, campaignId, userId, onText, effort: chosen, model: chosenModel }) {
     usage.checkCap('api');
-    const model = chosenModel || tasks[task].model;
-    const effort = chosen || tasks[task].effort;
+    const setting = taskFor(task, campaignId);
+    const model = chosenModel || setting.model;
+    const effort = chosen || setting.effort;
     const request = {
       model,
       max_tokens: 64000,

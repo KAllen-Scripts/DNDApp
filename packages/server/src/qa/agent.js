@@ -17,6 +17,7 @@ import { createTools } from './tools.js';
 import { creatureLabel } from '../creatures/store.js';
 import { handbookEditions } from '../sheets/books.js';
 import { routeQuestion, pickModel } from './route.js';
+import { taskSetting } from '../llm/settings.js';
 
 export class RateLimitError extends Error {}
 
@@ -254,6 +255,9 @@ export function createQA({ db, store, kb, search, books, creatures = null, editi
     // A faster model when it's a general lookup or the records found already have it (owner, 2026-10-28).
     const picked = pickModel(question, route, { mode, found: foundTitles, fast: Q.fastModel });
     const fast = picked.model === 'fast';
+    // Its own AI task each way, so the admin can set each one's model and effort per campaign (llm/settings.js).
+    const task = quick ? 'qa_quick' : fast ? 'qa_fast' : 'qa';
+    const setting = taskSetting({ db, config }, task, campaignId);
     const mine = tools.myCreaturesIn(question);
     const prompt =
       `${historyBlock(conversationId)}Question: ${question}` +
@@ -267,8 +271,9 @@ export function createQA({ db, store, kb, search, books, creatures = null, editi
     const timing = {
       path: route.path,
       why: route.reason,
-      effort: quick ? Q.quickEffort : null,
-      model: fast ? Q.fastModel : (config.llm?.tasks?.qa?.model ?? null),
+      task,
+      effort: setting.effort,
+      model: setting.model,
       model_why: picked.reason,
       system_chars: system.length,
       prompt_chars: prompt.length,
@@ -301,13 +306,11 @@ export function createQA({ db, store, kb, search, books, creatures = null, editi
     let cost = 0;
     try {
       ({ answer, costUsd: cost } = await llm.agent({
-        task: 'qa',
+        task,
         purpose: 'qa',
         system,
         prompt,
         tools: timed,
-        ...(quick && { effort: Q.quickEffort }),
-        ...(fast && { model: Q.fastModel }),
         limits: { maxToolCalls: quick ? Q.quickMaxToolCalls : Q.maxToolCalls, maxCostUsd: Q.maxCostUsd },
         campaignId,
         userId,

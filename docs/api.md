@@ -23,6 +23,8 @@ Log in with `POST /login`; send the token it returns as `Authorization: Bearer <
 | DELETE | `/admin/campaigns/:cid` | Delete a campaign from the database; its archive folder is kept and marked deleted (admin) |
 | PUT | `/admin/campaigns/:cid/members/:uid` | Add to a campaign or change role/character `{role, character_name?}` (admin) |
 | DELETE | `/admin/campaigns/:cid/members/:uid` | Remove from a campaign (admin) |
+| GET | `/admin/campaigns/:cid/ai` | The campaign's AI: `{provider, tasks: [{id, label, about, default: {model, effort}, model, effort}], efforts, models}` (`model`/`effort` null: the default) (admin) |
+| PUT | `/admin/campaigns/:cid/ai` | Replace the campaign's AI choices `{tasks: {<task>: {model?, effort?}}}` (blank or left out: the default; `{}` resets all). 400 for an unknown task, effort or a bad model name (admin) |
 | GET / PUT | `/campaigns/:cid/speakers` | Speaker map (DM) `[{speaker, display_name, user_id}]`. Link each transcript name to an account; attendance and privacy depend on it |
 | GET / PUT | `/campaigns/:cid/glossary` | Name spellings (DM) `[{term, variants[], note?}]` |
 | GET | `/campaigns/:cid/sessions` | All sessions, processing status, and whether you attended |

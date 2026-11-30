@@ -1,7 +1,7 @@
 /**
  * Admin screen: accounts (add with the campaigns they can access, change that
  * access, password, log out everywhere, block, delete) and campaigns (create,
- * who's in them, who's the DM, characters).
+ * who's in them, who's the DM, characters, and the model and effort each AI task uses in it).
  * Shown instead of Ask/Notes when the admin login is used.
  */
 import { api } from '../page/api.js';
@@ -369,6 +369,86 @@ function renderCampaign(c) {
         : h('p', { class: 'muted small' }, 'Nobody in this campaign yet.'),
       h('h4', {}, 'Add someone'),
       addForm,
+      h('h4', {}, 'AI'),
+      aiSection(c),
     ),
   );
+}
+
+const open = new Set(); // campaigns whose AI box is open, kept open across refreshes
+
+/**
+ * The model and effort each AI task uses in this campaign (owner, 2026-11-30: "Anything at all that uses the AI
+ * should have a setting in the admin panel to set, per campaign, the model and effort level"). The list is the
+ * server's (every task in config.llm.tasks); blank means the task's default, shown as the placeholder.
+ */
+function aiSection(c) {
+  const body = h('div', { class: 'ai-body' }, h('p', { class: 'muted small' }, 'Loading…'));
+  const box = h('details', {
+    class: 'ai-settings',
+    open: open.has(c.id),
+    ontoggle: () => {
+      if (box.open) open.add(c.id);
+      else open.delete(c.id);
+      if (box.open && !box.dataset.loaded) load();
+    },
+  }, h('summary', {}, 'Model and effort for each AI task'), body);
+
+  async function load() {
+    box.dataset.loaded = '1';
+    try {
+      const ai = await guarded(() => api('GET', `/admin/campaigns/${c.id}/ai`));
+      if (ai) fill(ai);
+    } catch (err) {
+      delete box.dataset.loaded;
+      body.replaceChildren(h('p', { class: 'error small' }, err.message));
+    }
+  }
+
+  function fill(ai) {
+    const listId = `ai-models-${c.id}`;
+    const rows = ai.tasks.map((t) => {
+      const model = h('input', {
+        value: t.model ?? '', placeholder: t.default.model, list: listId, spellcheck: false, autocomplete: 'off',
+        'aria-label': `${t.label} model`,
+      });
+      const effort = h('select', { 'aria-label': `${t.label} effort` },
+        h('option', { value: '', selected: !t.effort }, `Default (${t.default.effort})`),
+        ai.efforts.map((e) => h('option', { value: e, selected: t.effort === e }, e)));
+      return { t, model, effort, row: h('tr', { 'data-task': t.id },
+        h('td', {}, h('strong', {}, t.label), t.about ? h('div', { class: 'muted small' }, t.about) : null),
+        h('td', {}, model),
+        h('td', {}, effort)) };
+    });
+    const changed = rows.filter((r) => r.t.model || r.t.effort).length;
+    body.replaceChildren(
+      h('p', { class: 'muted small' },
+        'Leave a box blank to use the default. Changes apply to the next AI run in this campaign.',
+        changed ? ` ${changed} task${changed === 1 ? '' : 's'} changed here.` : ''),
+      h('datalist', { id: listId }, ai.models.map((m) => h('option', { value: m }))),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'ai-table' },
+        h('thead', {}, h('tr', {}, ...['AI task', 'Model', 'Effort'].map((x) => h('th', {}, x)))),
+        h('tbody', {}, rows.map((r) => r.row)))),
+      h('div', { class: 'editor-buttons' },
+        h('button', {
+          class: 'primary',
+          onclick: () => save(Object.fromEntries(rows.map((r) => [r.t.id, { model: r.model.value.trim(), effort: r.effort.value }]))),
+        }, 'Save AI settings'),
+        h('button', { class: 'ghost', onclick: () => save({}), disabled: !changed }, 'Reset all to defaults')),
+    );
+  }
+
+  async function save(tasks) {
+    try {
+      const ai = await guarded(() => api('PUT', `/admin/campaigns/${c.id}/ai`, { tasks }));
+      if (!ai) return;
+      fill(ai);
+      say(Object.keys(tasks).length ? `Saved the AI settings for ${c.name}.` : `${c.name}'s AI is back on the defaults.`);
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+
+  if (open.has(c.id)) load();
+  return box;
 }

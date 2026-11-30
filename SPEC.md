@@ -271,6 +271,10 @@ All AI calls go through `src/llm/` (operations: `structured`, `agent`, `research
 
 `structured()` takes optional attachments (images, PDFs); the Claude Code provider sends them as a streamed user message.
 
+The table above shows the defaults; every task is one entry of `config.llm.tasks` (`{ label, about, model, effort }`), set from the environment. Ask has three: `qa` (digging), `qa_fast` (campaign questions the records found already answer; `MODEL_QA_FAST`, `EFFORT_QA`) and `qa_quick` (general D&D lookups; `MODEL_QA_FAST`, `EFFORT_QA_QUICK`); the wiki's Make a list is `wiki_list` (`MODEL_QA`, `EFFORT_QA_QUICK`). With `MODEL_QA_FAST=off`, `qa_fast` and `qa_quick` use `MODEL_QA` and Ask never picks `qa_fast`.
+
+**Per campaign** (owner, 2026-11-30: "Anything at all that uses the AI should have a setting in the admin panel to set, per campaign, the model and effort level"): on the admin screen each campaign's card has **AI**: every task in `config.llm.tasks` (so a new task appears by itself) with a model box (any model name; suggestions are the defaults in use and the priced models) and an effort list (Default, or low to max), the defaults shown. Stored as `{ <task>: { model?, effort? } }` in `campaign_ai` and the archive's `ai.json` (`store.setAiSettings`; `llm/settings.js`). Each call's model and effort: a pick for that one call (only the DM's effort for AI walls) > the campaign's choice > the task's default (`taskSetting`, used by both providers, Ask's timing log and the DM's AI walls default). Only the admin sees or changes them (`GET`/`PUT /admin/campaigns/:cid/ai`).
+
 Decisions: the **Q&A model stays Opus**. Processing time doesn't matter, so the archivist runs at high effort with generous limits.
 
 ## 4. Data
@@ -302,6 +306,7 @@ Also accepted: `[MM:SS]`, fractional seconds, no brackets, `0:01:30 - Name: text
 | `campaigns`, `users`, `memberships` | source | Campaigns (unique name), accounts (unique name, scrypt password hash, `must_change_password`), role + character per campaign. |
 | `speakers`, `glossary` | source | As above. |
 | `campaign_settings` | source | The DM's settings per campaign (JSON, §6.10); no row means the defaults. Schema v15. |
+| `campaign_ai` | source | The admin's model and effort per AI task for a campaign (JSON, §3.5); no row means the defaults. Created by schema.sql (2026-11-30, still schema v21). |
 | `sessions` | source | Number, date played, checksum, processing status, when it was last processed (`processed_at`, schema v11). |
 | `player_notes` | source | Private notes with author and session date; `edited_at`, `deleted_at` (schema v11). |
 | `character_sheets` | source | Each player's characters per campaign, one sheet each (JSON), keyed by the player's character `number` (1, 2, …), with a version that goes up on each save; `active` marks the one they play now (at most one per player: a unique index), `activated_at` when it last became active, `deleted_at` when the player deleted it (hidden, kept). Players only (the server refuses the `dm` role; sheets a DM saved before 2026-10-08 stay but are ignored). Schema v5; several characters since v20 (each sheet before became its player's character 1, active). |
@@ -346,6 +351,7 @@ data/archive/
     campaign.json, members.json
     speakers.json, glossary.json      (+ history/)
     settings.json                     the DM's campaign settings, with when they changed (+ history/)
+    ai.json                           the admin's AI model and effort per task for this campaign (+ history/)
     corrections.jsonl                 append-only
     player-notes/<YYYY-MM-DD>.jsonl   append-only; an edit or delete is a later line with the same id
     character-sheets/<user id>.jsonl  append-only: each save's changes to the player's first character (first line = whole sheet)

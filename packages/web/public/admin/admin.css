@@ -81,3 +81,10 @@ label.check input { width: auto; flex: none; margin: 0; }
 .editor-row > td { background: var(--surface-2); padding: 0.75rem; border-radius: 8px; }
 .editor-row p { margin: 0 0 0.5rem; }
 .editor-buttons { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+
+/* A campaign's AI: model and effort per task (admin.js aiSection). */
+.ai-settings summary { cursor: pointer; font-weight: 500; }
+.ai-body { margin-top: 0.5rem; }
+.ai-body > p { margin: 0 0 0.5rem; }
+.ai-table td:first-child { min-width: 12rem; }
+.ai-table td input { width: 100%; min-width: 10rem; }

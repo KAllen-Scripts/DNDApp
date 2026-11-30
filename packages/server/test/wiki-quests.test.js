@@ -90,7 +90,7 @@ test('wiki lists: saved by the DM, filtered per viewer, never in the settings; M
 
     // Make a list: one quick call on Ask's task; an id that isn't a page is dropped. Saved, it's a list of ids.
     const made = (await t.request('POST', `${base}/lists/make`, { body: { words: 'hostile NPCs in Millbrook' } })).json();
-    assert.equal(asked.task, 'qa');
+    assert.equal(asked.task, 'wiki_list');
     assert.ok(asked.prompt.includes('hostile NPCs in Millbrook') && asked.prompt.includes('Status: Hostile'));
     assert.deepEqual(made.filter.ids, [ids.grim, ids.spy]);
     assert.deepEqual(made.pages.map((p) => p.title), ['Grim', 'The spy']);
