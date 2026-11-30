@@ -181,6 +181,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-30: Campaign modules, stage 3 (more modules, undo, the archivist)
+- 7 more catalogue modules (18 in all), Undo on a field change in the DM's log, and what modules say at the table archived (`module-messages.jsonl`) and given to the archivist among the map events (`context.js` `sessionEvents`). Token badges not built. Tests: server test/modules.test.js (14), web test/modules.test.js.
+
 ### 2026-11-30: Campaign modules, stage 2 (the page)
 - ⚙ → **Modules** for the DM (`campaign/modules.js`: Installed with switches, settings, JSON edit, versions, export, remove, Pause them all; Catalogue; Fields and buttons; What they did; Add or import), ⚙ → **House rules** for players, a **House rules** box on the sheet's Features tab (`sheet/modules.js`), module messages as toasts. Ask gets the switched-on modules as `<house_rules>` (`PIPELINE_VERSION` 40). `MODULES=off` in .env is the host's safe mode. Design: docs/spec/modules.md.
 - Tests: server test/modules.test.js (12), web test/modules.test.js (2). Not live until the server restarts (docs/vscode-checks.md).

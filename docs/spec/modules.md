@@ -10,7 +10,7 @@ The owner's calls (2026-11-30): the app is for him and people he knows, so secur
 
 1. **The engine, the store and the hooks** (built 2026-11-30): the format, its checker and the rules engine (`shared/modules.js`), the store (`server/src/modules/store.js`), the hooks in attacks, turns, rests, rolls and hit points, the routes, an 11-module catalogue (`shared/module-catalogue.js`).
 2. **The page** (built 2026-11-30): the DM's Modules screen, the players' House rules and their sheet box, live messages, Ask reading the switched-on modules, Pause them all and the host's `MODULES=off`.
-3. More catalogue modules, undo of a module's last actions, badges on tokens, module actions in the archivist's map events.
+3. **More and kept** (built 2026-11-30): 7 more catalogue modules (18), Undo of a module's field changes from the log, what modules said at the table archived (`module-messages.jsonl`) and given to the archivist among the map events. Not built: badges on tokens (a field shown on a creature's token).
 4. The module builder AI (a `modules` AI task: describe what you want; it writes the module, checks it, tries worked examples, and asks for a feature from the owner when the engine can't do it).
 
 ## A module
@@ -48,7 +48,7 @@ The facts come from `modules/facts.js` (`tokenFacts`, `characterFacts`, `flankin
 
 ## Storage
 
-`modules` (one row each: the module JSON, enabled, order, version, source `{ made_by: dm | ai | catalogue | import, asked, catalogue }`, note, paused, removed) and `module_data` (the same id: `values: { key: { field: value } }`) use the library storage (`library.js`): the whole entry archived on each change in `modules/<id>/changes.jsonl` and `module_data/<id>/changes.jsonl`; restore takes each one's last line. History and revert read the module's archive lines; a revert is a new version. A new module JSON keeps the DM's setting values where the setting still exists. `module_log` is operational (not archived). Schema v22.
+`modules` (one row each: the module JSON, enabled, order, version, source `{ made_by: dm | ai | catalogue | import, asked, catalogue }`, note, paused, removed) and `module_data` (the same id: `values: { key: { field: value } }`) use the library storage (`library.js`): the whole entry archived on each change in `modules/<id>/changes.jsonl` and `module_data/<id>/changes.jsonl`; restore takes each one's last line. History and revert read the module's archive lines; a revert is a new version. A new module JSON keeps the DM's setting values where the setting still exists. `module_log` is operational (not archived); a field change's entry keeps `change: { key, field, before, after }` for **Undo** (`modules.undo`: refused when the field has changed since, or for anything but a field; an attack's conditions and hit points are undone with the attack). What a module says to the table, or to one player (not the DM), is also appended to the archive's `module-messages.jsonl` (`{ at, module, text, to, user_id }`); `modules.eventsOn(cid, date)` gives them as "[HH:MM] Module: text" lines (a player's own "[seen only by user N]"), which `context.js` `sessionEvents` puts among the map events, in time order, for the archivist. Schema v22.
 
 ## Who can do what
 
@@ -66,4 +66,4 @@ The facts come from `modules/facts.js` (`tokenFacts`, `characterFacts`, `flankin
 
 ## The catalogue
 
-`shared/module-catalogue.js`: flanking (advantage or +2, who can), a critical hit table, fumbles, lingering injuries (the DMG idea; the table is a short summary), hero points, a bloodied call-out, massive damage (system shock), morale, going down is exhausting, sanity (a DM button with a script), a natural 20 cheer. Each has `inspired_by`. The tests check every one passes the checker.
+`shared/module-catalogue.js`: flanking (advantage or +2, who can), a critical hit table, fumbles, lingering injuries (the DMG idea; the table is a short summary), hero points, a bloodied call-out, massive damage (system shock), morale, going down is exhausting, sanity (a DM button with a script), a natural 20 cheer; honor (the DMG's Honor score), inspiration (give and use), spell mishaps, deadly monsters (enemies crit on 19 or 18), a round announcer, a concentration reminder, a death save call-out. Each has `inspired_by`. The tests check every one passes the checker.

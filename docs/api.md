@@ -96,7 +96,8 @@ Log in with `POST /login`; send the token it returns as `Authorization: Bearer <
 | POST | `/campaigns/:cid/modules/check` | Check a module without saving it (DM) `{module}` → `{problems, module, lines}` |
 | GET / POST | `/campaigns/:cid/modules/catalogue`, `/install` | The ready-made modules `{catalogue: [{key, name, summary, inspired_by, lines, installed}]}` / install one `{key}` (DM; switched off) |
 | POST | `/campaigns/:cid/modules/try` | Run a module once on made-up facts, keeping and sending nothing (DM) `{module, event, facts, button?}` → `{problems, notes: [{text, to}], actions}` |
-| GET | `/campaigns/:cid/modules/log` | What modules did, newest first (DM) `?module=&limit=` → `{log: [{id, module_id, at, event, kind, who, text}]}` |
+| GET | `/campaigns/:cid/modules/log` | What modules did, newest first (DM) `?module=&limit=` → `{log: [{id, module_id, at, event, kind, who, text, change?: {key, field, before, after}, undone?}]}` |
+| POST | `/campaigns/:cid/modules/log/:logId/undo` | Undo a module's field change from the log (DM) → `{value}`; 400 when it isn't a field change, was undone, or the field changed since |
 | POST | `/campaigns/:cid/modules/pause-all` | Pause every running module (DM) → `{paused}` (how many); each stays paused until switched on |
 | GET / PATCH / DELETE | `/campaigns/:cid/modules/:id` | One module (DM) / change it `{module?, enabled?, order?, settings?: {name: value}, note?, source?}` (a new module is a new version; setting values carry over) / take it out (archive kept) |
 | GET / POST | `/campaigns/:cid/modules/:id/history`, `/revert` | Its versions, newest first (DM) `{versions: [{version, updated_at, updated_by, name, made_by, asked, lines}]}` / go back `{version}` (a new version) |

@@ -94,6 +94,12 @@ export function registerModules(app, r) {
     return tryModule(a.cid, body);
   });
 
+  /** Undo a field change from the log (DM): the field goes back, if nothing changed it since. */
+  app.post(`${base}/log/:logId/undo`, async (request) => {
+    const a = access(request, { dm: true });
+    return modules.undo(a.cid, request.params.logId);
+  });
+
   /** Pause every running module (DM): if something's going wrong mid-game. Each stays paused until switched on. */
   app.post(`${base}/pause-all`, async (request) => {
     const a = access(request, { dm: true });

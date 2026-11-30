@@ -62,6 +62,11 @@ test('modules: the DM installs one from the catalogue, switches it on, changes a
     page.click('#modules-dialog [data-view=log]');
     await page.settle();
     assert.match(page.text('#modules-dialog .module-log'), /Hero points · button.pressed/);
+    // The hero point given can be undone from the log.
+    page.click(buttonCalled(page, '#modules-dialog .module-log', 'Undo'));
+    await page.settle();
+    assert.equal(t.modules.valuesOf(t.campaign.id, id)[`u:${t.sam.id}`].hero_points, 1);
+    assert.match(page.text('#modules-dialog .module-log'), /\(undone\)/);
   });
 });
 

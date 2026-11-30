@@ -37,6 +37,7 @@
  *     map_assets/<id>/<picture file>   one of the DM's own assets for the map creator, as uploaded
  *     map_assets/<id>/changes.jsonl    the whole asset after each change, append-only
  *     rests.jsonl                      short and long rests the DM called, append-only
+ *     module-messages.jsonl            what campaign modules said to the table or a player, append-only
  *     wiki/<id>/changes.jsonl          the whole page of the DM's wiki after each save, append-only
  *     wiki/proposals.jsonl             what the AI proposed for the wiki, the whole proposal after each change (append-only)
  *     wiki/pictures/<id>.<ext>         a picture for the wiki, as uploaded (or copied from a creature, item, map, handout or token)
@@ -314,6 +315,9 @@ export function createArchive(root) {
     /** Every line kept for one entry (its history: a module's versions). */
     libraryLines: (slug, folder, id) => readLines(path.join(campaignDir(slug), libraryDir(folder), mapDir(id), 'changes.jsonl')),
     appendRest: (slug, entry) => appendLine(path.join(campaignDir(slug), 'rests.jsonl'), entry),
+    /** What campaign modules said to the table (or one player), for the archivist's map events. */
+    appendModuleSaid: (slug, entry) => appendLine(path.join(campaignDir(slug), 'module-messages.jsonl'), entry),
+    readModuleSaid: (slug) => readLines(path.join(campaignDir(slug), 'module-messages.jsonl')),
 
     /** Knowledge-base snapshot and journal after an archivist run. */
     saveRunOutput(slug, runLabel, files) {

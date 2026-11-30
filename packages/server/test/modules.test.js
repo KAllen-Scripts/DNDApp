@@ -11,6 +11,7 @@ import { checkModule, evaluate, runModule, fillIn, describeModule } from '@dndap
 import { CATALOGUE, catalogueEntry } from '@dndapp/shared/module-catalogue.js';
 import { runScript } from '../src/modules/store.js';
 import { houseRules } from '../src/qa/agent.js';
+import { sessionDateFor } from '../src/store.js';
 
 const readOut = { readable: true, kind: 'battle', name: 'Cave', description: '', grid: { visible: true, columns: 20, rows: 14 }, scale: { distance: null, unit: null, per: null }, notes: '' };
 
@@ -369,5 +370,62 @@ test('Ask knows the switched-on house rules; the DM pauses every module at once;
     assert.equal(tried.notes.length, 1);
   } finally {
     await off.cleanup();
+  }
+});
+
+test('stage 3: the archivist hears what modules said at the table; the DM undoes a field change from the log', async () => {
+  const { t, mods, sheet } = await table();
+  try {
+    await sheet(t.sam, { name: 'Thorin' });
+    const hero = (await t.request('POST', `${mods}/install`, { body: { key: 'hero_points' } })).json();
+    await t.request('PATCH', `${mods}/${hero.id}`, { body: { enabled: true } });
+    const insp = (await t.request('POST', `${mods}/install`, { body: { key: 'inspiration' } })).json();
+    await t.request('PATCH', `${mods}/${insp.id}`, { body: { enabled: true } });
+    await t.request('POST', `${mods}/${insp.id}/buttons/give`, { body: { user_id: t.sam.id } });
+    await t.request('POST', `${mods}/${hero.id}/buttons/give`, { body: { user_id: t.sam.id } }); // to the owner: Sam's alone
+
+    const date = sessionDateFor(new Date(), t.config.notes.rolloverHour);
+    const lines = t.modules.eventsOn(t.campaign.id, date, t.config.notes.rolloverHour).map((x) => x.line);
+    assert.ok(lines.some((l) => /^\[\d\d:\d\d\] Inspiration: Thorin is inspired!$/.test(l)), lines.join('\n'));
+    assert.ok(lines.some((l) => l.endsWith(`Hero points: Thorin gets a hero point. [seen only by user ${t.sam.id}]`)), lines.join('\n'));
+    assert.deepEqual(t.modules.eventsOn(t.campaign.id, '2001-01-01', 4), []);
+    // The archivist gets them among the map events, in time order.
+    const heard = t.sessionEvents(t.campaign.id, date);
+    assert.ok(heard.some((l) => /The DM showed the map/.test(l)) && heard.some((l) => /Thorin is inspired/.test(l)), heard.join('\n'));
+
+    // Undo the hero point from the log; a second undo, or one after a later change, is refused.
+    const log = (await t.request('GET', `${mods}/log`)).json().log;
+    const gave = log.find((l) => l.module_id === hero.id && l.kind === 'add_field');
+    assert.deepEqual(gave.change, { key: `u:${t.sam.id}`, field: 'hero_points', before: 1, after: 2 });
+    assert.equal((await t.request('POST', `${mods}/log/${gave.id}/undo`, { as: t.sam.token })).statusCode, 403);
+    assert.equal((await t.request('POST', `${mods}/log/${gave.id}/undo`)).json().value, 1);
+    assert.equal((await t.request('POST', `${mods}/log/${gave.id}/undo`)).statusCode, 400);
+    const said = log.find((l) => l.kind === 'message');
+    assert.equal((await t.request('POST', `${mods}/log/${said.id}/undo`)).statusCode, 400, 'only field changes');
+    const set = log.find((l) => l.module_id === insp.id && l.kind === 'set_field');
+    await t.request('PATCH', `${mods}/${insp.id}/fields`, { body: { key: `u:${t.sam.id}`, field: 'inspired', value: false } });
+    assert.match((await t.request('POST', `${mods}/log/${set.id}/undo`)).json().error, /changed since/);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('stage 3: a new round is announced, and a dying character’s turn calls for a death save', async () => {
+  const { t, base, add, mods } = await table();
+  try {
+    for (const key of ['round_announcer', 'death_saves']) {
+      const m = (await t.request('POST', `${mods}/install`, { body: { key } })).json();
+      await t.request('PATCH', `${mods}/${m.id}`, { body: { enabled: true } });
+    }
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5, hp: { current: 0, max: 10 } });
+    const fight = (body) => t.request('POST', `${base}/combat`, { body });
+    await fight({ action: 'start' });
+    await fight({ action: 'set', id: thorin.id, init: 12 });
+    const first = (await fight({ action: 'next' })).json();
+    assert.ok(first.notes?.some((n) => /Thorin is dying/.test(n)), JSON.stringify(first.notes));
+    const second = (await fight({ action: 'next' })).json();
+    assert.ok(second.notes.some((n) => /Round 2 begins/.test(n)), JSON.stringify(second.notes));
+  } finally {
+    await t.cleanup();
   }
 });
