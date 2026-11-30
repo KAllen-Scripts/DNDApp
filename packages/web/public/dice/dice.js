@@ -15,7 +15,7 @@ import { api, storage } from '../page/api.js';
 import { formatTerms, parseRoll } from '/shared/dice.js';
 import { createFx, banner } from './effects.js';
 import { play } from './sounds.js';
-import { pickMoment, showMoment, MOMENTS, RANDOM, validChoice } from './moments.js';
+import { pickMoment, showMoment, MOMENTS, RANDOM, TONES, validChoice } from './moments.js';
 import { $, h } from '../page/dom.js';
 
 const SETTINGS_KEY = 'dndapp.dice';
@@ -642,8 +642,7 @@ function momentPicker(kind, key, label) {
     h('label', { class: 'dice-roller' }, label,
       h('select', { id: `dice-${key}`, class: 'dice-moment-pick', onchange: (e) => { state.settings[key] = e.target.value; saveSettings(); tryMoment(kind); } },
         h('optgroup', { label: 'Random' }, Object.entries(RANDOM).map(([k, name]) => h('option', { value: k }, name))),
-        group('epic', 'Epic'),
-        group('silly', 'Silly'))),
+        Object.entries(TONES).map(([tone, name]) => group(tone, name)))),
     h('button', { type: 'button', class: 'link dice-try-moment', onclick: () => tryMoment(kind) }, 'Try'));
 }
 
