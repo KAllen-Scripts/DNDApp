@@ -396,7 +396,7 @@ function rollButton(content, get, cls = '') {
   b.addEventListener('click', (e) => {
     const r = get();
     // A halfling's Luck: a 1 on the d20 is rolled again (state.calc.d20, shared/feats.js).
-    roll(withD20Rule(r.notation, state.calc.d20), { label: r.label, mode: rollModeFromEvent(e), then: r.then, initiative: r.initiative, disadvantage: r.disadvantage, advantage: r.advantage });
+    roll(withD20Rule(r.notation, state.calc.d20), { label: r.label, mode: rollModeFromEvent(e), then: r.then, initiative: r.initiative, disadvantage: r.disadvantage, advantage: r.advantage, test: r.test });
   });
   return b;
 }
@@ -416,6 +416,8 @@ export const check = (key, label, why = {}) => () => {
     label: notes.length ? `${label} (${notes.join(', ')})` : label,
     disadvantage: rollDisadvantage(state.calc, { kind: 'check', ...why }),
     advantage: rollAdvantage(state.calc, why),
+    // Campaign modules hear it as a check (check.before, check.made).
+    ...(why.ability && { test: { kind: why.skill ? 'skill' : why.kind === 'save' ? 'save' : 'check', ability: why.ability, ...(why.skill && { skill: why.skill }) } }),
   };
 };
 

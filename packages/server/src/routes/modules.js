@@ -10,9 +10,20 @@ import { BadRequestError, NotFoundError } from '../store.js';
 import { ACTIONS, AUDIENCES, EVENTS, FACTS, FIELD_ON, FIELD_SEE, FIELD_TYPES, MODULE_API, checkModule, describeModule } from '@dndapp/shared/modules.js';
 import { CATALOGUE, catalogueEntry } from '@dndapp/shared/module-catalogue.js';
 import { characterFacts } from '../modules/facts.js';
+import { isMapId } from '../maps/store.js';
+
+/** A field's value on a token's badge, or null for nothing to show (unticked, empty, 0 on a plain number). */
+export function badgeText(def, v) {
+  if (def.type === 'check') return v ? def.label : null;
+  if (def.type === 'list') return Array.isArray(v) && v.length ? String(v.at(-1)).slice(0, 40) : null;
+  if (def.type === 'counter') return `${def.label} ${Number(v) || 0}${def.max != null ? `/${def.max}` : ''}`;
+  if (def.type === 'number') return Number(v) ? `${def.label} ${v}` : null;
+  const s = String(v ?? '').trim();
+  return s ? s.slice(0, 40) : null;
+}
 
 export function registerModules(app, r) {
-  const { access, archive, db, moduleBuilder, modules, requireAdmin, sheets, store } = r;
+  const { access, archive, db, maps, moduleBuilder, modules, requireAdmin, sheets, store } = r;
   if (!modules) return;
 
   const base = '/campaigns/:cid/modules';
@@ -214,6 +225,44 @@ export function registerModules(app, r) {
       out.push({ id: m.id, name: m.module.name, fields, buttons, values });
     }
     return { modules: out, characters: dm ? chars : chars.filter((c) => c.user_id === a.userId || out.some((m) => m.values[c.key])) };
+  });
+
+  /**
+   * Badges on a map's tokens (fields marked `badge`), as this viewer may see them: the tokens they can see, and
+   * of those fields, the DM's every one, a player's those marked party and their own creatures' marked owner.
+   * Returns { badges: { <token id>: [{ module, field, label, text }] } } (a token with nothing to show is left out).
+   */
+  app.get('/campaigns/:cid/maps/:mid/badges', async (request) => {
+    const a = access(request);
+    if (!isMapId(request.params.mid)) throw new NotFoundError('No such map');
+    const map = maps.get(a.cid, request.params.mid);
+    const view = maps.view(map, a);
+    if (!view) throw new NotFoundError('No such map');
+    const dm = a.role === 'dm';
+    const seen = new Set(view.tokens.map((t) => t.id));
+    const list = modules.enabled(a.cid)
+      .map((m) => ({ m, fields: Object.entries(m.module.fields).filter(([, f]) => f.badge && (dm || f.see !== 'dm')) }))
+      .filter((x) => x.fields.length);
+    const badges = {};
+    if (!list.length) return { badges };
+    for (const t of map.tokens) {
+      if (!seen.has(t.id)) continue;
+      const key = t.kind === 'pc' && t.user_id != null ? `u:${t.user_id}` : `t:${map.id}:${t.id}`;
+      const kinds = modules.kindsFor(key);
+      const mine = t.user_id != null && t.user_id === a.userId;
+      const out = [];
+      for (const { m, fields } of list) {
+        const stored = modules.valuesOf(a.cid, m.id);
+        for (const [f, def] of fields) {
+          if (!kinds.includes(def.on)) continue;
+          if (!dm && def.see === 'owner' && !mine) continue;
+          const text = badgeText(def, modules.fieldValue(m, stored, key, f));
+          if (text != null) out.push({ module: m.module.name, field: f, label: def.label, text });
+        }
+      }
+      if (out.length) badges[t.id] = out.slice(0, 6);
+    }
+    return { badges };
   });
 
   /** Change a field's value: { key, field, value }. The DM, any; a player, their own character's when the field lets them. */

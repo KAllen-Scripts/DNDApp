@@ -21,6 +21,7 @@ import { d20Rule, featsOf } from './feats.js';
 import { str, int, newId } from './clean.js';
 import { conditionEffects, normalizeConditions } from './conditions.js';
 import { sheetFlight } from './flight.js';
+import { moduleSheetEffects } from './module-sheet.js';
 
 export { WEAPONS };
 
@@ -539,7 +540,7 @@ const POWERFUL_BUILD = /goliath|firbolg|bugbear|loxodon|centaur|\borc\b/i;
  * Trades, Remarkable Athlete, Diamond Soul, Primal Champion, the Defense
  * fighting style... (docs/notes/class-features-audit.md has the list).
  */
-export function computeSheet(sheet, { weight = 'capacity', edition = '2014' } = {}) {
+export function computeSheet(sheet, { weight = 'capacity', edition = '2014', sheet_rules: sheetRules = null } = {}) {
   const ed = edition === '2024' ? '2024' : '2014';
   const overrides = sheet.overrides ?? {};
   const auto = {};
@@ -558,7 +559,8 @@ export function computeSheet(sheet, { weight = 'capacity', edition = '2014' } = 
 
   const pb = set('proficiency_bonus', 2 + Math.floor((level - 1) / 4));
   // Magic items equipped (and attuned) change the sheet: a score set (Gauntlets of Ogre Power) or raised, AC, saves...
-  const effects = activeEffects(sheet.inventory);
+  // …and the campaign's modules (shared/module-sheet.js: a house rule's +1 AC, say).
+  const effects = [...activeEffects(sheet.inventory), ...moduleSheetEffects(sheetRules, sheet, classes)];
   const sum = (target) => effects.filter((e) => e.target === target).reduce((n, e) => n + e.value, 0);
   const scores = {};
   // Capstones that raise scores past 20: Primal Champion (barbarian 20: Str and Con +4, to 24, 2024: 25), Body and Mind (2024 monk 20: Dex and Wis +4, to 25).
@@ -690,6 +692,7 @@ export function computeSheet(sheet, { weight = 'capacity', edition = '2014' } = 
   // Tough: 2 more each level.
   if (feat('feat_tough')) hp += 2 * Math.min(20, classes.reduce((n, c) => n + c.level, 0));
   // Exhaustion 4 (2014): the maximum is halved.
+  hp += sum('hp_max');
   set('hp_max', classes.length ? (cond.hpMaxHalved ? Math.max(1, Math.floor(hp / 2)) : hp) : null);
   set('hit_dice', [...dice].sort((x, y) => y[0] - x[0]).map(([die, n]) => `${n}d${die}`).join(' + '));
 

@@ -125,14 +125,37 @@ export function createModules({ db, archive, store, rolls, off = false, random =
     db.prepare('INSERT INTO module_log (campaign_id, module_id, at, data) VALUES (?, ?, ?, ?)').run(cid, moduleId, new Date().toISOString(), JSON.stringify(entry));
   };
 
+  // The enabled modules' sheet rules ride on the campaign settings (store.getSettings), so the sheet works them
+  // out on the page and the server alike; a change to them is sent as new settings.
+  const sheetRules = (cid) => (off ? [] : modules.enabled(cid))
+    .map((m) => ({ key: m.module.key, name: m.module.name, settings: m.module.settings, rules: m.module.rules.filter((r) => r.when === 'sheet') }))
+    .filter((m) => m.rules.length);
+  const sheetSeen = new Map();
+  const changed = (cid, out) => {
+    // What shows modules' fields (the sheet's House rules box, badges on tokens) fills again.
+    events.emit('data', { campaign_id: cid, module_id: null });
+    try {
+      const now = JSON.stringify(sheetRules(cid));
+      if ((sheetSeen.get(cid) ?? '[]') !== now) {
+        sheetSeen.set(cid, now);
+        store.events.emit('settings', { campaign_id: cid, settings: store.getSettings(cid) });
+      }
+    } catch { /* the campaign is gone */ }
+    return out;
+  };
+  store.sheetRules = sheetRules;
+
   const modules = {
     events,
+    sheetRules,
     /** The host switched every module off (MODULES=off): nothing runs, except a DM trying one. */
     off,
 
     list: (cid) => sorted(lib.list(cid)),
     enabled: (cid) => sorted(lib.list(cid).filter((m) => m.enabled && !m.paused)),
     get: (cid, id) => lib.get(cid, id),
+    /** Whether a running module has a rule for this event (so a busy moment, a token moving, skips the work). */
+    listens: (cid, event) => !off && modules.enabled(cid).some((m) => m.module.rules.some((r) => r.when === event)),
     valuesOf,
     fieldValue,
     fieldsFor,
@@ -143,7 +166,7 @@ export function createModules({ db, archive, store, rolls, off = false, random =
       const { module, problems } = checkModule(raw);
       if (problems.length) throw new ModuleError(problems);
       const all = lib.list(cid);
-      return lib.create(cid, { module, enabled: false, order: all.length ? Math.max(...all.map((m) => m.order)) + 1 : 0, version: 1, source, updated_by: by }, { by });
+      return changed(cid, lib.create(cid, { module, enabled: false, order: all.length ? Math.max(...all.map((m) => m.order)) + 1 : 0, version: 1, source, updated_by: by }, { by }));
     },
 
     /**
@@ -180,10 +203,10 @@ export function createModules({ db, archive, store, rolls, off = false, random =
       if (enabled !== undefined) Object.assign(next, { enabled: !!enabled, ...(enabled && { paused: null }) });
       if (order !== undefined) next.order = Number(order) || 0;
       if (note !== undefined) next.note = String(note ?? '').slice(0, 300);
-      return lib.update(cid, id, next);
+      return changed(cid, lib.update(cid, id, next));
     },
 
-    remove: (cid, id) => lib.remove(cid, id),
+    remove: (cid, id) => changed(cid, lib.remove(cid, id)),
 
     /** Every version kept (from the archive): [{ version, updated_at, updated_by, name, made_by, asked, module }], newest first. */
     history(cid, id) {
@@ -207,7 +230,7 @@ export function createModules({ db, archive, store, rolls, off = false, random =
     pauseAll(cid, why) {
       const list = modules.enabled(cid);
       for (const m of list) lib.write(cid, { ...m, paused: why, updated_at: new Date().toISOString() });
-      return list.length;
+      return changed(cid, list.length);
     },
 
     /** Pause a module that went wrong (its script failed or it hit a limit): it stays off until the DM switches it on. */
@@ -215,6 +238,7 @@ export function createModules({ db, archive, store, rolls, off = false, random =
       try {
         const m = lib.get(cid, id);
         lib.write(cid, { ...m, paused: why, updated_at: new Date().toISOString() });
+        changed(cid);
         events.emit('message', { campaign_id: cid, module: m.module.name, text: `Paused: ${why}`, to: 'dm', user_id: null });
       } catch { /* gone */ }
     },

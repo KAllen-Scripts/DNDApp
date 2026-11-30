@@ -217,7 +217,7 @@ test('sheet: clicking a save, skill, ability or initiative rolls it (advantage f
       const dexSave = page.$$('#sheet .saves .roll-name').find((b) => b.textContent === 'Dexterity');
       page.click(dexSave, { altKey: true });
       await page.settle();
-      assert.deepEqual(rolls().at(-1), { notation: '1d20+3', mode: 'disadvantage' });
+      assert.deepEqual(rolls().at(-1), { notation: '1d20+3', mode: 'disadvantage', test: { kind: 'save', ability: 'dex' } });
 
       page.click(page.$$('#sheet .roll-name').find((b) => b.textContent.startsWith('Stealth')));
       await page.settle();
@@ -236,7 +236,7 @@ test('sheet: clicking a save, skill, ability or initiative rolls it (advantage f
       // Initiative also goes into a fight waiting for the character (none here).
       page.click(page.$$('#sheet .roll-name').find((b) => b.textContent === 'Initiative'));
       await page.settle();
-      assert.deepEqual(page.requests.filter((r) => r.path.endsWith('/roll')).at(-1).body, { notation: '1d20+3', mode: 'advantage', label: 'Initiative', visibility: 'party', initiative: true });
+      assert.deepEqual(page.requests.filter((r) => r.path.endsWith('/roll')).at(-1).body, { notation: '1d20+3', mode: 'advantage', label: 'Initiative', visibility: 'party', initiative: true, test: { kind: 'check', ability: 'dex' } });
       assert.equal(modeButton('.sheet-bar', 'normal').getAttribute('aria-pressed'), 'true', 'back to normal after one d20');
     });
   } finally {

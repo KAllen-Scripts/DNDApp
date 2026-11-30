@@ -38,11 +38,16 @@ export const EVENTS = {
   'rest.long': { label: 'A character takes a long rest, once for each character', who: ['creature'], facts: ['creature', 'rest'] },
   'roll.made': { label: 'Someone rolls dice (the tray or the sheet)', who: ['creature'], facts: ['creature', 'roll'] },
   'button.pressed': { label: 'Someone presses one of the module’s buttons', who: ['creature'], facts: ['creature', 'button'] },
+  'check.before': { label: 'Before a character’s ability check, skill check or saving throw is rolled (from the sheet)', before: true, who: ['creature'], facts: ['creature', 'check'] },
+  'check.made': { label: 'After a character’s ability check, skill check or saving throw is rolled', who: ['creature'], facts: ['creature', 'check'] },
+  'spell.cast': { label: 'A spell is cast (from the sheet or on the map)', who: ['creature'], facts: ['creature', 'spell', 'map'] },
+  'token.moved': { label: 'A creature moves on a map', who: ['creature'], facts: ['creature', 'move', 'map'] },
+  sheet: { label: 'While a character’s sheet is worked out (its numbers: AC, speed, saves…)', who: [], facts: ['character'] },
 };
 
 /** What each group of facts holds, for the DM and the module builder. */
 export const FACTS = {
-  creature: 'name, kind (pc, npc, enemy, companion), side (party, enemy or none), is_pc, hp, hp_max, hp_ratio (0 to 1), bloodied (at half or less), down, conditions (a list), ac, level (a character’s), fields (this module’s fields on it)',
+  creature: 'name, kind (pc, npc, enemy, companion), side (party, enemy or none), is_pc, hp, hp_max, hp_ratio (0 to 1), bloodied (at half or less), down, conditions (a list), ac, level and classes (a character’s: a list like ["sorcerer"]), fields (this module’s fields on it)',
   attacker: 'the creature attacking (as creature); in an effect from nobody (a trap), kind is "dm"',
   target: 'the creature attacked (as creature)',
   attack: 'name, kind (attack, save, heal, auto, effect), melee, ranged, spell, source (sheet, stat block, spell, custom), mode (normal, advantage, disadvantage), gap (feet apart), flanking (an ally of the attacker is directly opposite, within 5 ft of the target), ally_near (an ally of the attacker within 5 ft of the target)',
@@ -52,6 +57,10 @@ export const FACTS = {
   rest: 'kind (short or long), by_dm (the DM called it)',
   roll: 'label, notation, total, natural (the d20 when there was one), d20 (it had one)',
   button: 'id, label, by_dm (the DM pressed it)',
+  check: 'kind (check, save or skill), ability (str, dex, con, int, wis, cha), skill (e.g. stealth; for a skill check), label; after it’s rolled: total, natural (the d20)',
+  spell: 'name, level (the slot it used; 0 for a cantrip), cantrip, school, concentration, ritual, from (sheet or map)',
+  move: 'feet (how far this move went), in_combat, from and to ({ x, y } on the map)',
+  character: 'at sheet: name, level, classes (a list, e.g. ["fighter", "wizard"]), class_levels ({ "fighter": 3 }), race, conditions, armored (wearing armour), shield; no fields or scripts here',
   settings: 'this module’s settings, by key',
   campaign: 'this module’s campaign-wide fields, by key',
 };
@@ -62,8 +71,9 @@ export const FACTS = {
  * creature's player and the DM).
  */
 export const ACTIONS = {
-  advantage: { label: 'Give the roll advantage', on: ['attack.before'], params: { reason: 'text' } },
-  disadvantage: { label: 'Give the roll disadvantage', on: ['attack.before'], params: { reason: 'text' } },
+  advantage: { label: 'Give the roll advantage', on: ['attack.before', 'check.before'], params: { reason: 'text' } },
+  disadvantage: { label: 'Give the roll disadvantage', on: ['attack.before', 'check.before'], params: { reason: 'text' } },
+  add_to_roll: { label: 'Add to a check or save before it’s rolled', on: ['check.before'], params: { amount: 'number or dice', reason: 'text' } },
   add_to_hit: { label: 'Add to the roll to hit', on: ['attack.before'], params: { amount: 'number', reason: 'text' } },
   add_damage: { label: 'Add damage on a hit (doubled on a critical)', on: ['attack.before'], params: { dice: 'dice', type: 'text', reason: 'text' } },
   crit_on: { label: 'Critical hit on this natural roll or higher', on: ['attack.before'], params: { at: 'number' } },
@@ -73,10 +83,18 @@ export const ACTIONS = {
   roll_table: { label: 'Roll on one of the module’s tables', on: null, params: { table: 'table', who: 'who', to: 'audience' } },
   set_field: { label: 'Set one of the module’s fields', on: null, params: { field: 'field', who: 'who', value: 'any' } },
   add_field: { label: 'Add to (or take from) a number field', on: null, params: { field: 'field', who: 'who', amount: 'number or dice' } },
-  add_condition: { label: 'Give a condition', on: ['attack.after', 'creature.down', 'turn.start'], params: { who: 'who', condition: 'condition' } },
-  remove_condition: { label: 'Take a condition off', on: ['attack.after', 'creature.down', 'turn.start'], params: { who: 'who', condition: 'condition' } },
-  change_hp: { label: 'Change hit points (damage, or healing with heal: true)', on: ['attack.after', 'turn.start'], params: { who: 'who', amount: 'number or dice', heal: 'yes/no' } },
-  script: { label: 'Run a short script that returns more actions', on: null, params: { code: 'javascript' } },
+  add_condition: { label: 'Give a condition', on: ['attack.after', 'creature.down', 'turn.start', 'token.moved'], params: { who: 'who', condition: 'condition' } },
+  remove_condition: { label: 'Take a condition off', on: ['attack.after', 'creature.down', 'turn.start', 'token.moved'], params: { who: 'who', condition: 'condition' } },
+  change_hp: { label: 'Change hit points (damage, or healing with heal: true)', on: ['attack.after', 'turn.start', 'token.moved'], params: { who: 'who', amount: 'number or dice', heal: 'yes/no' } },
+  sheet_bonus: { label: 'Add to one of a character’s numbers on their sheet', on: ['sheet'], params: { stat: 'one of SHEET_STATS', amount: 'number', reason: 'text' } },
+  script: { label: 'Run a short script that returns more actions (not at sheet)', on: null, params: { code: 'javascript' } },
+};
+
+/** The sheet numbers a module can add to (sheet_bonus), as the sheet's own effects (shared/sheet.js). */
+export const SHEET_STATS = {
+  ac: 'Armour Class', speed: 'Speed (feet)', initiative: 'Initiative', hp_max: 'Hit point maximum', saves: 'Every saving throw',
+  'save.str': 'Strength saves', 'save.dex': 'Dexterity saves', 'save.con': 'Constitution saves', 'save.int': 'Intelligence saves', 'save.wis': 'Wisdom saves', 'save.cha': 'Charisma saves',
+  spell_dc: 'Spell save DC', spell_attack: 'Spell attack bonus',
 };
 
 export const AUDIENCES = { table: 'Everyone', dm: 'Only the DM', owner: 'The creature’s player and the DM' };
@@ -152,7 +170,8 @@ function checkOperand(x, where, problems) {
   return x;
 }
 
-const ROOTS = ['attacker', 'target', 'creature', 'attack', 'result', 'map', 'combat', 'rest', 'roll', 'button', 'settings', 'campaign', 'event'];
+// Every group of facts an event can have (FACTS), plus `table` (a table row's roll) and `event`.
+const ROOTS = [...Object.keys(FACTS), 'table', 'event'];
 function checkPath(p, where, problems) {
   const s = String(p ?? '').trim();
   if (!/^[a-z_][a-z0-9_]*(\.[a-z0-9_]+){0,4}$/i.test(s)) problems.push(`${where}: "${s}" isn't a fact's name (like attack.natural or target.conditions).`);
@@ -168,6 +187,8 @@ function checkAction(a, where, event, mod, problems) {
   const def = ACTIONS[kind];
   if (!def) { problems.push(`${where}: unknown action "${kind}" (use ${Object.keys(ACTIONS).join(', ')}).`); return null; }
   if (def.on && !def.on.includes(event)) { problems.push(`${where}: "${kind}" only works at ${def.on.join(' or ')}, not ${event}.`); return null; }
+  // The sheet is worked out on the page too, so only sheet_bonus there: no messages, rolls, fields or scripts.
+  if (event === 'sheet' && kind !== 'sheet_bonus') { problems.push(`${where}: only sheet_bonus works at sheet.`); return null; }
   const p = isObj(a[kind]) ? a[kind] : kind === 'script' ? { code: a[kind] } : {};
   const who = (v, fallback) => {
     const w = String(v ?? fallback ?? '');
@@ -187,6 +208,15 @@ function checkAction(a, where, event, mod, problems) {
     switch (kind) {
       case 'advantage': case 'disadvantage': case 'cancel':
         return { [kind]: { reason: text(p.reason, 120) } };
+      case 'add_to_roll':
+        return { add_to_roll: { amount: diceOrNumber(p.amount, `${where}.amount`), reason: text(p.reason, 120) } };
+      case 'sheet_bonus': {
+        const stat = String(p.stat ?? '');
+        if (!(stat in SHEET_STATS)) problems.push(`${where}.stat: one of ${Object.keys(SHEET_STATS).join(', ')}.`);
+        const n = Math.round(Number(p.amount));
+        if (!Number.isFinite(n) || Math.abs(n) > 30) problems.push(`${where}.amount: a whole number from -30 to 30.`);
+        return { sheet_bonus: { stat, amount: Number.isFinite(n) ? Math.max(-30, Math.min(30, n)) : 0, reason: text(p.reason, 120) } };
+      }
       case 'add_to_hit': {
         const n = Math.round(Number(p.amount));
         if (!Number.isFinite(n) || Math.abs(n) > 20) problems.push(`${where}.amount: a whole number from -20 to 20.`);
@@ -252,6 +282,8 @@ function checkField(key, f, problems) {
     see: see in FIELD_SEE ? see : 'owner',
     // A player may change their own character's value on the sheet (hero points they spend by hand).
     player_edits: !!f.player_edits,
+    // Shown on the token on the map (a creature's, or a character's on their token), to whoever may see the field.
+    badge: !!f.badge,
     max: f.max == null || f.max === '' ? null : Math.round(Number(f.max)) || 0,
     start: f.start ?? (type === 'check' ? false : type === 'list' ? [] : type === 'text' ? '' : 0),
   };
@@ -335,6 +367,7 @@ export function checkModule(x, { keep = null } = {}) {
     const when = String(r.when ?? '');
     if (!EVENTS[when]) { problems.push(`${where}.when: unknown event "${when}" (use ${Object.keys(EVENTS).join(', ')}).`); continue; }
     const rule = { when, if: checkCondition(r.if ?? true, `${where}.if`, problems), do: [] };
+    if (when === 'sheet' && JSON.stringify(rule.if).includes('"script"')) problems.push(`${where}.if: no scripts at sheet (the sheet is worked out on the page too).`);
     if (when === 'button.pressed') {
       rule.button = slug(r.button);
       if (!mod.buttons.some((b) => b.id === rule.button)) problems.push(`${where}.button: which of the module's buttons (${mod.buttons.map((b) => b.id).join(', ') || 'it has none'}).`);

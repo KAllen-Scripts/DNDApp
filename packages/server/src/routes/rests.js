@@ -7,7 +7,7 @@ import { AuthError } from '../auth.js';
 import { HIT_DIE_SIZES } from '@dndapp/shared/sheet.js';
 import { ROLL_VISIBILITY } from '../table/rolls.js';
 import { REST_KINDS } from '../sheets/rests.js';
-import { characterFacts } from '../modules/facts.js';
+import { characterFacts, spellFacts } from '../modules/facts.js';
 
 export function registerRests(app, r) {
   const { access, modules, rests, sheets, store } = r;
@@ -69,7 +69,10 @@ export function registerRests(app, r) {
   app.post('/campaigns/:cid/sheet/spells/cast', async (request) => {
     const { cid } = player(request);
     const { id, slot } = z.object({ id: z.string().min(1).max(64), slot: z.number().int().min(1).max(9).optional() }).parse(request.body);
-    return rests.castSpell(cid, request.user.id, id, { slot });
+    const cast = await rests.castSpell(cid, request.user.id, id, { slot });
+    const spell = (cast.sheet?.spells ?? []).find((s) => s.id === id);
+    if (modules && spell) modules.emit(cid, 'spell.cast', { creature: characterFacts({ sheets, store }, cid, request.user.id), spell: spellFacts(spell, cast.level, 'sheet'), map: null }, { by: request.user.id });
+    return cast;
   });
 
   /**

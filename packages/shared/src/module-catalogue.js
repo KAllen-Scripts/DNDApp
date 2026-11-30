@@ -305,6 +305,91 @@ export const CATALOGUE = [
       rules: [{ when: 'turn.start', if: { all: [{ eq: [{ var: 'creature.kind' }, 'pc'] }, { var: 'creature.down' }] }, do: [{ message: { text: '{creature.name} is dying: roll a death saving throw!', to: 'table' } }] }],
     },
   },
+  {
+    inspired_by: 'Spell chat cards and announcements (Foundry’s Midi-QOL and others)',
+    module: {
+      key: 'spell_announcer',
+      name: 'Spell announcer',
+      summary: 'When a spell of the chosen level or higher is cast, from the sheet or on the map, the table hears who cast what.',
+      settings: { min_level: { label: 'Announce spells of this level and up (0: cantrips too)', type: 'number', value: 1 } },
+      rules: [{ when: 'spell.cast', if: { gte: [{ var: 'spell.level' }, { setting: 'min_level' }] }, do: [{ message: { text: '{creature.name} casts {spell.name}.', to: 'table' } }] }],
+    },
+  },
+  {
+    inspired_by: 'Concentration helpers (Foundry’s Concentration Notifier and others)',
+    module: {
+      key: 'concentration_switch',
+      name: 'One concentration at a time',
+      summary: 'Casting a concentration spell reminds the caster’s player that any spell they were already concentrating on ends.',
+      rules: [{ when: 'spell.cast', if: { var: 'spell.concentration' }, do: [{ message: { text: '{creature.name} is now concentrating on {spell.name}: an earlier concentration spell ends.', to: 'owner' } }] }],
+    },
+  },
+  {
+    inspired_by: 'The Wild Magic sorcerer’s surge (the PHB); the table here is a short one of this app’s own',
+    module: {
+      key: 'wild_magic',
+      name: 'Wild magic surges',
+      summary: 'When a sorcerer casts a spell of 1st level or higher, there’s a 5% chance (a 1 on a d20) that wild magic surges, rolled on a short table.',
+      tables: {
+        surge: {
+          label: 'Wild magic surge',
+          dice: '1d6',
+          rows: [
+            { range: [1, 1], text: '{creature.name} turns blue for a minute.' },
+            { range: [2, 2], text: 'Butterflies burst out around {creature.name}.' },
+            { range: [3, 3], text: '{creature.name} floats a foot off the ground until their next turn.' },
+            { range: [4, 4], text: 'Every creature within 30 ft of {creature.name} hears a faint tune for a minute.' },
+            { range: [5, 5], text: '{creature.name} regains a spent spell slot of 1st level (the DM’s call).' },
+            { range: [6, 6], text: 'A harmless puff of smoke: {creature.name} smells of sulphur for an hour.' },
+          ],
+        },
+      },
+      rules: [{ when: 'spell.cast', if: { all: [{ has: [{ var: 'creature.classes' }, 'sorcerer'] }, { not: { var: 'spell.cantrip' } }, { chance: 5 }] }, do: [{ roll_table: { table: 'surge', who: 'creature', to: 'table' } }] }],
+    },
+  },
+  {
+    inspired_by: 'A common house rule (“tougher heroes”)',
+    module: {
+      key: 'hardy_heroes',
+      name: 'Hardy heroes',
+      summary: 'Every player character’s hit point maximum goes up by a few points (a setting), on their sheet.',
+      settings: { bonus: { label: 'Extra hit points', type: 'choice', options: ['3', '5', '10'], value: '5' } },
+      rules: ['3', '5', '10'].map((n) => ({ when: 'sheet', if: { eq: [{ setting: 'bonus' }, n] }, do: [{ sheet_bonus: { stat: 'hp_max', amount: Number(n), reason: 'Hardy heroes' } }] })),
+    },
+  },
+  {
+    inspired_by: 'Heroic grit house rules (the “bloodied” idea from 4th edition)',
+    module: {
+      key: 'bloodied_grit',
+      name: 'Grit when bloodied',
+      summary: 'A character at half their hit points or less adds 1d4 to their saving throws rolled from the sheet.',
+      rules: [{ when: 'check.before', if: { all: [{ eq: [{ var: 'check.kind' }, 'save'] }, { var: 'creature.bloodied' }] }, do: [{ add_to_roll: { amount: '1d4', reason: 'Grit' } }] }],
+    },
+  },
+  {
+    inspired_by: 'Bounty and reward trackers (several Foundry modules)',
+    module: {
+      key: 'bounties',
+      name: 'Bounties',
+      summary: 'The DM puts a bounty on a creature (shown on its token for everyone); when it goes down, the table hears what it was worth.',
+      fields: { bounty: { on: 'creature', type: 'number', label: 'Bounty (gp)', start: 0, see: 'party', badge: true } },
+      rules: [{ when: 'creature.down', if: { gt: [{ var: 'creature.fields.bounty' }, 0] }, do: [{ message: { text: '{creature.name} is down: a bounty of {creature.fields.bounty} gp!', to: 'table' } }] }],
+    },
+  },
+  {
+    inspired_by: 'Terrain and hazard modules (Foundry’s Enhanced Terrain Layer and others)',
+    module: {
+      key: 'treacherous_footing',
+      name: 'Treacherous footing',
+      summary: 'In a fight, a creature that moves 30 ft or more in one go has a small chance (a setting) to trip and fall prone.',
+      settings: { chance: { label: 'Chance to trip', type: 'choice', options: ['5%', '10%', '20%'], value: '5%' } },
+      rules: [5, 10, 20].map((n) => ({
+        when: 'token.moved',
+        if: { all: [{ var: 'move.in_combat' }, { gte: [{ var: 'move.feet' }, 30] }, { eq: [{ setting: 'chance' }, `${n}%`] }, { chance: n }] },
+        do: [{ add_condition: { who: 'creature', condition: 'prone' } }, { message: { text: '{creature.name} trips and falls prone!', to: 'table' } }],
+      })),
+    },
+  },
 ];
 
 /** One catalogue entry by its key, or null. */

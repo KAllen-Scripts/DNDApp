@@ -198,7 +198,7 @@ export const rollModeFromEvent = (e) => (e?.shiftKey ? 'advantage' : e?.altKey ?
  * Attack: once a turn") and onRoll() (called when its damage is rolled: spends
  * the slot of a smite, unticks Sneak Attack).
  */
-export async function roll(notation, { label = '', mode = null, then = null, initiative = false, path = null, body = {}, onServer = null, disadvantage = '', advantage = '' } = {}) {
+export async function roll(notation, { label = '', mode = null, then = null, initiative = false, path = null, body = {}, onServer = null, disadvantage = '', advantage = '', test = null } = {}) {
   if (!state.campaignId) return;
   if (disadvantage && advantage) {
     mode = 'normal';
@@ -215,12 +215,14 @@ export async function roll(notation, { label = '', mode = null, then = null, ini
   try {
     result = path
       ? await state.guarded(() => api('POST', path, { ...body, visibility: share() }))
-      : await state.guarded(() => api('POST', `/campaigns/${state.campaignId}/roll`, { ...(notation != null && { notation }), mode: mode ?? state.nextMode, label, visibility: share(), ...(initiative && { initiative: true }) }));
+      : await state.guarded(() => api('POST', `/campaigns/${state.campaignId}/roll`, { ...(notation != null && { notation }), mode: mode ?? state.nextMode, label, visibility: share(), ...(initiative && { initiative: true }), ...(test && { test }) }));
   } catch (err) {
     return showError(err.message);
   }
   if (!result) return; // logged out
   onServer?.(result);
+  // What the campaign's modules did to it (a check's advantage, a bonus) shows under the result.
+  if (result.modules?.length) then = { ...(then ?? {}), notes: [...(then?.notes ?? []), ...result.modules] };
   if (result.natural != null && state.nextMode !== 'normal') setNextMode('normal');
   const entry = { ...(result.roll ? fromServer(result.roll) : { label: label || result.notation, at: new Date(), mine: true, visibility: share() }), result, then };
   entry.label = label || result.notation;

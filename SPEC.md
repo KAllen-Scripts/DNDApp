@@ -62,7 +62,8 @@ DNDApp/
                   page loads them from there, so these stay in one folder: a module's imports of its neighbours must work at that
                   address too; the package exports ./* for the server). clean.js (the str/int/newId cleaners the sheet modules share),
                   transcript.js (transcript parser), citations.js (the [S12 01:23:45] citation format),
-                  modules.js (campaign modules: the format, its checker, the rules engine) and module-catalogue.js (the ready-made ones),
+                  modules.js (campaign modules: the format, its checker, the rules engine), module-sheet.js (their sheet rules, worked out with
+                  the sheet) and module-catalogue.js (the ready-made ones),
                   sheet.js (character sheet rules), dice.js (dice notation and rolling),
                   map.js (map documents: tokens, pins, fog, initiative, templates, snapping and distances) re-exporting map-world.js
                            (places, maps inside maps, journeys, travel times, roads, random encounters), map-sight.js (walls and doors,
@@ -187,7 +188,7 @@ DNDApp/
                               fog.js (fog of war and the DM's fog tools), walls.js (walls, doors, terrain, raised areas, roofs, stairs, lights,
                               AI walls), pins.js, signals.js (pings and quick drawings), ruler.js (measuring), dm-tools.js (the DM's
                               tools), combat.js (turn order), markers.js (the Markers toggle, M to peek), lighting.js (night, glows,
-                              darkvision grey), shadows.js (height shadows), roofs.js (roofs drawn in play),
+                              darkvision grey), shadows.js (height shadows), roofs.js (roofs drawn in play), badges.js (campaign modules' badges on tokens),
                               companions.js (a player's companions and summons), spell-templates.js, attacks.js (attacks and area spells:
                               the picker, targeting, the cards, the Attack log), full-screen.js, places.js (the world: places, the breadcrumb,
                               who sees a map or a place), world.js, travel.js, wiki-layers.js, wiki-link.js;
@@ -538,7 +539,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 - [x] The AI keeps the wiki up to date: proposals after every archivist run (new pages, changed sections, reveals) that the DM approves, edits or rejects (§6.11).
 - [x] The DM's wiki, stage 1: pages the DM writes, with who each part is available to, links, history, View as; Ask reads it (all for the DM, only what's available for a player) (§6.11).
 - [x] Review sheet: is a character sheet valid for its level, classes and race? Rules checks, then the AI against the books and, for what they don't cover, the web (§6.4).
-- [x] Campaign modules (owner, 2026-11-30): the DM's house rules as data (when, if, do), switched on per campaign: the rules engine, versions, fields, tables, buttons, scripts, hooks in attacks, turns, rests and rolls, an 11-module catalogue; the DM's Modules screen (⚙ → Modules), players' House rules and a House rules box on the sheet; Ask knows the ones switched on; the archivist hears what they say; the **module builder**: the DM describes a module in words and the AI writes it, tried on examples, what it can't do noted for the owner (§6.13).
+- [x] Campaign modules (owner, 2026-11-30): the DM's house rules as data (when, if, do), switched on per campaign: the rules engine, versions, fields, tables, buttons, scripts, hooks in attacks, turns, rests, rolls, checks and saves, spells cast and tokens moving, bonuses to sheet numbers, badges on tokens, a 25-module catalogue; the DM's Modules screen (⚙ → Modules), players' House rules and a House rules box on the sheet; Ask knows the ones switched on; the archivist hears what they say; the **module builder**: the DM describes a module in words and the AI writes it, tried on examples, what it can't do noted for the owner (§6.13).
 
 ### 6.2 Next
 
@@ -571,7 +572,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 | 6.7, 6.8, 6.10 | Handouts; rests and hit dice; campaign settings | [docs/spec/table.md](docs/spec/table.md) |
 | 6.11 | The DM's wiki and its space (stages 0 to 11) | [docs/spec/wiki.md](docs/spec/wiki.md) |
 | 6.12 | Recording sessions from Discord | [docs/spec/recording.md](docs/spec/recording.md) |
-| 6.13 | Campaign modules: house rules as data, the engine, fields, tables, buttons, scripts, the catalogue, the module builder | [docs/spec/modules.md](docs/spec/modules.md) |
+| 6.13 | Campaign modules: house rules as data, the engine, fields, tables, buttons, scripts, sheet numbers, badges on tokens, the catalogue, the module builder | [docs/spec/modules.md](docs/spec/modules.md) |
 
 ## 7. Security & cost controls
 

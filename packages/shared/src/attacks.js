@@ -156,6 +156,8 @@ function spellAction(sp, calc, { id, slot, d20 = () => '' }) {
     half: kind === 'save' ? halvesOnSave(sp.description, { cantrip: sp.level === 0 }) : false,
     level: sp.level, slot, upcast: sp.level >= 1 && !!sp.higher_damage.trim(), prepared: sp.prepared, ability: calc.values.spell_ability ?? '', text: '',
     d20: d20(kind),
+    // For campaign modules (spell.cast).
+    spell_info: { school: sp.school ?? '', concentration: !!sp.concentration, ritual: !!sp.ritual },
   };
 }
 
