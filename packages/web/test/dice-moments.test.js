@@ -11,7 +11,7 @@ import { SOUNDS, play } from '../public/dice/sounds.js';
 
 test('dice-moments: natural 20s and 1s each have epic and silly moments, all with a banner and a sound that exists', () => {
   for (const kind of ['crit', 'fumble']) {
-    for (const tone of ['epic', 'silly']) assert.ok(MOMENTS.filter((m) => m.kind === kind && m.tone === tone).length >= 3, `${kind} ${tone}`);
+    for (const tone of ['epic', 'silly', 'anime']) assert.ok(MOMENTS.filter((m) => m.kind === kind && m.tone === tone).length >= 3, `${kind} ${tone}`);
   }
   assert.equal(new Set(MOMENTS.map((m) => m.id)).size, MOMENTS.length, 'ids are unique');
   for (const m of MOMENTS) {
@@ -34,7 +34,7 @@ test('dice-moments: the setting picks epic, silly or both, never the same one tw
         before = m.id;
         seen.add(m.tone);
       }
-      if (flavour === 'mixed') assert.deepEqual([...seen].sort(), ['epic', 'silly']);
+      if (flavour === 'mixed') assert.deepEqual([...seen].sort(), ['anime', 'epic', 'silly']);
     }
   }
   assert.equal(pickMoment('crit', 'nonsense').kind, 'crit', 'an unknown setting means both');

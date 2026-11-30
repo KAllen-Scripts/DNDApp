@@ -243,6 +243,52 @@ export const SOUNDS = {
   bwomp(a, t, out) {
     for (const [at, from, to] of [[0, 300, 200], [0.35, 220, 90]]) tone(a, out, { freq: from, to, type: 'square', at: t + at, length: 0.32, volume: 0.06, filter: ['lowpass', 1200] });
   },
+
+  // ----- anime cringe -----
+  /** A magical-girl sparkle: a glissando up and a shower of bells. */
+  sparkle(a, t, out) {
+    tone(a, out, { freq: 600, to: 2400, type: 'sine', at: t, length: 0.4, volume: 0.07, attack: 0.02 });
+    [76, 79, 83, 86, 88, 91, 95].forEach((n, i) => tone(a, out, { freq: note(n), type: 'triangle', at: t + 0.3 + i * 0.06, length: 0.6, volume: 0.05 }));
+  },
+  /** Powering up: a long rising scream of a note, then a boom. */
+  charge(a, t, out) {
+    tone(a, out, { freq: 90, to: 900, type: 'sawtooth', at: t, length: 0.75, volume: 0.06, attack: 0.1, filter: ['lowpass', [400, 4000]], vibrato: [9, 12] });
+    hiss(a, out, { at: t, length: 0.75, volume: 0.12, filter: ['bandpass', [300, 4000], 2], attack: 0.6 });
+    tone(a, out, { freq: 110, to: 35, type: 'sine', at: t + 0.75, length: 1, volume: 0.5, attack: 0.005 });
+    hiss(a, out, { at: t + 0.75, length: 1.2, volume: 0.4, filter: ['lowpass', [2000, 100]] });
+  },
+  /** A tiny "nya": a high blip that bends up and down. */
+  nya(a, t, out) {
+    for (const at of [0, 0.32]) {
+      const osc = tone(a, out, { freq: 700, type: 'triangle', at: t + at, length: 0.26, volume: 0.1, attack: 0.02, filter: ['bandpass', 1500, 1.5] });
+      osc.frequency.linearRampToValueAtTime(1100, t + at + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(800, t + at + 0.26);
+    }
+  },
+  /** A wet, wobbly squelch. */
+  squelch(a, t, out) {
+    for (const at of [0, 0.45, 0.8]) {
+      tone(a, out, { freq: rand(140, 200), to: rand(50, 70), type: 'sawtooth', at: t + at, length: 0.35, volume: 0.18, filter: ['lowpass', [900, 200], 6], vibrato: [16, 20] });
+      hiss(a, out, { at: t + at, length: 0.2, volume: 0.15, filter: ['bandpass', [1200, 300], 3] });
+    }
+  },
+  /** A comic spurt. */
+  spurt(a, t, out) {
+    hiss(a, out, { at: t + 0.3, length: 0.35, volume: 0.35, filter: ['bandpass', [3000, 800], 1.5] });
+    tone(a, out, { freq: 1200, to: 300, type: 'square', at: t + 0.3, length: 0.25, volume: 0.04, filter: ['lowpass', 2000] });
+  },
+  /** A dramatic sting: dun, dun, DUUUN. */
+  sting(a, t, out) {
+    [[0, 0.22], [0.26, 0.22], [0.52, 1.4]].forEach(([at, length], i) => {
+      for (const n of i < 2 ? [38, 50] : [37, 49, 52]) tone(a, out, { freq: note(n), type: 'sawtooth', at: t + at, length, volume: 0.06, attack: 0.01, filter: ['lowpass', 1400], vibrato: i === 2 ? [5, 2] : null });
+    });
+    hiss(a, out, { at: t + 0.52, length: 1, volume: 0.15, filter: ['lowpass', 300] });
+  },
+  /** A slap. */
+  slap(a, t, out) {
+    hiss(a, out, { at: t + 0.25, length: 0.12, volume: 0.6, filter: ['highpass', 1200], attack: 0.001 });
+    tone(a, out, { freq: 300, to: 120, type: 'sine', at: t + 0.25, length: 0.1, volume: 0.25, attack: 0.001 });
+  },
 };
 
 /** Play a named sound now (or `delay` seconds from now). No audio here: nothing. */

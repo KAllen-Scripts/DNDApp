@@ -217,10 +217,83 @@ export const MOMENTS = [
       tint(fx, 'rgba(90, 90, 90, 0.6)', 0.5, 50);
     },
   },
+
+  // ---------- anime cringe (the owner, 2026-11-30: "self aware cringe humour"; innuendo, never explicit) ----------
+  {
+    id: 'senpai', name: 'Senpai noticed you', kind: 'crit', tone: 'anime', banner: 'Senpai noticed you!', sub: 'kyaa~ ✨ nat 20', look: 'anime', sound: 'sparkle',
+    show({ fx, x, y }) {
+      tint(fx, 'rgba(255, 140, 200, 0.45)', 0.5, 80);
+      emoji(fx, x, y, ['💖', '💕', '✨', '🌸', '💗'], { n: 34, speed: 11, gravity: 0.12 });
+      fx.shower({ colors: ['#ffc6e8', '#ffb0d8', '#fff0f6'], shape: 'petal', n: 70, speed: [1, 2.5], size: [4, 7], life: [140, 200], gravity: 0.01, drift: 1.5 });
+      fx.burst(x, y, { colors: ['#ffffff', '#ffd6ec', '#ff8ad8'], shape: 'star', n: 40, speed: 9, size: [3, 6] });
+    },
+  },
+  {
+    id: 'powerup', name: 'Not even my final form', kind: 'crit', tone: 'anime', banner: "This isn't even my final form", sub: 'power level: nat 20', look: 'anime power', sound: 'charge',
+    show({ fx, x, y }) {
+      for (let i = 0; i < 5; i++) setTimeout(() => fx.flash({ kind: 'ring', x, y, radius: 120 + i * 60, color: i % 2 ? '#7fd8ff' : '#ffe14a', life: 30, implode: true }), i * 140);
+      setTimeout(() => {
+        tint(fx, 'rgba(255, 240, 150, 0.9)', 0.8, 20);
+        fx.flash({ kind: 'glow', x, y, radius: 380, color: 'rgba(255, 230, 90, 0.95)', life: 60 });
+        fx.burst(x, y, { colors: ['#ffe14a', '#fff6b0', '#7fd8ff', '#ffffff'], shape: 'spark', n: 90, speed: 18, size: [10, 20], life: [16, 34], gravity: 0 });
+        fx.shower({ colors: ['#ffe14a', '#fff6b0'], from: 'bottom', x, spread: 120, n: 60, speed: [6, 12], size: [2, 4], life: [40, 70], gravity: 0.02, glow: true, drift: 0.3 });
+        shake();
+      }, 750);
+    },
+  },
+  {
+    id: 'uwu', name: 'UwU', kind: 'crit', tone: 'anime', banner: 'UwU', sub: 'nat 20 desu~', look: 'anime', sound: 'nya',
+    show({ fx, layer, x, y }) {
+      sticker(layer, '😳', x, y, 'pop');
+      emoji(fx, x, y, ['💕', '🐱', '🎀', '✨'], { n: 24, speed: 10 });
+      fx.flash({ kind: 'glow', x, y, radius: 280, color: 'rgba(255, 150, 210, 0.7)', life: 60 });
+    },
+  },
+  {
+    id: 'tentacles', name: 'Not the tentacles', kind: 'fumble', tone: 'anime', banner: 'Oh no… not the tentacles', sub: 'nat 1 (｡•́︿•̀｡)', look: 'anime', sound: 'squelch',
+    show({ fx }) {
+      tint(fx, 'rgba(70, 0, 90, 0.6)', 0.6, 130);
+      fx.shower({ colors: ['🐙', '🦑', '🐙'], shape: 'emoji', from: 'bottom', n: 16, speed: [2, 4], size: [22, 34], life: [110, 160], gravity: 0.01, drift: 0.6, spin: 0.03 });
+      fx.shower({ colors: ['#b56bff', '#7d2a9a', '#e0a8ff'], shape: 'bubble', from: 'bottom', n: 40, speed: [1.5, 3.5], size: [3, 7], life: [90, 140], gravity: 0.01 });
+    },
+  },
+  {
+    id: 'nosebleed', name: 'Nosebleed', kind: 'fumble', tone: 'anime', banner: 'Critical nosebleed', sub: 'too lewd to hit', look: 'anime', sound: 'spurt',
+    show({ fx, layer, x, y }) {
+      sticker(layer, '😳', x, y, 'pop');
+      setTimeout(() => {
+        fx.burst(x, y + 10, { colors: ['🩸'], shape: 'emoji', n: 14, speed: 9, size: [8, 14], life: [50, 80], gravity: 0.4, glow: false });
+        fx.burst(x, y + 10, { colors: ['#c4002a', '#ff2a4a'], shape: 'dot', n: 40, speed: 10, size: [2, 4], life: [30, 60], gravity: 0.4, glow: false });
+      }, 300);
+    },
+  },
+  {
+    id: 'nani', name: 'NANI?!', kind: 'fumble', tone: 'anime', banner: 'NANI?!', sub: 'nat 1', look: 'anime shock', sound: 'sting',
+    show({ fx, layer, x, y }) {
+      tint(fx, 'rgba(0, 0, 0, 0.75)', 0.7, 70);
+      for (let i = 0; i < 3; i++) setTimeout(() => fx.flash({ kind: 'ring', x, y, radius: 420 - i * 110, color: '#ff2a2a', life: 22, implode: true, mode: 'source-over' }), i * 260);
+      setTimeout(() => sticker(layer, '😱', x, y, 'pop'), 520);
+      setTimeout(shake, 520);
+    },
+  },
+  {
+    id: 'baka', name: 'B-baka!', kind: 'fumble', tone: 'anime', banner: 'B-baka!', sub: "it's not like I wanted a nat 1 or anything", look: 'anime', sound: 'slap',
+    show({ fx, layer, x, y }) {
+      sticker(layer, '🤚', x, y, 'slam');
+      setTimeout(() => {
+        emoji(fx, x, y, ['💢', '😤', '💢', '🙄'], { n: 18, speed: 10 });
+        tint(fx, 'rgba(255, 60, 120, 0.4)', 0.5, 30);
+        shake();
+      }, 260);
+    },
+  },
 ];
 
 /** The random choices for each setting, as shown in the tray; the other choices are the moments themselves (by id). */
-export const RANDOM = { mixed: 'Random: epic or silly', epic: 'Random: epic', silly: 'Random: silly' };
+export const RANDOM = { mixed: 'Random: anything', epic: 'Random: epic', silly: 'Random: silly', anime: 'Random: anime cringe' };
+
+/** Each tone's heading in the tray's lists, in order. */
+export const TONES = { epic: 'Epic', silly: 'Silly', anime: 'Anime cringe' };
 
 const last = { crit: null, fumble: null };
 
@@ -232,7 +305,7 @@ const last = { crit: null, fumble: null };
 export function pickMoment(kind, choice = 'mixed') {
   const chosen = MOMENTS.find((m) => m.id === choice && m.kind === kind);
   if (chosen) return chosen;
-  const all = MOMENTS.filter((m) => m.kind === kind && (choice === 'epic' || choice === 'silly' ? m.tone === choice : true));
+  const all = MOMENTS.filter((m) => m.kind === kind && (choice in TONES ? m.tone === choice : true));
   const fresh = all.length > 1 ? all.filter((m) => m.id !== last[kind]) : all;
   const moment = fresh[Math.floor(Math.random() * fresh.length)];
   last[kind] = moment?.id ?? null;
