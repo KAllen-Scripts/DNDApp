@@ -162,7 +162,7 @@ DNDApp/
                               live streams, the login token), dom.js (making elements: h, svg, $; status-line messages), markdown.js (AI
                               text to safe HTML), look.js + page/look-boot.js (the Look dialog, applied before first paint), pick-login.js (Log in as,
                               on the example data), phone.js (the phone
-                              layout's ☰ and ⋯ menus), page/topbar-fit.js, side-panel.js (a panel beside the map, Sheet window), page/pan-zoom.js, page/mini-views.js
+                              layout's ☰ and ⋯ menus), page/topbar-fit.js, usage.js (AI usage: the plan's limits and the month's AI), side-panel.js (a panel beside the map, Sheet window), page/pan-zoom.js, page/mini-views.js
                   styles/     the Look: themes.css, layouts.css, chat-styles.css, sheet-styles.css, look-dialog.css, print.css, and
                               phone.css (the phone layout, loaded last). Every other part's CSS sits in its own folder beside its
                               code (page/base.css, page/frame.css, sheet/sheet.css, map/map.css, wiki/views/web.css…); index.html
@@ -490,7 +490,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 - [x] DM corrections in plain words; archivist questions for the DM; answers become corrections.
 - [x] Q&A with pre-search, staged tool search, streaming, cited transcript evidence.
 - [x] Rebuild and restore from the archive.
-- [x] Usage and timing stats.
+- [x] Usage and timing stats; **AI usage** (owner, 2026-11-30): the DM (⚙ → AI usage) and the admin (admin screen) see the Claude plan's limits as Claude Code's `/usage` shows them (the 5-hour and weekly windows, how much is used, when each resets; `GET /usage/plan`, the Agent SDK's experimental usage call, `planUsage` in `llm/claude-code.js`, asked at most once a minute, no model call) and what the app's AI did this month (`GET /campaigns/:cid/usage`; `page/usage.js`).
 - [x] Character sheets: automatic values with player overrides, upload, spells with lookup (§6.4).
 - [x] Dice: rolled by the server, shown as 3D dice landing on those numbers; click-to-roll from the sheet (§6.5).
 - [x] Maps: the DM imports any map, the AI reads its grid and scale, tokens for characters, enemies and NPCs, players move their own, live for everyone (§6.6).

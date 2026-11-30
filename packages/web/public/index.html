@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="sheet/builder.css">
   <link rel="stylesheet" href="sheet/background.css">
   <link rel="stylesheet" href="campaign/settings.css">
+  <link rel="stylesheet" href="page/usage.css">
   <link rel="stylesheet" href="page/side-panel.css">
   <link rel="stylesheet" href="sheet/sheet.css">
   <link rel="stylesheet" href="items/equipped.css">
@@ -142,6 +143,7 @@
   <div id="admin-view" class="admin" hidden>
     <header class="topbar">
       <div class="who"><strong>Server admin</strong> <span id="admin-name" class="muted"></span></div>
+      <button id="admin-usage-open" class="ghost" title="The Claude plan's limits and what each campaign's AI used">AI usage</button>
       <button class="ghost look-open" title="Themes and layouts">Look</button>
       <button class="ghost change-password">Change password</button>
       <button class="ghost logout">Log out</button>
@@ -200,6 +202,7 @@
         <div id="account-menu" class="account-menu-list">
           <button id="settings-open" class="ghost" title="Campaign settings: weight limits, travel, calendar" hidden>Campaign settings</button>
           <button class="ghost switch-campaign" title="Go to another of your campaigns" hidden>Switch campaign</button>
+          <button id="usage-open" class="ghost" title="The Claude plan's limits and what the app's AI used" hidden>AI usage</button>
           <button class="ghost look-open" title="Themes and layouts">Look</button>
           <button class="ghost change-password">Change password</button>
           <button class="ghost logout">Log out</button>
@@ -548,6 +551,9 @@
     <!-- With a panel beside the map: drag to make it wider or narrower (sheet-place.js). -->
     <div id="sheet-splitter" class="sheet-splitter" role="separator" aria-orientation="vertical" aria-label="Side panel width" aria-controls="tab-sheet" tabindex="0" hidden></div>
   </div>
+
+  <!-- AI usage (page/usage.js): the Claude plan's limits and the app's AI this month. -->
+  <dialog id="usage-dialog" class="map-dialog" aria-label="AI usage"></dialog>
 
   <!-- Themes and layouts (look.js). Saved in this browser. -->
   <dialog id="look-dialog" class="look-dialog" aria-labelledby="look-title">

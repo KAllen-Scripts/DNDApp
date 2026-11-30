@@ -1,0 +1,15 @@
+/* AI usage (page/usage.js): the Claude plan's limits as bars, then each campaign's month. */
+.usage-inner { display: flex; flex-direction: column; gap: 0.6rem; min-width: min(34rem, 100%); }
+.usage-inner h2 { margin: 0; }
+.usage-body { display: flex; flex-direction: column; gap: 1rem; }
+.usage-body h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+.usage-plan { display: flex; flex-direction: column; gap: 0.5rem; }
+.usage-plan p { margin: 0; }
+.usage-window-head { display: flex; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+.usage-bar { height: 0.6rem; border-radius: 999px; background: var(--border); overflow: hidden; }
+.usage-bar > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.usage-window.warm .usage-bar > span { background: #d9a13a; }
+.usage-window.high .usage-bar > span { background: var(--error); }
+.usage-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.usage-table th, .usage-table td { text-align: left; padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--border); }
+.usage-table .num { text-align: right; font-variant-numeric: tabular-nums; }

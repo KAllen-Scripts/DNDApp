@@ -6,6 +6,7 @@
  */
 import { api } from '../page/api.js';
 import { $, h } from '../page/dom.js';
+import { openUsage } from '../page/usage.js';
 
 let guarded = (fn) => fn();
 let me = null;
@@ -94,6 +95,8 @@ const dot = (id) => h('span', { class: 'camp camp-dot', style: campStyle(id), 'a
 // ---------- forms that are always there ----------
 
 function wire() {
+  // The Claude plan's limits and every campaign's AI this month (page/usage.js).
+  $('#admin-usage-open').addEventListener('click', () => openUsage({ campaigns: campaigns.map((c) => ({ id: c.id, name: c.name })) }));
   $('#add-user-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const form = e.target;

@@ -181,6 +181,10 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-30: AI usage in the page (the plan's /usage limits)
+- Kenny: "request /usage through the UI… DM needs to be able to see it as well". ⚙ → **AI usage** (DM) and the admin screen's AI usage button open `page/usage.js`: the Claude plan's 5-hour and weekly windows (bars, % used, when each resets) from `GET /usage/plan` (the Agent SDK's experimental usage call via `planUsage` in `llm/claude-code.js`: Claude Code started with no prompt, asked, closed; cached a minute), then each campaign's month from the existing `GET /campaigns/:cid/usage`.
+- Tests: server test/usage.test.js, web test/usage.test.js. The SDK call is marked experimental: if an SDK update renames it, the dialog says Claude Code can't report its usage. Not live until the server restarts.
+
 ### 2026-11-30: More nat 20 and nat 1 effects, epic and silly
 - Kenny: "more visual and sound effects for nat 20 and nat 1 rolls, including genuinely good ones, and silly/funny/immature ones". The one golden burst and one red flash became a pool of 21 moments in `dice/moments.js` (10 for a 20, 11 for a 1), each with its own effects, banner lettering and a Web Audio sound (`dice/sounds.js`, no sound files). The tray has a "Nat 20" and a "Nat 1" pick (Kenny: choose which effect you get): one by name, or random (any / epic / silly), each with Try (PR #173, then picks by name). Spec: docs/spec/dice.md.
 - Tests: test/dice-moments.test.js (pools, the setting, every sound on a stand-in for Web Audio that throws where a browser would), a tray test in dice.test.js. Not live until the server restarts.

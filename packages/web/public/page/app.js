@@ -32,6 +32,7 @@ import { initPhone, phoneMenu, phoneSheet } from './phone.js';
 import { initBarFit } from './topbar-fit.js';
 import { WINDOW_TAB, SHEET_WINDOW, windowCampaign, besidePanel, placeBeside, setSheetCampaign, initSheetPlace } from './side-panel.js';
 import { $, h } from './dom.js';
+import { initUsage, setUsageCampaign } from './usage.js';
 import { offerPickLogin, picking } from './pick-login.js';
 
 const APP_NAME = 'The Party Ledger'; // the site's name (the domain is thepartyledger.fyi)
@@ -243,6 +244,7 @@ async function enterCampaign(campaign) {
   setSheetCampaign(campaign.id);
   setRestsCampaign({ campaignId: campaign.id, guarded, isDm, userId: state.me.user.id });
   setSettingsCampaign({ campaignId: campaign.id, guarded, isDm, settings: campaign.settings });
+  setUsageCampaign({ campaignId: campaign.id, isDm, guarded });
   if (SHEET_WINDOW && isDm) {
     // A sheet window left open from before someone became the DM: there's no sheet to show.
     $('#tab-sheet').hidden = false;
@@ -883,5 +885,6 @@ phoneMenu($('#tab-items > .creatures-bar'), { label: 'More: look up, find online
 initDice();
 initRests();
 initSettings();
+initUsage();
 initLook();
 start().catch((err) => showLogin(err.message));
