@@ -88,7 +88,7 @@ Discord encrypts calls end to end (since March 2026); the bot uses `@discordjs/v
 
 ## Campaign modules
 
-The DM's house-rule modules (⚙ → Modules) run on the server. `MODULES=off` in `.env` stops every campaign's modules running (a safe mode if one goes wrong); the DM's screen says so. A module's script gets 50 ms; one that fails or runs too long pauses its module.
+The DM's house-rule modules (⚙ → Modules) run on the server. `MODULES=off` in `.env` stops every campaign's modules running (a safe mode if one goes wrong); the DM's screen says so. A module's script gets 50 ms; one that fails or runs too long pauses its module. A module's page script runs in each player's browser (the page allows `blob:` scripts for it); `?safe` at the end of the page's address opens it with none running. After an update the server checks every module again on start and the module builder AI fixes any that broke (`MODULES_AUTO_REPAIR=off` stops that); ask_ai uses the `modules_play` task's model (`MODEL_MODULES_PLAY`).
 
 ## Data
 

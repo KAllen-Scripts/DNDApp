@@ -744,14 +744,73 @@ test('stage 7: modules that change the page: each viewer gets the page parts mea
     assert.equal((await report(t.sam, 1)).json().kept, true);
     assert.equal((await report(t.alex, 1)).json().kept, false, 'once a version');
     assert.equal((await report(t.sam, 9)).json().kept, false, 'not an old or made-up version');
-    assert.equal(said.length, 1);
-    assert.equal(said[0].to, 'dm');
-    assert.match(said[0].text, /page code failed \(on a player’s page\): app\.nope/);
+    const failed = said.filter((e) => /page code failed/.test(e.text));
+    assert.equal(failed.length, 1);
+    assert.equal(failed[0].to, 'dm');
+    assert.match(failed[0].text, /page code failed \(on a player’s page\): app\.nope/);
     const card = (await t.request('GET', mods)).json().modules.find((m) => m.id === all.id);
     assert.equal(card.page_error.message, 'app.nope is not a function');
     // A new version starts clean.
     await t.request('PATCH', `${mods}/${all.id}`, { body: { module: { key: 'look', name: 'Look', page: { css: '.x { color: blue; }' } } } });
     assert.equal((await t.request('GET', mods)).json().modules.find((m) => m.id === all.id).page_error, null);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('stage 8: after an update every module is checked again: fine ones are noted, broken ones fixed by the AI (a new version), unfixable ones paused; a failing page script is fixed too', async () => {
+  const asked = [];
+  const fixedTalk = { key: 'talk', name: 'Talk', summary: 'Says hello each round.', rules: [{ when: 'round.start', do: [{ message: { text: 'Hello, round {combat.round}', to: 'table' } }] }] };
+  const fixedLook = { key: 'look', name: 'Look', page: { script: 'app.toast("fine now");' } };
+  const { t, module } = await table({
+    structured: async (opts) => {
+      if (opts.purpose !== 'modules:build') return readOut;
+      asked.push(opts.prompt);
+      const fix = /"key":"talk"/.test(opts.prompt) ? fixedTalk : /"key":"look"/.test(opts.prompt) ? fixedLook : null;
+      return { reply: fix ? 'Moved it to the round’s start.' : 'I can’t.', module_json: fix ? JSON.stringify(fix) : '', feature_request: '', examples: [] };
+    },
+  });
+  try {
+    const fine = await module({ key: 'fine', name: 'Fine', rules: [{ when: 'round.start', do: [{ message: { text: 'ok', to: 'dm' } }] }] });
+    const talk = await module({ ...fixedTalk });
+    const lost = await module({ key: 'lost', name: 'Lost', rules: [{ when: 'round.start', do: [{ message: { text: 'x', to: 'dm' } }] }] });
+    // As if saved by an older app: an event that's gone now, and checked with another engine.
+    const age = (id, change) => {
+      const row = t.db.prepare('SELECT data FROM modules WHERE id = ?').get(id);
+      const data = JSON.parse(row.data);
+      change(data);
+      data.checked_with = '0.old';
+      t.db.prepare('UPDATE modules SET data = ? WHERE id = ?').run(JSON.stringify(data), id);
+    };
+    age(fine.id, () => {});
+    age(talk.id, (d) => { d.module.rules[0].when = 'round.begins'; });
+    age(lost.id, (d) => { d.module.rules[0].when = 'lunch.time'; });
+    const said = [];
+    t.modules.events.on('message', (e) => said.push(e));
+
+    const out = await t.moduleRepair.recheckAll();
+    assert.deepEqual(out.map((x) => [x.name, x.result]), [['Fine', 'ok'], ['Talk', 'fixed'], ['Lost', 'paused']]);
+    assert.equal(asked.length, 2, 'the AI is asked about the two broken ones');
+    assert.match(asked[0], /no longer passes its checks/);
+    assert.match(asked[0], /round\.begins/);
+    const now = (id) => t.modules.get(t.campaign.id, id);
+    assert.equal(now(fine.id).version, 1, 'a fine one gets no new version');
+    assert.equal(now(talk.id).version, 2);
+    assert.equal(now(talk.id).enabled, true);
+    assert.equal(now(talk.id).source.made_by, 'ai');
+    assert.match(now(lost.id).paused, /no longer works with this version of the app/);
+    assert.match(now(lost.id).repair_failed.why, /lunch\.time/);
+    assert.ok(said.some((e) => e.module === 'Talk' && e.to === 'dm' && /The AI fixed it \(version 2/.test(e.text)));
+    // Checked once per engine: again, nothing to do.
+    assert.deepEqual(await t.moduleRepair.recheckAll(), []);
+
+    // A page script failing in a browser: the AI fixes it as a new version.
+    const look = await module({ key: 'look', name: 'Look', page: { script: 'app.nope();' } });
+    const fixed = new Promise((resolve) => t.modules.events.on('message', (e) => e.module === 'Look' && /The AI fixed it/.test(e.text) && resolve()));
+    await t.request('POST', `/campaigns/${t.campaign.id}/modules/${look.id}/page-error`, { as: t.sam.token, body: { message: 'app.nope is not a function', version: 1 } });
+    await fixed;
+    assert.equal(now(look.id).version, 2);
+    assert.equal(now(look.id).module.page.script, 'app.toast("fine now");');
   } finally {
     await t.cleanup();
   }

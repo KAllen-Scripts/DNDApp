@@ -25,6 +25,11 @@ ctx.books.load().then(() => {
   else app.log.info(`No books found in ${dir}; spell lookups use the SRD and the AI.`);
 });
 await app.listen({ host: ctx.config.host, port: ctx.config.port });
+// Campaign modules: after an update, each is checked against the app's engine again; the AI fixes what broke.
+ctx.moduleRepair.recheckAll().then((out) => {
+  const changed = out.filter((x) => x.result !== 'ok');
+  if (changed.length) app.log.info(`Campaign modules after the update: ${changed.map((x) => `${x.name} ${x.result}`).join(', ')}`);
+}).catch((err) => app.log.warn(`Checking campaign modules failed: ${err.message}`));
 app.log.info(`Player web page: ${ctx.config.publicUrl} (locally: http://${ctx.config.host}:${ctx.config.port})`);
 for (const warning of exposureWarnings(ctx.config)) app.log.warn(warning);
 const noPassword = ctx.db.prepare('SELECT name FROM users WHERE password_hash IS NULL AND revoked_at IS NULL').all();
