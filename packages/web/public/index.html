@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="sheet/background.css">
   <link rel="stylesheet" href="campaign/settings.css">
   <link rel="stylesheet" href="page/usage.css">
+  <link rel="stylesheet" href="page/about.css">
   <link rel="stylesheet" href="campaign/modules.css">
   <link rel="stylesheet" href="page/side-panel.css">
   <link rel="stylesheet" href="sheet/sheet.css">
@@ -146,6 +147,7 @@
       <div class="who"><strong>Server admin</strong> <span id="admin-name" class="muted"></span></div>
       <button id="admin-usage-open" class="ghost" title="The Claude plan's limits and what each campaign's AI used">AI usage</button>
       <button id="admin-requests-open" class="ghost" title="What DMs asked the module builder for that campaign modules can't do yet">Module requests</button>
+      <button id="admin-about-open" class="ghost" title="A guide to everything the app does, with examples">About</button>
       <button class="ghost look-open" title="Themes and layouts">Look</button>
       <button class="ghost change-password">Change password</button>
       <button class="ghost logout">Log out</button>
@@ -207,6 +209,7 @@
           <button class="ghost switch-campaign" title="Go to another of your campaigns" hidden>Switch campaign</button>
           <button id="usage-open" class="ghost" title="The Claude plan's limits and what the app's AI used" hidden>AI usage</button>
           <button class="ghost look-open" title="Themes and layouts">Look</button>
+          <button id="about-open" class="ghost" title="A guide to everything the app does, with examples">About the app</button>
           <button class="ghost change-password">Change password</button>
           <button class="ghost logout">Log out</button>
         </div>
@@ -559,6 +562,8 @@
 
   <!-- AI usage (page/usage.js): the Claude plan's limits and the app's AI this month. -->
   <dialog id="usage-dialog" class="map-dialog" aria-label="AI usage"></dialog>
+  <!-- About the app (page/about.js): every feature, a line each, with examples. -->
+  <dialog id="about-dialog" class="map-dialog about-dialog" aria-label="About the app"></dialog>
   <!-- What the module builder couldn't do, for the owner (admin/admin.js). -->
   <dialog id="module-requests-dialog" class="map-dialog" aria-label="Module requests"></dialog>
 

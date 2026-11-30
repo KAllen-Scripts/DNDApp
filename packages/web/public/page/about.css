@@ -1,0 +1,43 @@
+/* About the app (page/about.js): the index beside the sections on a wide screen, above them on a narrow one. */
+.about-dialog { width: min(60rem, calc(100vw - 32px)); max-height: min(52rem, calc(100vh - 32px)); overflow: hidden; }
+.about-dialog[open] { display: flex; }
+.about-inner { display: flex; flex-direction: column; gap: 0.6rem; padding: 1rem 1.1rem; min-height: 0; width: 100%; box-sizing: border-box; }
+.about-head { display: flex; align-items: center; gap: 0.6rem; }
+.about-head h2 { margin: 0; flex: 1; }
+.about-lead { margin: 0; }
+.about-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.about-find { flex: 1 1 14rem; min-width: 0; }
+.about-for { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.about-chip { padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.85rem; }
+.about-chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+.about-body { display: grid; grid-template-columns: 13rem 1fr; gap: 1rem; min-height: 0; flex: 1; }
+.about-index { overflow-y: auto; border-right: 1px solid var(--border); padding-right: 0.6rem; }
+.about-index ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.about-index a { display: block; padding: 0.25rem 0.4rem; border-radius: 6px; color: inherit; text-decoration: none; font-size: 0.9rem; }
+.about-index a:hover, .about-index a:focus-visible { background: var(--surface-2); }
+.about-icon { display: inline-block; width: 1.2em; text-align: center; color: var(--accent); }
+
+.about-sections { overflow-y: auto; display: flex; flex-direction: column; gap: 1.1rem; padding-right: 0.3rem; scroll-padding-top: 0.5rem; }
+.about-section { scroll-margin-top: 0.5rem; }
+.about-dialog .about-section h3 { margin: 0; font-size: 1.05rem; text-transform: none; letter-spacing: normal; color: var(--head-color); display: flex; align-items: baseline; gap: 0.3rem; flex-wrap: wrap; }
+.about-who { margin-left: auto; font-size: 0.72rem; font-weight: normal; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0.05rem 0.5rem; }
+.about-intro { margin: 0.15rem 0 0.4rem; font-size: 0.9rem; }
+.about-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.about-item { display: grid; grid-template-columns: 11rem 1fr; column-gap: 0.8rem; padding: 0.4rem 0; border-top: 1px solid var(--border); font-size: 0.92rem; }
+.about-item[hidden] { display: none; }
+.about-name { grid-column: 1; }
+.about-what { grid-column: 2; }
+.about-example { grid-column: 2; margin-top: 0.2rem; padding: 0.15rem 0.5rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 6px 6px 0; font-size: 0.86rem; }
+.about-eg { font-style: italic; color: var(--muted); }
+.about-top { display: inline-block; margin-top: 0.3rem; color: var(--muted); }
+.about-none { margin: 0; }
+
+@media (max-width: 760px) {
+  .about-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .about-index { border-right: none; border-bottom: 1px solid var(--border); padding: 0 0 0.5rem; max-height: 9rem; }
+  .about-index ol { flex-direction: row; flex-wrap: wrap; gap: 0.25rem; }
+  .about-index a { border: 1px solid var(--border); border-radius: 999px; padding: 0.15rem 0.55rem; font-size: 0.82rem; }
+  .about-item { grid-template-columns: 1fr; }
+  .about-name, .about-what, .about-example { grid-column: 1; }
+}

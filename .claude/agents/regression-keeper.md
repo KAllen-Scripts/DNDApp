@@ -30,7 +30,8 @@ Read first: `docs/regressions.md` (the rules and the list), docs/testing.md, and
 
 1. `npm run test:regressions` (about 20 seconds), then `npm test` (about 2.5 minutes).
 2. If a regression test fails, the change broke something that was fixed before. Report which one, the row in `docs/regressions.md`, and the failure output. Find the cause in the change.
-3. **Never** weaken, skip, delete or rename a regression test to get green, and never change what it asserts, unless the caller says the owner (Kenny) decided the behaviour should change. Then update the test and note the decision in its row.
+3. If `web/test/about.test.js` fails, the change added something users see that the About the app guide (`packages/web/public/page/about-guide.js`) doesn't name yet. Report it so the caller adds the line (AGENTS.md: every feature PR updates the guide); don't loosen that test.
+4. **Never** weaken, skip, delete or rename a regression test to get green, and never change what it asserts, unless the caller says the owner (Kenny) decided the behaviour should change. Then update the test and note the decision in its row.
 
 ## Backfilling past fixes
 
