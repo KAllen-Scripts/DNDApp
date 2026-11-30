@@ -103,7 +103,7 @@ export function registerMapTokens(app, r) {
       }
       if (elsewhere) {
         const leader = elsewhere.tokens.find((t) => t.kind === 'pc' && t.user_id === body.user_id);
-        const { arrived, id } = moveGroup(a.cid, elsewhere, leader.id, map, at, { by: request.user.id, apply });
+        const { arrived, id } = moveGroup(a.cid, elsewhere, leader.id, map, at, { by: request.user.id, apply, how: 'party' });
         reply.status(201);
         return { map: maps.view(arrived, a), token: arrived.tokens.find((t) => t.id === id) };
       }

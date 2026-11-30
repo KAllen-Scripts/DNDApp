@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
+import { BadRequestError } from '../store.js';
 import { HIT_DIE_SIZES } from '@dndapp/shared/sheet.js';
 import { ROLL_VISIBILITY } from '../table/rolls.js';
 import { REST_KINDS } from '../sheets/rests.js';
@@ -73,6 +74,20 @@ export function registerRests(app, r) {
     const spell = (cast.sheet?.spells ?? []).find((s) => s.id === id);
     if (modules && spell) modules.emit(cid, 'spell.cast', { creature: characterFacts({ sheets, store }, cid, request.user.id), spell: spellFacts(spell, cast.level, 'sheet'), map: null }, { by: request.user.id });
     return cast;
+  });
+
+  /**
+   * Cast a cantrip from your sheet: { id }. It spends nothing; campaign modules hear it (spell.cast). 400 for a
+   * spell of 1st level or higher (that's /sheet/spells/cast). Returns { level: 0 }.
+   */
+  app.post('/campaigns/:cid/sheet/spells/cantrip', async (request) => {
+    const { cid } = player(request);
+    const { id } = z.object({ id: z.string().min(1).max(64) }).parse(request.body);
+    const spell = (sheets.get(cid, request.user.id).sheet.spells ?? []).find((s) => s.id === id);
+    if (!spell) throw new BadRequestError("That spell isn't on your sheet any more.");
+    if (Number(spell.level) >= 1) throw new BadRequestError(`${spell.name} isn't a cantrip: cast it with a slot.`);
+    if (modules) modules.emit(cid, 'spell.cast', { creature: characterFacts({ sheets, store }, cid, request.user.id), spell: spellFacts(spell, 0, 'sheet'), map: null }, { by: request.user.id });
+    return { level: 0 };
   });
 
   /**

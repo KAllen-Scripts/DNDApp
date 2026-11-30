@@ -390,6 +390,24 @@ export const CATALOGUE = [
       })),
     },
   },
+  {
+    inspired_by: 'Narrated combat (Foundry’s chat narrators and AI storytellers)',
+    module: {
+      key: 'crit_narrator',
+      name: 'Critical hit narrator',
+      summary: 'On a critical hit, the AI describes the blow to the table in a sentence or two (a few times an hour at most).',
+      rules: [{ when: 'attack.after', if: { var: 'result.critical' }, do: [{ ask_ai: { prompt: 'Describe {attacker.name}’s critical hit on {target.name} with {attack.name} ({result.damage} damage).', to: 'table' } }] }],
+    },
+  },
+  {
+    inspired_by: 'Survival trackers (Foundry’s Simple Calendar notes and survival modules)',
+    module: {
+      key: 'rations',
+      name: 'Rations and water',
+      summary: 'Each new day on the in-game clock, every character is reminded to eat a ration and drink (the DM tracks who goes without).',
+      rules: [{ when: 'day.started', do: [{ message: { text: 'Day {clock.day}: {creature.name} eats a ration and drinks a day’s water.', to: 'owner' } }] }],
+    },
+  },
 ];
 
 /** One catalogue entry by its key, or null. */
