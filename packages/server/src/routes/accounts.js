@@ -5,6 +5,7 @@
 import { MAX_CUSTOM_BACKGROUNDS } from '@dndapp/shared/backgrounds.js';
 import { z } from 'zod';
 import { BadRequestError, NotFoundError } from '../store.js';
+import { AI_EFFORTS, aiSettingsProblem } from '../llm/settings.js';
 import { ATTACK_DAMAGE, EDITIONS, LEVEL_UP_WHO, TRAVEL_PARTS, TRAVEL_TIME, WEIGHT_RULES } from '@dndapp/shared/settings.js';
 
 export function registerAccounts(app, r) {
@@ -261,5 +262,40 @@ export function registerAccounts(app, r) {
     if (!auth.membership(cid, uid)) throw new NotFoundError('Not in this campaign');
     auth.removeMember(cid, uid);
     return { ok: true };
+  });
+
+  /**
+   * The campaign's AI: every AI task (config.llm.tasks, so a new task shows up by itself) with its default model and
+   * effort and the admin's choice for this campaign ({ model, effort }, null for the default). Also the efforts and
+   * some models to pick from (any model name can be typed). llm/settings.js.
+   */
+  const aiView = (cid) => {
+    const chosen = store.getAiSettings(cid);
+    const tasks = Object.entries(config.llm.tasks).map(([id, t]) => ({
+      id,
+      label: t.label || id,
+      about: t.about || '',
+      default: { model: t.model, effort: t.effort },
+      model: chosen[id]?.model ?? null,
+      effort: chosen[id]?.effort ?? null,
+    }));
+    const models = [...new Set([...Object.values(config.llm.tasks).map((t) => t.model), ...Object.keys(config.llm.pricing ?? {})])];
+    return { provider: config.llm.provider, tasks, efforts: AI_EFFORTS, models };
+  };
+
+  app.get('/admin/campaigns/:cid/ai', async (request) => {
+    requireAdmin(request);
+    return aiView(store.getCampaign(Number(request.params.cid)).id);
+  });
+
+  /** Replace the campaign's AI choices: { tasks: { <task>: { model, effort } } }; a blank or missing one is the default. */
+  app.put('/admin/campaigns/:cid/ai', async (request) => {
+    requireAdmin(request);
+    const cid = store.getCampaign(Number(request.params.cid)).id;
+    const tasks = request.body?.tasks ?? {};
+    const problem = aiSettingsProblem(tasks, config.llm.tasks);
+    if (problem) throw new BadRequestError(problem);
+    store.setAiSettings(cid, tasks);
+    return aiView(cid);
   });
 }

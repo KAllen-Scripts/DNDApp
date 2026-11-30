@@ -53,14 +53,16 @@ export function limitedHandler(t, state, limits, onTool) {
  * @param {typeof import('../config.js').config} opts.config
  * @param {ReturnType<import('./common.js').createUsage>} opts.usage
  * @param {typeof query} [opts.queryFn]  injectable for tests
+ * @param {(task: string, campaignId?: number) => { model: string, effort: string }} [opts.taskFor]
+ *   a task's model and effort in a campaign (llm/settings.js); the task's defaults without it
  */
-export function createClaudeCodeProvider({ config, usage, queryFn = query }) {
-  const { tasks } = config.llm;
+export function createClaudeCodeProvider({ config, usage, queryFn = query, taskFor = (task) => config.llm.tasks[task] }) {
 
   /** Run one query to completion. Returns the result message. */
   async function run({ task, purpose, system, prompt, campaignId, userId, options = {}, onMessage, effort: chosen, model: chosenModel }) {
-    const model = chosenModel || tasks[task].model;
-    const effort = chosen || tasks[task].effort;
+    const setting = taskFor(task, campaignId);
+    const model = chosenModel || setting.model;
+    const effort = chosen || setting.effort;
     let result;
     const startedAt = Date.now();
     for await (const msg of queryFn({

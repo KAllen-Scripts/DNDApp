@@ -17,6 +17,7 @@ import { isMapId, newTokenId } from '../maps/store.js';
 import { mapCrop } from '../wiki/pictures.js';
 import { isPdf, renderPdfPage } from '../maps/pdf.js';
 import { onTheWay, planJourney } from '../maps/travel.js';
+import { taskSetting } from '../llm/settings.js';
 import { isUvtt, readUvtt, toUvtt, uvttImage, uvttContents } from '../maps/uvtt.js';
 
 /** A light's radii in the map's unit (lights, and a token's own light). */
@@ -342,7 +343,7 @@ export function registerMaps(app, r) {
   function draftWallsInBackground(cid, map, userId, effort = null) {
     const started_at = new Date().toISOString();
     maps.change(cid, map.id, (m) => {
-      m.wall_draft = { status: 'pending', error: '', notes: '', step: 'tracing', parts: 0, parts_done: 0, started_at, effort: effort || config.llm.tasks.walls.effort, finished_at: '', found: null };
+      m.wall_draft = { status: 'pending', error: '', notes: '', step: 'tracing', parts: 0, parts_done: 0, started_at, effort: effort || taskSetting({ db, config }, 'walls', cid).effort, finished_at: '', found: null };
     }, { by: userId, reason: 'drafting walls' });
     // How far it has got, live to the DM, so they can see it working.
     // The tracing so far goes on the map too, so the DM watches it draw (owner, 2026-10-16: "not hanging").
@@ -394,7 +395,7 @@ export function registerMaps(app, r) {
     const a = access(request);
     const dm = a.role === 'dm';
     // The DM also gets the AI walls effort used when they don't pick one (EFFORT_WALLS).
-    return { can_edit: dm, clock: store.getSettings(a.cid).clock, ...(dm && { walls_effort: config.llm.tasks.walls.effort }), maps: maps.list(a.cid).map((m) => maps.view(m, a)).filter(Boolean) };
+    return { can_edit: dm, clock: store.getSettings(a.cid).clock, ...(dm && { walls_effort: taskSetting({ db, config }, 'walls', a.cid).effort }), maps: maps.list(a.cid).map((m) => maps.view(m, a)).filter(Boolean) };
   });
 
   /**

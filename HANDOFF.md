@@ -181,6 +181,10 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-30: AI model and effort per campaign (admin screen)
+- Kenny: "Anything at all that uses the AI should have a setting in the admin panel to set, per campaign, the model and effort level". Each campaign's card on the admin screen has **AI**: every task in `config.llm.tasks` (new tasks appear by themselves; each has a `label` and `about`) with a model box and an effort list, defaults shown. Stored in `campaign_ai` + archive `ai.json`; `llm/settings.js` `taskSetting` resolves call pick > campaign > default, used by both providers. Ask's quick way and fast answers became tasks of their own (`qa_quick`, `qa_fast`) and the wiki's Make a list `wiki_list`, so they can be set too; defaults unchanged. SPEC §3.5.
+- Tests: server test/ai-settings.test.js, web admin.test.js; Ask tests now check the task. Not live until the server restarts.
+
 ### 2026-11-30: AI usage in the page (the plan's /usage limits)
 - Kenny: "request /usage through the UI… DM needs to be able to see it as well". ⚙ → **AI usage** (DM) and the admin screen's AI usage button open `page/usage.js`: the Claude plan's 5-hour and weekly windows (bars, % used, when each resets) from `GET /usage/plan` (the Agent SDK's experimental usage call via `planUsage` in `llm/claude-code.js`: Claude Code started with no prompt, asked, closed; cached a minute), then each campaign's month from the existing `GET /campaigns/:cid/usage`.
 - Tests: server test/usage.test.js, web test/usage.test.js. The SDK call is marked experimental: if an SDK update renames it, the dialog says Claude Code can't report its usage. Not live until the server restarts.

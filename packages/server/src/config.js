@@ -26,6 +26,9 @@ export const PIPELINE_VERSION = 39;
 const DATA_SET = env.DATA_SET === 'example' ? 'example' : 'real';
 
 const DEFAULT_MODEL = env.MODEL || 'claude-opus-5-5';
+const QA_MODEL = env.MODEL_QA || DEFAULT_MODEL;
+// Ask's faster model (null: turned off, MODEL_QA_FAST=off); see config.qa.fastModel.
+const QA_FAST_MODEL = env.MODEL_QA_FAST === 'off' ? null : env.MODEL_QA_FAST || 'claude-sonnet-5-5';
 
 export const config = {
   // The address players open in their browser. THE one place the public URL is set
@@ -72,26 +75,33 @@ export const config = {
     quietStart: env.CLAUDE_CODE_QUIET_START !== 'off',
     // Claude Code only: the program to run, where the SDK has no build of its own. On Android, Claude Code in Debian (scripts/termux/claude.sh).
     claudeCodePath: env.CLAUDE_CODE_PATH || (isAndroid ? path.join(repoRoot, 'scripts/termux/claude.sh') : ''),
-    // Per-task model + effort. All tasks use the same model unless overridden.
+    // Per-task model + effort: these are the defaults. The admin can change any of them for one campaign on the
+    // admin screen (llm/settings.js; owner, 2026-11-30: "Anything at all that uses the AI should have a setting in
+    // the admin panel to set, per campaign, the model and effort level"). The admin screen lists every task here,
+    // so a new AI task only needs its line, with a `label` and `about` for that screen.
     tasks: {
-      archivist: { model: env.MODEL_ARCHIVIST || DEFAULT_MODEL, effort: env.EFFORT_ARCHIVIST || 'high' },
-      qa: { model: env.MODEL_QA || DEFAULT_MODEL, effort: env.EFFORT_QA || 'medium' },
-      // (Ask's quick way, and questions the records already answer, run on qa.fastModel: qa/route.js.)
+      archivist: { label: 'Archivist', about: 'Reads each session and keeps the campaign\'s records.', model: env.MODEL_ARCHIVIST || DEFAULT_MODEL, effort: env.EFFORT_ARCHIVIST || 'high' },
+      qa: { label: 'Ask: digging', about: 'Campaign questions that need looking up, and "Look it up properly".', model: QA_MODEL, effort: env.EFFORT_QA || 'medium' },
+      // Ask's quick way, and questions the records already answer (qa/route.js pickModel; off with MODEL_QA_FAST=off).
+      qa_fast: { label: 'Ask: already in the records', about: 'Campaign questions the records found already answer.', model: QA_FAST_MODEL || QA_MODEL, effort: env.EFFORT_QA || 'medium' },
+      qa_quick: { label: 'Ask: quick rules lookups', about: 'General D&D questions (a rule, spell, item or creature).', model: QA_FAST_MODEL || QA_MODEL, effort: env.EFFORT_QA_QUICK || 'low' },
       // Character sheets: reading an uploaded sheet, and tidying a spell from a book.
-      import: { model: env.MODEL_IMPORT || DEFAULT_MODEL, effort: env.EFFORT_IMPORT || 'medium' },
-      spells: { model: env.MODEL_SPELLS || DEFAULT_MODEL, effort: env.EFFORT_SPELLS || 'low' },
+      import: { label: 'Reading uploads', about: 'Uploaded character sheets, and describing character and handout pictures.', model: env.MODEL_IMPORT || DEFAULT_MODEL, effort: env.EFFORT_IMPORT || 'medium' },
+      spells: { label: 'Sheets: spells and features', about: 'Spells and class features from the books (or from memory).', model: env.MODEL_SPELLS || DEFAULT_MODEL, effort: env.EFFORT_SPELLS || 'low' },
       // Character sheets: reviewing a sheet against the books (and the web when they don't cover it), on the player's button.
-      review: { model: env.MODEL_REVIEW || DEFAULT_MODEL, effort: env.EFFORT_REVIEW || 'medium' },
+      review: { label: 'Sheets: Review sheet', about: 'Checking a sheet against the books, on the player\'s button.', model: env.MODEL_REVIEW || DEFAULT_MODEL, effort: env.EFFORT_REVIEW || 'medium' },
       // Maps: reading an imported map (kind, grid, scale).
-      maps: { model: env.MODEL_MAPS || DEFAULT_MODEL, effort: env.EFFORT_MAPS || 'medium' },
+      maps: { label: 'Maps, creatures and items', about: 'Reading imported maps and stat blocks; finding creatures and items.', model: env.MODEL_MAPS || DEFAULT_MODEL, effort: env.EFFORT_MAPS || 'medium' },
       // Maps: drafting walls and doors (two looks: a draft, then checking it). One level below the most (owner, 2026-10-10: max used about 30% of a session's tokens): a map is set up once, and closing every room takes care.
-      walls: { model: env.MODEL_WALLS || env.MODEL_MAPS || DEFAULT_MODEL, effort: env.EFFORT_WALLS || 'xhigh' },
+      walls: { label: 'Maps: AI walls', about: 'Drafting walls and doors (the DM can still pick an effort each time).', model: env.MODEL_WALLS || env.MODEL_MAPS || DEFAULT_MODEL, effort: env.EFFORT_WALLS || 'xhigh' },
       // Maps: planning a whole map in the map creator from the DM's description (and sketch).
-      design: { model: env.MODEL_DESIGN || env.MODEL_MAPS || DEFAULT_MODEL, effort: env.EFFORT_DESIGN || 'high' },
+      design: { label: 'Maps: map creator', about: 'Planning a whole map from the DM\'s description.', model: env.MODEL_DESIGN || env.MODEL_MAPS || DEFAULT_MODEL, effort: env.EFFORT_DESIGN || 'high' },
       // The DM's wiki: proposing pages and changes from what the archivist recorded (waits for the DM's approval).
-      wiki: { model: env.MODEL_WIKI || DEFAULT_MODEL, effort: env.EFFORT_WIKI || 'medium' },
+      wiki: { label: 'Wiki: after sessions', about: 'Proposing wiki pages and changes from the records.', model: env.MODEL_WIKI || DEFAULT_MODEL, effort: env.EFFORT_WIKI || 'medium' },
       // The DM's wiki: the AI as a writing partner on the DM's button (Draft from the records, Expand, Tidy, Make up).
-      wiki_draft: { model: env.MODEL_WIKI_DRAFT || env.MODEL_WIKI || DEFAULT_MODEL, effort: env.EFFORT_WIKI_DRAFT || 'medium' },
+      wiki_draft: { label: 'Wiki: writing help', about: 'Draft, Expand, Tidy and Make up on the DM\'s button.', model: env.MODEL_WIKI_DRAFT || env.MODEL_WIKI || DEFAULT_MODEL, effort: env.EFFORT_WIKI_DRAFT || 'medium' },
+      // The DM's wiki: making a list from the DM's words ("hostile NPCs in Millbrook").
+      wiki_list: { label: 'Wiki: make a list', about: 'Making a list of pages from the DM\'s words.', model: QA_MODEL, effort: env.EFFORT_QA_QUICK || 'low' },
     },
     // API provider only: re-run refused requests on Anthropic's recommended fallback model.
     fallbacks: env.LLM_FALLBACKS !== 'off',
@@ -147,13 +157,14 @@ export const config = {
 
   qa: {
     maxToolCalls: num(env.QA_MAX_TOOL_CALLS, 12),
-    // The quick way (qa/route.js: a general D&D lookup, nothing about the campaign): same model, lower
-    // effort, fewer lookups, and only the records and wiki searched beforehand (owner, 2026-10-21: "Ask is way too slow").
-    quickEffort: env.EFFORT_QA_QUICK || 'low',
+    // The quick way (qa/route.js: a general D&D lookup, nothing about the campaign): the qa_quick task (lower
+    // effort), fewer lookups, and only the records and wiki searched beforehand (owner, 2026-10-21: "Ask is way too slow").
     // A faster model for the quick way and for campaign questions the records already answer (owner,
     // 2026-10-28: "a fast model if we have it, or more intelligent model if we don't"); everything else
     // stays on MODEL_QA. "Look it up properly" asks again on MODEL_QA. MODEL_QA_FAST=off: MODEL_QA for all.
-    fastModel: env.MODEL_QA_FAST === 'off' ? null : env.MODEL_QA_FAST || 'claude-sonnet-5-5',
+    // Whether Ask picks its faster tasks at all (null: everything on the qa task). The models themselves are the
+    // qa_fast and qa_quick tasks' (above), which the admin can change per campaign.
+    fastModel: QA_FAST_MODEL,
     quickMaxToolCalls: num(env.QA_QUICK_MAX_TOOL_CALLS, 4),
     quickPreSearchTokens: num(env.QA_QUICK_PRESEARCH_TOKENS, 1500),
     // Replies are whole records, chunks and lines up to this size; the first always comes whole (fit.js).

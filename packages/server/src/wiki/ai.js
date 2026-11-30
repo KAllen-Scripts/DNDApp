@@ -1105,7 +1105,7 @@ export function createWikiAI({ db, archive, store, kb, wiki, wikiPictures = null
         return `${p.id} | ${p.title} | ${p.kind || '-'}${p.tags.length ? ` | #${p.tags.join(' #')}` : ''}${facts ? ` | ${facts}` : ''}`;
       });
       const out = await llm.structured({
-        task: 'qa', purpose: 'wiki:list', effort: config?.qa?.quickEffort, system: LIST_SYSTEM, schema: ListSchema, campaignId: cid,
+        task: 'wiki_list', purpose: 'wiki:list', system: LIST_SYSTEM, schema: ListSchema, campaignId: cid,
         prompt: `<wiki_pages>\n${index.join('\n') || '(the wiki is empty)'}\n</wiki_pages>\n\n<asked_for>${words}</asked_for>`,
       });
       const known = new Set(pages.map((p) => p.id));
