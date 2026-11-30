@@ -13,3 +13,12 @@
 .md-preview p { margin: 0.35rem 0; }
 .md-bar { display: flex; justify-content: flex-end; }
 .md-toggle { font-size: 0.8rem; }
+
+/* An inline roll: [[2d6+3]] in any Markdown (page/markdown.js), rolled on a click. */
+button.inline-roll {
+  display: inline-flex; align-items: baseline; gap: 0.25em;
+  padding: 0 0.4em; margin: 0 0.1em; border: 1px solid var(--accent); border-radius: 0.4em;
+  background: none; color: var(--accent); font: inherit; font-weight: 600; line-height: 1.35; cursor: pointer; white-space: nowrap;
+}
+button.inline-roll::before { content: "🎲"; font-size: 0.85em; }
+button.inline-roll:hover, button.inline-roll:focus-visible { background: var(--accent); color: var(--bg, #fff); }
