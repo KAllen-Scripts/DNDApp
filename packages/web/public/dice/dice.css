@@ -83,6 +83,59 @@
   75% { opacity: 1; transform: translateY(6px) rotate(3deg); }
   100% { opacity: 0; transform: translateY(80px) rotate(8deg); }
 }
+/* The big moments' lettering (dice/moments.js): a main word and a smaller line, each moment's look. */
+.fx-banner { position: relative; z-index: 1; display: grid; justify-items: center; gap: 0.2em; text-align: center; max-width: 94vw; white-space: normal; text-wrap: balance; }
+.fx-banner.silly, .fx-banner.holy, .fx-banner.grim { font-size: clamp(2rem, 7.5vw, 4.8rem); }
+.fx-banner-sub { font-size: 0.32em; letter-spacing: 0.12em; -webkit-text-stroke: 0; opacity: 0.9; }
+.fx-banner.fire { color: #ffd36b; -webkit-text-stroke: 2px #7a1c00; text-shadow: 0 0 20px rgb(255 120 20 / 0.95), 0 0 70px rgb(255 60 0 / 0.7), 0 4px 0 #5a1400; }
+.fx-banner.holy { color: #fffbe8; -webkit-text-stroke: 1.5px #a08030; text-shadow: 0 0 24px rgb(255 245 200 / 0.95), 0 0 80px rgb(255 230 150 / 0.7); font-style: italic; text-transform: none; animation-duration: 2.6s; }
+.fx-banner.storm { color: #ffffff; -webkit-text-stroke: 2px #1c3a6b; text-shadow: 0 0 16px rgb(150 200 255 / 0.95), 0 0 50px rgb(80 150 255 / 0.7); }
+.fx-banner.legend { color: #f2dcff; -webkit-text-stroke: 2px #4a1a7a; text-shadow: 0 0 20px rgb(200 140 255 / 0.95), 0 0 60px rgb(255 210 80 / 0.6), 0 4px 0 #2e0d4d; animation-delay: 0.45s; opacity: 0; }
+.fx-banner.grim { color: #d8d8d8; -webkit-text-stroke: 1.5px #000; text-shadow: 0 0 30px rgb(0 0 0 / 0.95), 0 4px 0 #000; text-transform: none; font-style: italic; animation-duration: 2.8s; }
+.fx-banner.cursed { color: #b5ff6b; -webkit-text-stroke: 2px #2a0a3a; text-shadow: 0 0 20px rgb(160 80 255 / 0.9), 0 0 50px rgb(80 255 120 / 0.5); letter-spacing: 0.3em; }
+.fx-banner.silly {
+  font-family: "Comic Sans MS", "Comic Neue", "Chalkboard SE", "Marker Felt", cursive; text-transform: none; letter-spacing: 0.01em; -webkit-text-stroke: 2px #000;
+  text-shadow: 3px 3px 0 #000, 0 0 24px rgb(255 255 255 / 0.5); animation-name: fx-banner-silly; animation-duration: 2.2s;
+}
+.fx-banner.silly.crit { color: #ffe600; }
+.fx-banner.silly.fumble { color: #ff8ad8; }
+.fx-banner.awkward { color: #bdbdbd; -webkit-text-stroke: 0; text-shadow: none; font-style: italic; text-transform: none; animation-duration: 3.2s; animation-name: fx-banner; }
+@keyframes fx-banner-silly {
+  0% { opacity: 0; transform: scale(0.2) rotate(-25deg); }
+  15% { opacity: 1; transform: scale(1.25) rotate(8deg); }
+  25% { transform: scale(0.95) rotate(-5deg); }
+  35% { transform: scale(1.08) rotate(3deg); }
+  45%, 75% { opacity: 1; transform: scale(1) rotate(-2deg); }
+  100% { opacity: 0; transform: scale(1.6) rotate(12deg); }
+}
+/* A big emoji at the die: dropped on it, slammed onto it, or popped up. */
+.fx-sticker { position: fixed; z-index: 0; font-size: clamp(4rem, 14vw, 8rem); line-height: 1; translate: -50% -50%; pointer-events: none; animation: fx-pop 1.8s ease-out forwards; }
+.fx-sticker.fx-drop { animation-name: fx-drop; animation-duration: 2.4s; }
+.fx-sticker.fx-slam { animation-name: fx-slam; animation-duration: 1.4s; transform-origin: 80% 80%; }
+@keyframes fx-pop {
+  0% { opacity: 0; transform: scale(0.2); }
+  20% { opacity: 1; transform: scale(1.2) rotate(-8deg); }
+  35%, 75% { opacity: 1; transform: scale(1) rotate(4deg); }
+  100% { opacity: 0; transform: scale(0.8) translateY(-40px); }
+}
+@keyframes fx-drop {
+  0% { opacity: 1; transform: translateY(-70vh); animation-timing-function: cubic-bezier(0.5, 0, 1, 1); }
+  25% { transform: translateY(0); }
+  30% { transform: translateY(0) scaleY(0.85); }
+  36%, 85% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(0); }
+}
+@keyframes fx-slam {
+  0% { opacity: 0; transform: rotate(-80deg) translate(-30%, -60%); }
+  20% { opacity: 1; transform: rotate(-80deg) translate(-30%, -60%); }
+  30% { transform: rotate(10deg); }
+  36%, 80% { opacity: 1; transform: rotate(0); }
+  100% { opacity: 0; transform: rotate(0); }
+}
+/* Cracks over the window for a shattered natural 1. */
+.fx-cracks { position: fixed; inset: 0; pointer-events: none; animation: fx-cracks 2.6s ease-in forwards; }
+.fx-cracks polyline { fill: none; stroke: rgb(235 245 255 / 0.9); stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.9)); }
+@keyframes fx-cracks { 0% { opacity: 0; } 4%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .fx-shake { animation: fx-shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
 @keyframes fx-shake {
   10%, 90% { transform: translate(-2px, 1px); }

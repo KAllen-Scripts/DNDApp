@@ -13,7 +13,9 @@
  */
 import { api, storage } from '../page/api.js';
 import { formatTerms, parseRoll } from '/shared/dice.js';
-import { createFx, banner, shake, chime } from './effects.js';
+import { createFx, banner } from './effects.js';
+import { play } from './sounds.js';
+import { pickMoment, showMoment, FLAVOURS } from './moments.js';
 import { $, h } from '../page/dom.js';
 
 const SETTINGS_KEY = 'dndapp.dice';
@@ -80,7 +82,7 @@ const state = {
   shown3d: false, // the last roll's dice were shown (else its big moments play at the result card)
   fadeTimer: null,
   hideTimer: null,
-  settings: { threeD: true, sound: true, effects: true, style: 'match', roller: '', share: 'party' }, // roller '': the server's choice
+  settings: { threeD: true, sound: true, effects: true, flavour: 'mixed', style: 'match', roller: '', share: 'party' }, // roller '': the server's choice
   fx: null,
   isDm: false,
   userId: null,
@@ -439,10 +441,28 @@ function celebrate(result, box = null) {
     const card = $('#dice-result').getBoundingClientRect();
     at = card.width ? { x: card.left + card.width / 2, y: card.top } : { x: innerWidth / 2, y: innerHeight * 0.6 };
   }
-  state.fx[kind](at.x, at.y);
-  banner($('#dice-fx-layer'), { crit: 'Natural 20!', fumble: 'Natural 1', max: 'Max damage!' }[kind], kind);
-  if (kind === 'fumble') shake();
-  if (state.settings.sound) chime(kind);
+  bigMoment(kind, at);
+}
+
+/** Show a natural 20 or 1 (one of dice/moments.js, by the flavour chosen) or maxed damage at `at`, with its sound. */
+function bigMoment(kind, at) {
+  const layer = $('#dice-fx-layer');
+  if (kind === 'max') {
+    state.fx.max(at.x, at.y);
+    banner(layer, 'Max damage!', 'max');
+    if (state.settings.sound) play('twinkle');
+    return;
+  }
+  const moment = pickMoment(kind, state.settings.flavour);
+  if (!moment) return;
+  showMoment(moment, { fx: state.fx, layer, x: at.x, y: at.y });
+  if (state.settings.sound) play(moment.sound);
+}
+
+/** Show one of the big moments without rolling ("Try a 20" in the tray). */
+function tryMoment(kind) {
+  if (!effects()) return;
+  bigMoment(kind, { x: innerWidth / 2, y: innerHeight * 0.5 });
 }
 
 /** No d20, at least two dice, and every one on its highest face. */
@@ -589,6 +609,9 @@ function drawSettings() {
   $('#dice-sound').checked = state.settings.sound;
   $('#dice-effects').checked = state.settings.effects;
   $('#dice-effects').disabled = !!reducedMotion?.matches;
+  $('#dice-flavour').value = state.settings.flavour in FLAVOURS ? state.settings.flavour : 'mixed';
+  $('#dice-flavour').disabled = !effects();
+  for (const b of document.querySelectorAll('.dice-try-moment')) b.disabled = !effects();
   for (const b of document.querySelectorAll('.dice-style')) b.setAttribute('aria-checked', String(b.dataset.style === (state.settings.style in STYLES ? state.settings.style : 'match')));
   const sharePick = $('#dice-share');
   sharePick.replaceChildren(...Object.entries(shareOptions()).map(([k, name]) => new Option(name, k)));
@@ -674,10 +697,17 @@ export function initDice() {
         h('select', { id: 'dice-roller', onchange: (e) => { state.settings.roller = e.target.value; saveSettings(); drawSettings(); warmUp(); } },
           h('option', { value: '' }, "Server's choice"),
           Object.entries(ROLLERS).map(([k, r]) => h('option', { value: k, title: r.about }, r.name)))),
-      h('label', { class: 'check' }, h('input', { id: 'dice-effects', type: 'checkbox', onchange: (e) => { state.settings.effects = e.target.checked; saveSettings(); } }), 'Effects'),
+      h('label', { class: 'check' }, h('input', { id: 'dice-effects', type: 'checkbox', onchange: (e) => { state.settings.effects = e.target.checked; saveSettings(); drawSettings(); } }), 'Effects'),
       h('label', { class: 'check' }, h('input', { id: 'dice-sound', type: 'checkbox', onchange: (e) => { state.settings.sound = e.target.checked; saveSettings(); } }), 'Sound'),
       h('button', { type: 'button', class: 'link', onclick: () => preview() }, 'Try it'),
       h('span', { id: 'dice-3d-note', class: 'muted small' }),
+    ),
+    h('div', { class: 'dice-settings dice-moments' },
+      h('label', { class: 'dice-roller' }, 'Nat 20 and nat 1',
+        h('select', { id: 'dice-flavour', onchange: (e) => { state.settings.flavour = e.target.value; saveSettings(); } },
+          Object.entries(FLAVOURS).map(([k, name]) => h('option', { value: k }, name)))),
+      h('button', { type: 'button', class: 'link dice-try-moment', onclick: () => tryMoment('crit') }, 'Try a 20'),
+      h('button', { type: 'button', class: 'link dice-try-moment', onclick: () => tryMoment('fumble') }, 'Try a 1'),
     ),
     h('h3', { class: 'dice-history-title' }, 'Table rolls'),
     h('ol', { id: 'dice-history', class: 'dice-history' }),
