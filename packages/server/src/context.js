@@ -30,6 +30,7 @@ import { createMapAssets } from './maps/assets.js';
 import { createMapStamps } from './maps/stamps.js';
 import { createModules } from './modules/store.js';
 import { createModuleAi } from './modules/play.js';
+import { createModuleRepair } from './modules/repair.js';
 import { createModuleBuilder } from './modules/builder.js';
 import { createPipeline } from './pipeline/ingest.js';
 import { createJobs } from './jobs.js';
@@ -102,6 +103,8 @@ export async function createContext({ config = defaultConfig, paths = defaultPat
   const modules = createModules({ db, archive, store, rolls, off: !!config.modules?.off });
   const moduleBuilder = createModuleBuilder({ llm, modules });
   modules.askAi = createModuleAi({ llm });
+  // After an update, index.js has every module checked again (and fixed by the AI where it broke).
+  const moduleRepair = createModuleRepair({ modules, builder: moduleBuilder, archive, store, auto: config.modules?.autoRepair !== false });
   // What happened on the maps and what campaign modules said at the table, in order, for the archivist.
   const sessionEvents = (cid, date) => {
     const hour = config.notes.rolloverHour;
@@ -158,5 +161,5 @@ export async function createContext({ config = defaultConfig, paths = defaultPat
   // Changes made while the server was off (or before its last run finished) still reach the archivist.
   for (const { id } of db.prepare('SELECT id FROM campaigns').all()) if (updates.pendingSince(id)) jobs.scheduleUpdates(id);
 
-  return { config, paths, db, archive, store, auth, llm, embedder, search, kb, archivist, updates, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules, moduleBuilder, sessionEvents, items, itemFinder, merchants, mapAssets, mapStamps, pipeline, jobs, qa, books, editions, spells, forms, sheets, sheetImport, sheetReview, maps, mapReader, designDrafter, statBlocks, creatureFinder, pictures, pictureDescriber, recordings, discordBots: null, restored };
+  return { config, paths, db, archive, store, auth, llm, embedder, search, kb, archivist, updates, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules, moduleBuilder, moduleRepair, sessionEvents, items, itemFinder, merchants, mapAssets, mapStamps, pipeline, jobs, qa, books, editions, spells, forms, sheets, sheetImport, sheetReview, maps, mapReader, designDrafter, statBlocks, creatureFinder, pictures, pictureDescriber, recordings, discordBots: null, restored };
 }

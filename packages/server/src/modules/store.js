@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { createLibrary, isLibraryId } from '../library.js';
 import { BadRequestError, NotFoundError, sessionDateFor } from '../store.js';
-import { EVENTS, MAX_MODULES, ModuleError, checkModule, fillIn, rollAmount, runModule, tableRow } from '@dndapp/shared/modules.js';
+import { ENGINE_VERSION, EVENTS, MAX_MODULES, ModuleError, checkModule, fillIn, rollAmount, runModule, tableRow } from '@dndapp/shared/modules.js';
 
 /** What each emit may do at most: actions in all, and how deep a table's `then` may chain. */
 const MAX_ACTIONS_PER_EVENT = 40;
@@ -46,6 +46,10 @@ export function normalizeStoredModule(x = {}) {
     created_at: String(x.created_at ?? ''),
     updated_at: String(x.updated_at ?? x.created_at ?? ''),
     removed: !!x.removed,
+    // The engine it was last checked against (shared/modules.js ENGINE_VERSION; modules/repair.js).
+    checked_with: x.checked_with ? String(x.checked_with).slice(0, 40) : null,
+    // The AI tried and couldn't fix it after an update: why (kept until the next version).
+    repair_failed: x.repair_failed && Number(x.repair_failed.version) === Math.max(1, Number(x.version) || 1) ? x.repair_failed : null,
     // The page script's first failure for this version (modules.pageError); a new version starts clean.
     page_error: x.page_error && Number(x.page_error.version) === Math.max(1, Number(x.version) || 1) ? x.page_error : null,
   };
@@ -164,6 +168,8 @@ export function createModules({ db, archive, store, rolls, off = false, random =
     sheetRules,
     /** Set by context.js (modules/play.js): (cid, { prompt, module, event, facts, userId }) → the AI's words. */
     askAi: null,
+    /** Set by modules/repair.js: (cid, id, page_error) when a page script fails (the AI fixes it). */
+    onPageError: null,
     /** The host switched every module off (MODULES=off): nothing runs, except a DM trying one. */
     off,
 
@@ -182,7 +188,7 @@ export function createModules({ db, archive, store, rolls, off = false, random =
       const { module, problems } = checkModule(raw);
       if (problems.length) throw new ModuleError(problems);
       const all = lib.list(cid);
-      return changed(cid, lib.create(cid, { module, enabled: false, order: all.length ? Math.max(...all.map((m) => m.order)) + 1 : 0, version: 1, source, updated_by: by }, { by }));
+      return changed(cid, lib.create(cid, { module, enabled: false, order: all.length ? Math.max(...all.map((m) => m.order)) + 1 : 0, version: 1, source, updated_by: by, checked_with: ENGINE_VERSION }, { by }));
     },
 
     /**
@@ -199,7 +205,7 @@ export function createModules({ db, archive, store, rolls, off = false, random =
           const was = old.module.settings[k];
           if (was && was.type === s.type && (s.type !== 'choice' || s.options.includes(was.value))) s.value = was.value;
         }
-        Object.assign(next, { module, version: old.version + 1, paused: null });
+        Object.assign(next, { module, version: old.version + 1, paused: null, checked_with: ENGINE_VERSION });
         if (source) next.source = { ...old.source, ...source };
       }
       if (settings && typeof settings === 'object') {
@@ -270,7 +276,25 @@ export function createModules({ db, archive, store, rolls, off = false, random =
       lib.write(cid, { ...m, page_error, updated_at: page_error.at });
       events.emit('message', { campaign_id: cid, module: m.module.name, module_id: m.id, text: `Its page code failed (${page_error.role === 'dm' ? 'on your page' : 'on a player’s page'}): ${page_error.message}`, to: 'dm', user_id: null });
       events.emit('data', { campaign_id: cid, module_id: null });
+      modules.onPageError?.(cid, id, page_error);
       return true;
+    },
+
+    /**
+     * Every module as saved, before today's checker cleans it (for modules/repair.js): [{ cid, id, raw, entry }]
+     * (raw: the module JSON as stored; entry: as the app now reads it). Removed ones are left out.
+     */
+    saved() {
+      return db.prepare('SELECT campaign_id, data FROM modules').all().map((r) => {
+        const data = JSON.parse(r.data);
+        return { cid: r.campaign_id, id: String(data.id), raw: data.module ?? {}, entry: normalizeStoredModule(data) };
+      }).filter((x) => !x.entry.removed);
+    },
+
+    /** Note that a module was checked against this engine (no new version). why: the AI couldn't fix it, if so. */
+    markChecked(cid, id, { failed = null } = {}) {
+      const m = lib.get(cid, id);
+      lib.write(cid, { ...m, checked_with: ENGINE_VERSION, repair_failed: failed ? { why: String(failed).slice(0, 600), version: m.version, at: new Date().toISOString() } : null });
     },
 
     /** Set a field (the DM, or a player on their own character when the field lets them). */

@@ -401,7 +401,8 @@ export const GUIDE = [
     spec: ['modules.md'],
     items: [
       { name: 'Changing the page', what: 'A module can add its own look and panels on the sheet, over the map or floating.', example: 'Doom clock: eight segments over the map.' },
-      { name: 'Page code failed', what: 'The DM sees why on the module\'s card, with Fix with the AI. Add ?safe to the address to run none.' },
+      { name: 'Page code failed', what: 'The AI tries to fix it; the DM sees why on the card, with Fix with the AI. Add ?safe to the address to run none.' },
+      { name: 'After an update', what: 'Every module is checked again; the AI fixes any that broke (a new version you can go back from), or pauses it and says why.' },
       { name: 'Moments they hear', what: 'Attacks, turns, rests, rolls, buttons, checks and saves, spells (cantrips too), tokens moving or arriving, the clock, a new day, Bring here.', example: 'A sorcerer\'s spell has a 5% chance to surge.' },
       { name: 'The AI in play', what: 'A module can ask the AI for a few words at the table, a few times an hour at most.', example: 'A crit, narrated in a sentence.' },
       { name: 'Sheet numbers', what: 'A module can add to a character\'s AC, speed, saves, hit point maximum or spell DC, shown on their sheet.', example: 'Hardy heroes: +5 to every hit point maximum.' },

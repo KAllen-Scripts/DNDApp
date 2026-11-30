@@ -612,3 +612,24 @@ export function describeModule(mod) {
   if (mod.page) lines.push(`Changes the page (${[mod.page.css && 'its own look', mod.page.script && 'a script'].filter(Boolean).join(' and ')}), for ${PAGE_WHO[mod.page.who].toLowerCase()}.`);
   return lines;
 }
+
+/**
+ * A fingerprint of what the engine offers (events, facts, actions and their parameters, sheet stats, the page's
+ * `app`): it changes whenever the app's module vocabulary does, so the server knows to check every module again
+ * after an update (server/src/modules/repair.js).
+ */
+export const ENGINE_VERSION = (() => {
+  const text = JSON.stringify({
+    api: MODULE_API,
+    events: Object.entries(EVENTS).map(([k, e]) => [k, e.who, e.facts, !!e.before]),
+    facts: Object.keys(FACTS),
+    actions: Object.entries(ACTIONS).map(([k, a]) => [k, a.on, Object.keys(a.params)]),
+    sheet: Object.keys(SHEET_STATS),
+    page: Object.keys(PAGE_API),
+    panels: Object.keys(PANEL_PLACES),
+    fields: [Object.keys(FIELD_TYPES), Object.keys(FIELD_ON), Object.keys(FIELD_SEE)],
+  });
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return `${MODULE_API}.${hash.toString(16).padStart(8, '0')}`;
+})();
