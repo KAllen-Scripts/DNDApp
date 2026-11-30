@@ -90,13 +90,14 @@ Log in with `POST /login`; send the token it returns as `Authorization: Bearer <
 | POST | `/campaigns/:cid/sheet/companions/:id/map` | Put a sheet companion on a map `{map_id?}` (default: your character's), next to your character and following them → `{map, token}` |
 | DELETE | `/campaigns/:cid/sheet/companions/:id/map` | Take a sheet companion off the map (it stays on the sheet) |
 | POST | `/campaigns/:cid/sheet/short-rest` | A short rest on your own sheet (Pact Magic slots and class features that come back on a short rest) → `{sheet, version, updated_at}` |
-| GET | `/campaigns/:cid/modules` | Campaign modules (§6.13). The DM: every one `[{id, module, enabled, order, version, source, note, paused, lines}]` (`lines`: the module in words); a player: the enabled ones `[{id, name, summary, lines, buttons}]` (buttons for players only) |
+| GET | `/campaigns/:cid/modules` | Campaign modules (§6.13). The DM: `{modules: [{id, module, enabled, order, version, source, note, paused, lines}], off}` (`lines`: the module in words; `off`: the host's `MODULES=off`); a player: the enabled ones `[{id, name, summary, lines, buttons}]` (buttons for players only) |
 | POST | `/campaigns/:cid/modules` | Add one (DM) `{module, source?: {made_by: dm \| ai \| catalogue \| import, asked?}}`; it starts switched off. A module with problems: 400 `{error, problems}` |
 | GET | `/campaigns/:cid/modules/vocabulary` | What modules are written in: `{api, events, facts, actions, audiences, field_types, field_on, field_see}` |
 | POST | `/campaigns/:cid/modules/check` | Check a module without saving it (DM) `{module}` → `{problems, module, lines}` |
 | GET / POST | `/campaigns/:cid/modules/catalogue`, `/install` | The ready-made modules `{catalogue: [{key, name, summary, inspired_by, lines, installed}]}` / install one `{key}` (DM; switched off) |
 | POST | `/campaigns/:cid/modules/try` | Run a module once on made-up facts, keeping and sending nothing (DM) `{module, event, facts, button?}` → `{problems, notes: [{text, to}], actions}` |
 | GET | `/campaigns/:cid/modules/log` | What modules did, newest first (DM) `?module=&limit=` → `{log: [{id, module_id, at, event, kind, who, text}]}` |
+| POST | `/campaigns/:cid/modules/pause-all` | Pause every running module (DM) → `{paused}` (how many); each stays paused until switched on |
 | GET / PATCH / DELETE | `/campaigns/:cid/modules/:id` | One module (DM) / change it `{module?, enabled?, order?, settings?: {name: value}, note?, source?}` (a new module is a new version; setting values carry over) / take it out (archive kept) |
 | GET / POST | `/campaigns/:cid/modules/:id/history`, `/revert` | Its versions, newest first (DM) `{versions: [{version, updated_at, updated_by, name, made_by, asked, lines}]}` / go back `{version}` (a new version) |
 | GET | `/campaigns/:cid/modules/:id/export` | The module's JSON as a file (DM) |

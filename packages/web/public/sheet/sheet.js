@@ -46,6 +46,7 @@ import { addGear, closePreview, gearStatus, inventoryTab, kindFields, previewGea
 import { actionSpells, spells } from './spells.js';
 import { applyMode, sheetHeader, sheetMode } from './header.js';
 import { spendBox } from './spend.js';
+import { houseRulesBox } from './modules.js';
 
 export const state = {
   campaignId: null,
@@ -1294,7 +1295,7 @@ function sheetBody() {
     actions: () => [actionsList()],
     spells: () => [spells()],
     inventory: () => [inventoryPanel, equipment()],
-    features: () => [features(), box('Additional features & traits', 'd-additional', markdownField('additional_features', { label: 'Additional features & traits', rows: 5 }))],
+    features: () => [features(), houseRulesBox({ campaignId: state.campaignId, userId: state.userId, guarded: state.guarded }), box('Additional features & traits', 'd-additional', markdownField('additional_features', { label: 'Additional features & traits', rows: 5 }))],
     companions: () => [companions()],
     about: () => [infoBox(), traits(), details()],
   };

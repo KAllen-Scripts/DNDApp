@@ -86,6 +86,10 @@ Either way it's told the campaign's character names and glossary terms so it spe
 
 Discord encrypts calls end to end (since March 2026); the bot uses `@discordjs/voice` 0.19.2 or later, which handles that. Discord never officially supported bots hearing calls, so if it ever stops working, upload transcripts from another recorder meanwhile.
 
+## Campaign modules
+
+The DM's house-rule modules (⚙ → Modules) run on the server. `MODULES=off` in `.env` stops every campaign's modules running (a safe mode if one goes wrong); the DM's screen says so. A module's script gets 50 ms; one that fails or runs too long pauses its module.
+
 ## Data
 
 Everything lives in `data/` (git-ignored):

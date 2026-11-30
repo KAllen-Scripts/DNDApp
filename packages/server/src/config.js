@@ -21,7 +21,7 @@ const num = (v, d) => (v === undefined || v === '' ? d : Number(v));
  * Bump this whenever chunking, prompts, schemas or the memory design change.
  * Every generated output is tagged with it so we know which approach made it.
  */
-export const PIPELINE_VERSION = 39;
+export const PIPELINE_VERSION = 40;
 
 const DATA_SET = env.DATA_SET === 'example' ? 'example' : 'real';
 
@@ -53,6 +53,9 @@ export const config = {
   trustProxy: env.TRUST_PROXY || 'loopback',
   // Live streams (map moves, job progress) one account may have open at once.
   maxStreamsPerUser: num(env.MAX_STREAMS_PER_USER, 20),
+  // Campaign modules (SPEC §6.13): MODULES=off stops every campaign's modules running (a safe mode for the host,
+  // if one goes wrong mid-game); the DM's screen says so.
+  modules: { off: env.MODULES === 'off' },
   // The group's rulebooks (PDFs), used to look up spells for character sheets.
   // Next to the repo by default: Desktop/Code/DND books.
   booksDir: path.resolve(repoRoot, env.BOOKS_DIR || '../DND books'),

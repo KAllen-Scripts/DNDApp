@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="sheet/background.css">
   <link rel="stylesheet" href="campaign/settings.css">
   <link rel="stylesheet" href="page/usage.css">
+  <link rel="stylesheet" href="campaign/modules.css">
   <link rel="stylesheet" href="page/side-panel.css">
   <link rel="stylesheet" href="sheet/sheet.css">
   <link rel="stylesheet" href="items/equipped.css">
@@ -201,6 +202,7 @@
         <button type="button" id="account-menu-open" class="ghost bar-tool" title="Settings, look, password, log out" aria-haspopup="true" aria-expanded="false" aria-controls="account-menu"><span class="bar-icon" aria-hidden="true">⚙</span><span id="account-name" class="bar-label">Account</span><span class="bar-caret" aria-hidden="true">▾</span></button>
         <div id="account-menu" class="account-menu-list">
           <button id="settings-open" class="ghost" title="Campaign settings: weight limits, travel, calendar" hidden>Campaign settings</button>
+          <button id="modules-open" class="ghost" title="House rules and add-ons for this campaign" hidden>Modules</button>
           <button class="ghost switch-campaign" title="Go to another of your campaigns" hidden>Switch campaign</button>
           <button id="usage-open" class="ghost" title="The Claude plan's limits and what the app's AI used" hidden>AI usage</button>
           <button class="ghost look-open" title="Themes and layouts">Look</button>
@@ -211,6 +213,8 @@
     </header>
     <dialog id="rest-dialog" class="map-dialog"></dialog>
     <dialog id="settings-dialog" class="map-dialog"></dialog>
+    <!-- Campaign modules (campaign/modules.js): the DM's modules, the players' house rules. -->
+    <dialog id="modules-dialog" class="map-dialog" aria-label="Modules"></dialog>
 
     <!-- Ask -->
     <section id="tab-ask" class="panel ask-panel">

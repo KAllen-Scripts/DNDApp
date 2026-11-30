@@ -96,9 +96,9 @@ export async function createContext({ config = defaultConfig, paths = defaultPat
   const books = createBooks({ dir: config.booksDir, log });
   // The campaign's rules edition (2014 or 2024): rests, Ask and lookups in the books follow it.
   const editions = createEditions({ store, books, config });
-  const qa = createQA({ db, store, kb, search, books, creatures, editions, wiki, llm, config });
   const rolls = createRolls({ db });
-  const modules = createModules({ db, archive, store, rolls });
+  const modules = createModules({ db, archive, store, rolls, off: !!config.modules?.off });
+  const qa = createQA({ db, store, kb, search, books, creatures, editions, wiki, modules, llm, config });
   const rests = createRests({ db, archive, store, sheets, rolls, books, config, editions });
   // Each long rest the DM calls counts towards merchants restocking.
   rests.events.on('rest', (rest) => {

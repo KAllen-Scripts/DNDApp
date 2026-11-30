@@ -127,7 +127,18 @@ export function groupEdition(shelf, chosen = null, fallback = '2014') {
   return `The group's edition: unknown. Use the edition the archivist's guide or pinned records say they play; if nothing says, answer with the ${fallback} rules and say so in a few words.`;
 }
 
-export function createQA({ db, store, kb, search, books, creatures = null, editions = null, wiki = null, llm, config }) {
+/**
+ * The campaign modules the DM has switched on (SPEC §6.13): house rules the app applies by itself, so a rules answer
+ * includes them ("does flanking give advantage here?"). Everyone in the campaign may know them.
+ */
+export function houseRules(list) {
+  if (!list.length) return '';
+  return `<house_rules note="Campaign modules the DM has switched on: house rules the app applies by itself in fights, rests and rolls. When a rules question touches one, answer with the house rule and say it's this campaign's.">\n${list
+    .map((m) => `- ${m.module.name}${m.module.summary ? `: ${m.module.summary}` : ''}`)
+    .join('\n')}\n</house_rules>`;
+}
+
+export function createQA({ db, store, kb, search, books, creatures = null, editions = null, wiki = null, modules = null, llm, config }) {
   const Q = config.qa;
 
   function checkRate(userId) {
@@ -239,6 +250,7 @@ export function createQA({ db, store, kb, search, books, creatures = null, editi
             .join('\n')}\n</books>`
         : '',
       groupEdition(shelf, chosenEdition, fallbackEdition),
+      houseRules(modules?.enabled(campaignId) ?? []),
       dmCreatures.length
         ? `<dm_creatures note="The DM's own creatures (their bestiary) and people (NPCs), saved on their Bestiary tab. Only the DM sees them; you're answering the DM.">\n${dmCreatures
             .map((c) => `- ${c.name} (${creatureLabel(c)}${c.stats ? '' : ', no stat block'})`)

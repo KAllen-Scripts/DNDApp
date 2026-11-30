@@ -39,7 +39,7 @@ export function registerModules(app, r) {
   /** The modules: all of them for the DM; the enabled ones' summaries and buttons for a player. */
   app.get(base, async (request) => {
     const a = access(request);
-    if (a.role === 'dm') return { modules: modules.list(a.cid).map(dmView) };
+    if (a.role === 'dm') return { modules: modules.list(a.cid).map(dmView), off: !!modules.off };
     return { modules: modules.enabled(a.cid).map(playerView) };
   });
 
@@ -92,6 +92,12 @@ export function registerModules(app, r) {
     const a = access(request, { dm: true });
     const body = z.object({ module: z.record(z.string(), z.any()), event: z.enum(Object.keys(EVENTS)), facts: z.record(z.string(), z.any()).default({}), button: z.string().max(40).optional() }).parse(request.body ?? {});
     return tryModule(a.cid, body);
+  });
+
+  /** Pause every running module (DM): if something's going wrong mid-game. Each stays paused until switched on. */
+  app.post(`${base}/pause-all`, async (request) => {
+    const a = access(request, { dm: true });
+    return { paused: modules.pauseAll(a.cid, 'the DM paused every module') };
   });
 
   /** One module (DM). */
