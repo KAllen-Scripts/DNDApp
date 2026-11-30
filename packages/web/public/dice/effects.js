@@ -1,10 +1,13 @@
 /**
  * Special effects for the dice: particles that trail the dice while they roll
- * (embers, snow, sparks...), bursts for a natural 20, a natural 1 and maxed
- * damage, a banner, a shake, and small synthesised chimes. Drawn on one
- * canvas over the page (#dice-fx); nothing is loaded from anywhere.
- * dice.js decides when; this only draws. Nothing here runs with reduced motion.
+ * (embers, snow, sparks...), bursts, showers, light beams and lightning for
+ * the big moments (dice/moments.js picks which), a banner, a shake, stickers
+ * and cracks over the page. Drawn on one canvas over the page (#dice-fx) and
+ * the layer above it; nothing is loaded from anywhere. Sounds are in
+ * dice/sounds.js. Nothing here runs with reduced motion.
  */
+
+import { h, svg } from '../page/dom.js';
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -31,9 +34,29 @@ export const TRAILS = {
 const UNIT = 16;
 const SPARK = 48; // a spark's streak, drawn this long
 const SPRITE_PAD = 32; // room for the glow
+const EMOJI = 64; // an emoji's picture, this many pixels across
 const sprites = new Map();
 
+/** An emoji drawn once at EMOJI size (a particle of shape "emoji" carries it as its colour). */
+function emojiSprite(text) {
+  const key = `emoji ${text}`;
+  let c = sprites.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = EMOJI + 16;
+  const g = c.getContext('2d');
+  if (g) {
+    g.font = `${EMOJI * 0.85}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, c.width / 2, c.height / 2 + EMOJI * 0.05);
+  }
+  sprites.set(key, c);
+  return c;
+}
+
 function sprite(shape, color, glow) {
+  if (shape === 'emoji') return emojiSprite(color);
   const key = `${shape} ${color} ${glow}`;
   let c = sprites.get(key);
   if (c) return c;
@@ -166,9 +189,9 @@ export function createFx(canvas) {
    */
   function drawParticle(p) {
     const t = p.age / p.life;
-    const alpha = p.shape === 'smoke' ? 0.35 * (1 - t) : t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
+    const alpha = p.shape === 'smoke' ? 0.35 * (1 - t) : p.shape === 'emoji' ? (t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3) : t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
     if (alpha <= 0) return;
-    const size = p.shape === 'smoke' ? p.size * (1 + t * 2) : p.size * (p.shape === 'spark' ? 1 : 1 - t * 0.4);
+    const size = p.shape === 'smoke' ? p.size * (1 + t * 2) : p.size * (p.shape === 'spark' || p.shape === 'emoji' ? 1 : 1 - t * 0.4);
     ctx.globalAlpha = alpha;
     ctx.globalCompositeOperation = p.glow ? 'lighter' : 'source-over';
     if (p.shape === 'confetti') {
@@ -190,7 +213,7 @@ export function createFx(canvas) {
       return;
     }
     if (p.shape !== 'dot' && p.shape !== 'smoke' && p.shape !== 'bubble') ctx.rotate(p.spin);
-    const k = size / UNIT;
+    const k = size / (p.shape === 'emoji' ? EMOJI / 2 : UNIT);
     ctx.scale(k, k);
     ctx.drawImage(img, -img.width / 2, -img.height / 2);
   }
@@ -199,7 +222,34 @@ export function createFx(canvas) {
     const t = f.age / f.life;
     ctx.save();
     ctx.globalCompositeOperation = f.mode;
-    if (f.kind === 'ring') {
+    if (f.kind === 'beam') {
+      // A shaft of light from the top of the window down past (x, y).
+      ctx.globalAlpha = Math.sin(Math.PI * t) * f.alpha;
+      const g = ctx.createLinearGradient(0, 0, 0, f.y + 120);
+      g.addColorStop(0, f.color);
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      const w = f.width * (0.6 + 0.4 * Math.sin(Math.PI * t));
+      ctx.beginPath();
+      ctx.moveTo(f.x - w * 0.35, 0);
+      ctx.lineTo(f.x + w * 0.35, 0);
+      ctx.lineTo(f.x + w, f.y + 120);
+      ctx.lineTo(f.x - w, f.y + 120);
+      ctx.fill();
+    } else if (f.kind === 'bolt') {
+      // Lightning: a jagged line (made when it starts), flickering.
+      ctx.globalAlpha = (1 - t) * (f.age % 4 < 2 ? 1 : 0.55);
+      ctx.strokeStyle = f.color;
+      ctx.shadowColor = f.glow ?? f.color;
+      ctx.shadowBlur = 24;
+      ctx.lineJoin = 'round';
+      for (const [path, width] of f.paths) {
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        path.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.stroke();
+      }
+    } else if (f.kind === 'ring') {
       ctx.globalAlpha = 1 - t;
       ctx.strokeStyle = f.color;
       ctx.lineWidth = f.width * (1 - t) + 1;
@@ -249,6 +299,38 @@ export function createFx(canvas) {
     }
   }
 
+  /**
+   * Particles falling from the top of the window (or, with from "bottom",
+   * rising from below it) across its width, or across `spread` pixels around x.
+   */
+  function shower({ colors, shape = 'dot', n = 60, from = 'top', x = null, spread = null, speed = [2, 5], size = [3, 6], life = [90, 160], gravity = 0.05, glow = false, drift = 1, spin = 0.08 }) {
+    const up = from === 'bottom';
+    for (let i = 0; i < n; i++) {
+      add({
+        x: x == null ? rand(0, innerWidth) : x + rand(-(spread ?? 200), spread ?? 200),
+        y: up ? innerHeight + rand(10, 260) : rand(-300, -20),
+        vx: rand(-drift, drift), vy: (up ? -1 : 1) * rand(...speed), gravity: up ? -Math.abs(gravity) : gravity, drag: 0.99,
+        size: rand(...size), life: rand(...life), age: 0, spin: rand(0, TAU), vspin: rand(-spin, spin),
+        color: pick(colors), shape, glow,
+      });
+    }
+  }
+
+  /** Lightning from the top of the window to (x, y), with a branch or two. */
+  function bolt(x, y, { color = '#ffffff', glow = '#9fd0ff', life = 18 } = {}) {
+    const jag = (x0, y0, x1, y1, steps, wiggle) => Array.from({ length: steps + 1 }, (_, i) => {
+      const k = i / steps;
+      return [x0 + (x1 - x0) * k + (i && i < steps ? rand(-wiggle, wiggle) : 0), y0 + (y1 - y0) * k];
+    });
+    const main = jag(x + rand(-160, 160), 0, x, y, 14, 40);
+    const paths = [[main, 4]];
+    for (let b = 0; b < 2; b++) {
+      const [bx, by] = main[4 + b * 4];
+      paths.push([jag(bx, by, bx + rand(-180, 180), by + rand(80, 200), 6, 25), 2]);
+    }
+    flash({ kind: 'bolt', x, y, paths, color, glow, life });
+  }
+
   const flash = (f) => {
     flashes.push({ age: 0, mode: 'lighter', alpha: 1, width: 8, ...f });
     start();
@@ -256,21 +338,10 @@ export function createFx(canvas) {
 
   return {
     trail,
-    /** Natural 20: a golden flash, rings, sparks and confetti. */
-    crit(x, y) {
-      flash({ kind: 'glow', x, y, radius: 260, color: 'rgba(255, 214, 90, 0.9)', life: 45 });
-      flash({ kind: 'ring', x, y, radius: 220, color: '#ffd84a', life: 40 });
-      setTimeout(() => flash({ kind: 'ring', x, y, radius: 320, color: '#fff3b0', life: 45, width: 4 }), 120);
-      burst(x, y, { colors: ['#ffd84a', '#fff3b0', '#ffb72e', '#ffffff'], shape: 'star', n: 70, speed: 11, size: [3, 7] });
-      burst(x, y, { colors: ['#ffd84a', '#ff5ea8', '#5ec8ff', '#7dff9b', '#ffffff', '#c58bff'], shape: 'confetti', n: 90, speed: 13, size: [6, 11], life: [70, 120], gravity: 0.22, glow: false });
-    },
-    /** Natural 1: a red flash that closes in, and smoke. */
-    fumble(x, y) {
-      flash({ kind: 'glow', x: innerWidth / 2, y: innerHeight / 2, radius: Math.max(innerWidth, innerHeight), color: 'rgba(160, 0, 0, 0.55)', life: 40, mode: 'source-over', alpha: 0.6 });
-      flash({ kind: 'ring', x, y, radius: 240, color: '#ff3b3b', life: 35, implode: true, mode: 'source-over' });
-      burst(x, y, { colors: ['#2a2a2a', '#3b2323', '#1a1a1a', '#4a3a3a'], shape: 'smoke', n: 26, speed: 3, size: [8, 16], life: [50, 90], gravity: -0.04, glow: false });
-      burst(x, y, { colors: ['#ff4a3b', '#a31212'], shape: 'spark', n: 24, speed: 8, size: [6, 12], life: [14, 26], gravity: 0.3 });
-    },
+    burst,
+    flash,
+    shower,
+    bolt,
     /** Every die on its highest face. */
     max(x, y) {
       flash({ kind: 'ring', x, y, radius: 160, color: '#9be7ff', life: 35 });
@@ -279,13 +350,58 @@ export function createFx(canvas) {
   };
 }
 
-/** A big word over the page for a moment ("Natural 20!"). */
-export function banner(layer, text, kind) {
-  const el = document.createElement('div');
-  el.className = `fx-banner ${kind}`;
-  el.textContent = text;
+/**
+ * A big word over the page for a moment ("Natural 20!"), with an optional
+ * smaller line under it. look adds a class for its lettering (silly, holy...).
+ */
+export function banner(layer, text, kind, { sub = '', look = '' } = {}) {
+  const el = h('div', { class: ['fx-banner', kind, look].filter(Boolean).join(' ') },
+    h('span', { class: 'fx-banner-main' }, text),
+    sub && h('span', { class: 'fx-banner-sub' }, sub));
+  layer.append(el);
+  el.addEventListener('animationend', (e) => e.target === el && el.remove());
+}
+
+/**
+ * A big emoji over the page at (x, y) for a moment. move is how it arrives:
+ * drop (falls from above and lands), slam (swings down like a hammer), pop.
+ */
+export function sticker(layer, emoji, x, y, move = 'pop') {
+  const el = h('div', { class: `fx-sticker fx-${move}`, style: `left: ${x}px; top: ${y}px` }, emoji);
   layer.append(el);
   el.addEventListener('animationend', () => el.remove());
+  setTimeout(() => el.remove(), 4000); // in case the animation never runs
+}
+
+/** Cracks spreading out over the window from (x, y), like broken glass. */
+export function cracks(layer, x, y) {
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const lines = [];
+  const reach = Math.hypot(innerWidth, innerHeight) * 0.45;
+  for (let i = 0; i < 11; i++) {
+    let a = (i / 11) * TAU + rand(-0.2, 0.2);
+    let [px, py] = [x, y];
+    const points = [[px, py]];
+    for (let step = 0, len = rand(reach * 0.4, reach); step < 7; step++) {
+      a += rand(-0.35, 0.35);
+      px += (Math.cos(a) * len) / 7;
+      py += (Math.sin(a) * len) / 7;
+      points.push([px, py]);
+    }
+    lines.push(points.map(([lx, ly]) => `${lx.toFixed(1)},${ly.toFixed(1)}`).join(' '));
+  }
+  // A ring of short cracks joining the spokes near the middle.
+  const ring = Array.from({ length: 12 }, (_, i) => {
+    const a = (i / 11) * TAU;
+    const r = rand(40, 75);
+    return `${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`;
+  }).join(' ');
+  const el = svg('svg', { class: 'fx-cracks', width: innerWidth, height: innerHeight, viewBox: `0 0 ${innerWidth} ${innerHeight}` },
+    ...lines.map((points) => svg('polyline', { points })),
+    svg('polyline', { points: ring }));
+  layer.append(el);
+  el.addEventListener('animationend', () => el.remove());
+  setTimeout(() => el.remove(), 4000);
 }
 
 /** Shake what's on the page (not the dice or the result). */
@@ -296,28 +412,4 @@ export function shake() {
     panel.classList.add('fx-shake');
     panel.addEventListener('animationend', () => panel.classList.remove('fx-shake'), { once: true });
   }
-}
-
-let audio = null;
-/** Small synthesised sounds: a rising chime for a natural 20, a low thud for a natural 1, a twinkle for max. */
-export function chime(kind) {
-  try {
-    audio ??= new AudioContext();
-    const now = audio.currentTime;
-    const notes = { crit: [523.25, 659.25, 783.99, 1046.5], max: [880, 1318.5], fumble: [110, 82.4] }[kind];
-    notes.forEach((freq, i) => {
-      const osc = audio.createOscillator();
-      const gain = audio.createGain();
-      osc.type = kind === 'fumble' ? 'sawtooth' : 'triangle';
-      osc.frequency.value = freq;
-      const start = now + i * (kind === 'fumble' ? 0.12 : 0.09);
-      const length = kind === 'fumble' ? 0.5 : 0.7;
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(kind === 'fumble' ? 0.12 : 0.09, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(start);
-      osc.stop(start + length + 0.05);
-    });
-  } catch { /* no audio: fine */ }
 }

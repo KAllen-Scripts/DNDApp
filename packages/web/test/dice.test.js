@@ -82,7 +82,7 @@ test('dice: advantage applies to the next d20 only; dropped dice are struck thro
     assert.equal(page.text('#dice-result .dr-nat'), 'Natural 20!');
     assert.ok(page.$('#dice-result').classList.contains('crit'));
     assert.equal(page.text('#dice-result s'), '7');
-    assert.equal(page.text('#dice-fx-layer'), 'Natural 20!');
+    assert.ok(page.$('#dice-fx-layer .fx-banner.crit'), 'a natural 20 banner');
     // Back to normal for the next roll.
     assert.equal(page.$('#dice-panel [data-mode=normal]').getAttribute('aria-pressed'), 'true');
     page.submit('#dice-panel form');
@@ -247,6 +247,31 @@ test('dice: the Deluxe roller falls back to Classic where WebGL can\'t start, an
     await page.waitFor(() => page.visible('#dice-result'), { timeout: 8000 });
     assert.equal(page.text('#dice-result .dr-total'), '12');
     await page.waitFor(() => /Deluxe 3D dice aren't available on this device, so it uses Classic 3D/.test(page.text('#dice-3d-note')));
+  });
+  mock.restoreAll();
+});
+
+test('dice: the Nat 20 and nat 1 setting picks silly or epic moments, is kept, and Try shows one', async () => {
+  fixDice([1]);
+  const storage = { 'dndapp.dice': JSON.stringify({ threeD: false, sound: false, flavour: 'silly' }) };
+  await withPage({ page: (t) => ({ as: t.sam, storage }) }, async (page) => {
+    page.click('#dice-open');
+    assert.equal(page.$('#dice-flavour').value, 'silly');
+    page.type('#dice-notation', '1d20');
+    page.submit('#dice-panel form');
+    await page.settle();
+    assert.equal(page.text('#dice-result .dr-nat'), 'Natural 1');
+    assert.ok(page.$('#dice-fx-layer .fx-banner.fumble.silly'), 'a silly natural 1');
+    page.$('#dice-fx-layer').replaceChildren();
+    page.type('#dice-flavour', 'epic');
+    assert.equal(JSON.parse(page.window.localStorage.getItem('dndapp.dice')).flavour, 'epic');
+    page.click(page.$$('.dice-try-moment')[0]);
+    const shown = page.$('#dice-fx-layer .fx-banner.crit');
+    assert.ok(shown && !shown.classList.contains('silly'), 'an epic natural 20');
+    // With effects off, there's nothing to try or pick.
+    page.type('#dice-effects', false);
+    assert.ok(page.$('#dice-flavour').disabled);
+    assert.ok(page.$$('.dice-try-moment').every((b) => b.disabled));
   });
   mock.restoreAll();
 });
