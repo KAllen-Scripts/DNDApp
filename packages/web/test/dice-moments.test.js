@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOMENTS, FLAVOURS, pickMoment } from '../public/dice/moments.js';
+import { MOMENTS, RANDOM, pickMoment, validChoice } from '../public/dice/moments.js';
 import { SOUNDS, play } from '../public/dice/sounds.js';
 
 test('dice-moments: natural 20s and 1s each have epic and silly moments, all with a banner and a sound that exists', () => {
@@ -15,14 +15,14 @@ test('dice-moments: natural 20s and 1s each have epic and silly moments, all wit
   }
   assert.equal(new Set(MOMENTS.map((m) => m.id)).size, MOMENTS.length, 'ids are unique');
   for (const m of MOMENTS) {
-    assert.ok(m.banner, m.id);
+    assert.ok(m.banner && m.name, m.id);
     assert.equal(typeof m.show, 'function', m.id);
     assert.ok(m.sound in SOUNDS, `${m.id}'s sound ${m.sound}`);
   }
 });
 
 test('dice-moments: the setting picks epic, silly or both, never the same one twice in a row', () => {
-  for (const flavour of Object.keys(FLAVOURS)) {
+  for (const flavour of Object.keys(RANDOM)) {
     for (const kind of ['crit', 'fumble']) {
       let before = null;
       const seen = new Set();
@@ -38,6 +38,15 @@ test('dice-moments: the setting picks epic, silly or both, never the same one tw
     }
   }
   assert.equal(pickMoment('crit', 'nonsense').kind, 'crit', 'an unknown setting means both');
+});
+
+test('dice-moments: one picked by name always shows, and only for its own kind', () => {
+  for (const m of MOMENTS) {
+    for (let i = 0; i < 3; i++) assert.equal(pickMoment(m.kind, m.id).id, m.id);
+    const other = m.kind === 'crit' ? 'fumble' : 'crit';
+    assert.equal(pickMoment(other, m.id).kind, other, `${m.id} isn't a ${other}`);
+    assert.ok(validChoice(m.kind, m.id) && !validChoice(other, m.id));
+  }
 });
 
 /** Just enough of Web Audio to run the sounds, failing where a browser would throw. */

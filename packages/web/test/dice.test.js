@@ -251,26 +251,33 @@ test('dice: the Deluxe roller falls back to Classic where WebGL can\'t start, an
   mock.restoreAll();
 });
 
-test('dice: the Nat 20 and nat 1 setting picks silly or epic moments, is kept, and Try shows one', async () => {
-  fixDice([1]);
-  const storage = { 'dndapp.dice': JSON.stringify({ threeD: false, sound: false, flavour: 'silly' }) };
+test('dice: the Nat 20 and Nat 1 picks choose one effect by name or a random one, are kept, and Try shows it', async () => {
+  fixDice([1, 20]);
+  const storage = { 'dndapp.dice': JSON.stringify({ threeD: false, sound: false, flavour: 'silly' }) }; // the old single setting
   await withPage({ page: (t) => ({ as: t.sam, storage }) }, async (page) => {
     page.click('#dice-open');
-    assert.equal(page.$('#dice-flavour').value, 'silly');
+    assert.equal(page.$('#dice-nat20').value, 'silly', 'the old setting carries over');
+    assert.equal(page.$('#dice-nat1').value, 'silly');
     page.type('#dice-notation', '1d20');
     page.submit('#dice-panel form');
     await page.settle();
     assert.equal(page.text('#dice-result .dr-nat'), 'Natural 1');
     assert.ok(page.$('#dice-fx-layer .fx-banner.fumble.silly'), 'a silly natural 1');
+    // One by name: always that one.
+    page.type('#dice-nat20', 'lightning');
+    assert.equal(JSON.parse(page.window.localStorage.getItem('dndapp.dice')).nat20, 'lightning');
     page.$('#dice-fx-layer').replaceChildren();
-    page.type('#dice-flavour', 'epic');
-    assert.equal(JSON.parse(page.window.localStorage.getItem('dndapp.dice')).flavour, 'epic');
+    page.submit('#dice-panel form');
+    await page.settle();
+    assert.equal(page.text('#dice-fx-layer .fx-banner.crit .fx-banner-main'), 'Critical!');
+    page.$('#dice-fx-layer').replaceChildren();
     page.click(page.$$('.dice-try-moment')[0]);
-    const shown = page.$('#dice-fx-layer .fx-banner.crit');
-    assert.ok(shown && !shown.classList.contains('silly'), 'an epic natural 20');
-    // With effects off, there's nothing to try or pick.
+    assert.equal(page.text('#dice-fx-layer .fx-banner.crit .fx-banner-main'), 'Critical!');
+    // A pick for a natural 1 doesn't offer natural 20s.
+    assert.ok(!page.$$('#dice-nat1 option').some((o) => o.value === 'lightning'));
+    // With effects off, there's nothing to pick or try.
     page.type('#dice-effects', false);
-    assert.ok(page.$('#dice-flavour').disabled);
+    assert.ok(page.$$('.dice-moment-pick').every((s) => s.disabled));
     assert.ok(page.$$('.dice-try-moment').every((b) => b.disabled));
   });
   mock.restoreAll();

@@ -15,7 +15,7 @@ import { api, storage } from '../page/api.js';
 import { formatTerms, parseRoll } from '/shared/dice.js';
 import { createFx, banner } from './effects.js';
 import { play } from './sounds.js';
-import { pickMoment, showMoment, FLAVOURS } from './moments.js';
+import { pickMoment, showMoment, MOMENTS, RANDOM, validChoice } from './moments.js';
 import { $, h } from '../page/dom.js';
 
 const SETTINGS_KEY = 'dndapp.dice';
@@ -82,7 +82,7 @@ const state = {
   shown3d: false, // the last roll's dice were shown (else its big moments play at the result card)
   fadeTimer: null,
   hideTimer: null,
-  settings: { threeD: true, sound: true, effects: true, flavour: 'mixed', style: 'match', roller: '', share: 'party' }, // roller '': the server's choice
+  settings: { threeD: true, sound: true, effects: true, nat20: 'mixed', nat1: 'mixed', style: 'match', roller: '', share: 'party' }, // roller '': the server's choice
   fx: null,
   isDm: false,
   userId: null,
@@ -97,6 +97,18 @@ const share = () => (state.settings.share in shareOptions() ? state.settings.sha
 try {
   Object.assign(state.settings, JSON.parse(storage.get(SETTINGS_KEY)) ?? {});
 } catch { /* nothing saved */ }
+// Before the separate picks, one "flavour" (mixed, epic, silly) chose for both.
+if (state.settings.flavour) {
+  const saved = JSON.parse(storage.get(SETTINGS_KEY) ?? '{}') ?? {};
+  state.settings.nat20 = saved.nat20 ?? state.settings.flavour;
+  state.settings.nat1 = saved.nat1 ?? state.settings.flavour;
+  delete state.settings.flavour;
+}
+/** The player's pick for a natural 20 (crit) or 1 (fumble): a moment's id, or one of RANDOM. */
+const momentChoice = (kind) => {
+  const choice = state.settings[kind === 'crit' ? 'nat20' : 'nat1'];
+  return validChoice(kind, choice) ? choice : 'mixed';
+};
 const saveSettings = () => storage.set(SETTINGS_KEY, JSON.stringify(state.settings));
 
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -444,7 +456,7 @@ function celebrate(result, box = null) {
   bigMoment(kind, at);
 }
 
-/** Show a natural 20 or 1 (one of dice/moments.js, by the flavour chosen) or maxed damage at `at`, with its sound. */
+/** Show a natural 20 or 1 (one of dice/moments.js, the player's pick) or maxed damage at `at`, with its sound. */
 function bigMoment(kind, at) {
   const layer = $('#dice-fx-layer');
   if (kind === 'max') {
@@ -453,7 +465,7 @@ function bigMoment(kind, at) {
     if (state.settings.sound) play('twinkle');
     return;
   }
-  const moment = pickMoment(kind, state.settings.flavour);
+  const moment = pickMoment(kind, momentChoice(kind));
   if (!moment) return;
   showMoment(moment, { fx: state.fx, layer, x: at.x, y: at.y });
   if (state.settings.sound) play(moment.sound);
@@ -609,14 +621,28 @@ function drawSettings() {
   $('#dice-sound').checked = state.settings.sound;
   $('#dice-effects').checked = state.settings.effects;
   $('#dice-effects').disabled = !!reducedMotion?.matches;
-  $('#dice-flavour').value = state.settings.flavour in FLAVOURS ? state.settings.flavour : 'mixed';
-  $('#dice-flavour').disabled = !effects();
+  $('#dice-nat20').value = momentChoice('crit');
+  $('#dice-nat1').value = momentChoice('fumble');
+  for (const pick of document.querySelectorAll('.dice-moment-pick')) pick.disabled = !effects();
   for (const b of document.querySelectorAll('.dice-try-moment')) b.disabled = !effects();
   for (const b of document.querySelectorAll('.dice-style')) b.setAttribute('aria-checked', String(b.dataset.style === (state.settings.style in STYLES ? state.settings.style : 'match')));
   const sharePick = $('#dice-share');
   sharePick.replaceChildren(...Object.entries(shareOptions()).map(([k, name]) => new Option(name, k)));
   sharePick.value = share();
   $('#dice-open').classList.toggle('has-share', share() !== 'party');
+}
+
+/** The pick for a natural 20 or 1: random (any, epic, silly) or one by name, and a button to try it. */
+function momentPicker(kind, key, label) {
+  const group = (tone, name) => h('optgroup', { label: name },
+    MOMENTS.filter((m) => m.kind === kind && m.tone === tone).map((m) => h('option', { value: m.id }, m.name)));
+  return h('span', { class: 'dice-moment' },
+    h('label', { class: 'dice-roller' }, label,
+      h('select', { id: `dice-${key}`, class: 'dice-moment-pick', onchange: (e) => { state.settings[key] = e.target.value; saveSettings(); tryMoment(kind); } },
+        h('optgroup', { label: 'Random' }, Object.entries(RANDOM).map(([k, name]) => h('option', { value: k }, name))),
+        group('epic', 'Epic'),
+        group('silly', 'Silly'))),
+    h('button', { type: 'button', class: 'link dice-try-moment', onclick: () => tryMoment(kind) }, 'Try'));
 }
 
 /** A swatch per style: its colours, with a number in its ink. */
@@ -703,11 +729,8 @@ export function initDice() {
       h('span', { id: 'dice-3d-note', class: 'muted small' }),
     ),
     h('div', { class: 'dice-settings dice-moments' },
-      h('label', { class: 'dice-roller' }, 'Nat 20 and nat 1',
-        h('select', { id: 'dice-flavour', onchange: (e) => { state.settings.flavour = e.target.value; saveSettings(); } },
-          Object.entries(FLAVOURS).map(([k, name]) => h('option', { value: k }, name)))),
-      h('button', { type: 'button', class: 'link dice-try-moment', onclick: () => tryMoment('crit') }, 'Try a 20'),
-      h('button', { type: 'button', class: 'link dice-try-moment', onclick: () => tryMoment('fumble') }, 'Try a 1'),
+      momentPicker('crit', 'nat20', 'Nat 20'),
+      momentPicker('fumble', 'nat1', 'Nat 1'),
     ),
     h('h3', { class: 'dice-history-title' }, 'Table rolls'),
     h('ol', { id: 'dice-history', class: 'dice-history' }),

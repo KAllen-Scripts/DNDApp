@@ -2,8 +2,9 @@
  * The big moments for a natural 20 and a natural 1: a pool of each, some
  * epic and some silly (the owner's request, 2026-11-30: "genuinely good ones,
  * and silly/funny/immature ones"). dice.js picks one with pickMoment, by the
- * player's "Nat 20 and nat 1" setting (mixed, epic, silly), never the same
- * one twice in a row, then calls its show() and plays its sound.
+ * player's "Nat 20" and "Nat 1" settings (one moment by name, or random:
+ * any, epic or silly, never the same one twice in a row), then calls its
+ * show() and plays its sound.
  *
  * show({ fx, layer, x, y }) draws it: fx is dice/effects.js createFx, layer
  * the element over the page (#dice-fx-layer), (x, y) the die on screen.
@@ -21,7 +22,7 @@ const tint = (fx, color, alpha = 0.5, life = 50) => fx.flash({ kind: 'glow', x: 
 export const MOMENTS = [
   // ---------- natural 20, epic ----------
   {
-    id: 'golden', kind: 'crit', tone: 'epic', banner: 'Natural 20!', sound: 'chime',
+    id: 'golden', name: 'Golden burst', kind: 'crit', tone: 'epic', banner: 'Natural 20!', sound: 'chime',
     show({ fx, x, y }) {
       fx.flash({ kind: 'glow', x, y, radius: 260, color: 'rgba(255, 214, 90, 0.9)', life: 45 });
       fx.flash({ kind: 'ring', x, y, radius: 220, color: '#ffd84a', life: 40 });
@@ -31,7 +32,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'dragonfire', kind: 'crit', tone: 'epic', banner: 'Dragonfire!', sub: 'Natural 20', look: 'fire', sound: 'roar',
+    id: 'dragonfire', name: 'Dragonfire', kind: 'crit', tone: 'epic', banner: 'Dragonfire!', sub: 'Natural 20', look: 'fire', sound: 'roar',
     show({ fx, x, y }) {
       tint(fx, 'rgba(255, 110, 20, 0.5)', 0.55, 60);
       fx.flash({ kind: 'glow', x, y, radius: 320, color: 'rgba(255, 150, 40, 0.9)', life: 55 });
@@ -41,7 +42,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'heavens', kind: 'crit', tone: 'epic', banner: 'The gods smile', sub: 'Natural 20', look: 'holy', sound: 'choir',
+    id: 'heavens', name: 'The gods smile', kind: 'crit', tone: 'epic', banner: 'The gods smile', sub: 'Natural 20', look: 'holy', sound: 'choir',
     show({ fx, x, y }) {
       fx.flash({ kind: 'beam', x, y, width: 110, color: 'rgba(255, 248, 210, 0.85)', life: 110, alpha: 0.9 });
       for (const dx of [-260, -130, 140, 270]) fx.flash({ kind: 'beam', x: x + dx, y, width: 45, color: 'rgba(255, 240, 190, 0.6)', life: 90 + Math.abs(dx) / 8, alpha: 0.6 });
@@ -51,7 +52,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'lightning', kind: 'crit', tone: 'epic', banner: 'Critical!', sub: 'Natural 20', look: 'storm', sound: 'thunder',
+    id: 'lightning', name: 'Lightning', kind: 'crit', tone: 'epic', banner: 'Critical!', sub: 'Natural 20', look: 'storm', sound: 'thunder',
     show({ fx, x, y }) {
       tint(fx, 'rgba(230, 240, 255, 0.95)', 0.85, 14);
       fx.bolt(x, y);
@@ -62,7 +63,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'legendary', kind: 'crit', tone: 'epic', banner: 'Legendary', sub: 'Natural 20', look: 'legend', sound: 'fanfare',
+    id: 'legendary', name: 'Legendary', kind: 'crit', tone: 'epic', banner: 'Legendary', sub: 'Natural 20', look: 'legend', sound: 'fanfare',
     show({ fx, x, y }) {
       fx.flash({ kind: 'ring', x, y, radius: 300, color: '#c58bff', life: 30, implode: true });
       setTimeout(() => {
@@ -75,7 +76,7 @@ export const MOMENTS = [
 
   // ---------- natural 20, silly ----------
   {
-    id: 'airhorn', kind: 'crit', tone: 'silly', banner: 'Absolutely cracked', sub: 'nat 20 lmao', look: 'silly', sound: 'airhorn',
+    id: 'airhorn', name: 'Air horn', kind: 'crit', tone: 'silly', banner: 'Absolutely cracked', sub: 'nat 20 lmao', look: 'silly', sound: 'airhorn',
     show({ fx, x, y }) {
       emoji(fx, x, y, ['🔥', '💯', '🔥', '😤', '📢'], { n: 34, speed: 15 });
       fx.burst(x, y, { colors: CONFETTI, shape: 'confetti', n: 60, speed: 13, size: [6, 11], life: [70, 120], gravity: 0.22, glow: false });
@@ -84,7 +85,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'party', kind: 'crit', tone: 'silly', banner: 'Party in the dungeon', look: 'silly', sound: 'kazoo',
+    id: 'party', name: 'Party in the dungeon', kind: 'crit', tone: 'silly', banner: 'Party in the dungeon', look: 'silly', sound: 'kazoo',
     show({ fx, x, y }) {
       rain(fx, ['🎉', '🥳', '🎊', '🍻', '🪅'], { n: 45 });
       fx.shower({ colors: CONFETTI, shape: 'confetti', n: 120, speed: [2, 5], size: [6, 11], life: [120, 180], gravity: 0.04 });
@@ -92,7 +93,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'shades', kind: 'crit', tone: 'silly', banner: 'Too cool for the DM', look: 'silly', sound: 'drop',
+    id: 'shades', name: 'Too cool for the DM', kind: 'crit', tone: 'silly', banner: 'Too cool for the DM', look: 'silly', sound: 'drop',
     show({ fx, layer, x, y }) {
       sticker(layer, '🕶️', x, y, 'drop');
       setTimeout(() => {
@@ -103,7 +104,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'jackpot', kind: 'crit', tone: 'silly', banner: 'JACKPOT', sub: 'ding ding ding', look: 'silly', sound: 'coins',
+    id: 'jackpot', name: 'Jackpot', kind: 'crit', tone: 'silly', banner: 'JACKPOT', sub: 'ding ding ding', look: 'silly', sound: 'coins',
     show({ fx, x, y }) {
       emoji(fx, x, y, ['🪙', '💰', '💎', '🪙'], { n: 40, speed: 16, gravity: 0.35 });
       rain(fx, ['🪙', '💰', '💵'], { n: 50, speed: [4, 8] });
@@ -111,7 +112,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'energy', kind: 'crit', tone: 'silly', banner: 'Big D20 energy', look: 'silly', sound: 'whistle',
+    id: 'energy', name: 'Big D20 energy', kind: 'crit', tone: 'silly', banner: 'Big D20 energy', look: 'silly', sound: 'whistle',
     show({ fx, x, y }) {
       emoji(fx, x, y, ['🍆', '💪', '🍑', '💦', '😏'], { n: 30, speed: 14 });
       fx.flash({ kind: 'glow', x, y, radius: 300, color: 'rgba(255, 94, 168, 0.7)', life: 50 });
@@ -120,7 +121,7 @@ export const MOMENTS = [
 
   // ---------- natural 1, epic ----------
   {
-    id: 'doom', kind: 'fumble', tone: 'epic', banner: 'Natural 1', sound: 'thud',
+    id: 'doom', name: 'Red doom', kind: 'fumble', tone: 'epic', banner: 'Natural 1', sound: 'thud',
     show({ fx, x, y }) {
       tint(fx, 'rgba(160, 0, 0, 0.55)', 0.6, 40);
       fx.flash({ kind: 'ring', x, y, radius: 240, color: '#ff3b3b', life: 35, implode: true, mode: 'source-over' });
@@ -130,7 +131,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'shatter', kind: 'fumble', tone: 'epic', banner: 'Shattered', sub: 'Natural 1', sound: 'shatter',
+    id: 'shatter', name: 'Shattered glass', kind: 'fumble', tone: 'epic', banner: 'Shattered', sub: 'Natural 1', sound: 'shatter',
     show({ fx, layer, x, y }) {
       cracks(layer, x, y);
       tint(fx, 'rgba(20, 30, 50, 0.5)', 0.5, 50);
@@ -139,7 +140,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'knell', kind: 'fumble', tone: 'epic', banner: 'Fate turns away', sub: 'Natural 1', look: 'grim', sound: 'bell',
+    id: 'knell', name: 'Fate turns away', kind: 'fumble', tone: 'epic', banner: 'Fate turns away', sub: 'Natural 1', look: 'grim', sound: 'bell',
     show({ fx, x, y }) {
       tint(fx, 'rgba(0, 0, 0, 0.8)', 0.7, 110);
       fx.flash({ kind: 'ring', x, y, radius: 380, color: '#8a8a8a', life: 80, width: 3, mode: 'source-over' });
@@ -147,7 +148,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'cursed', kind: 'fumble', tone: 'epic', banner: 'Cursed', sub: 'Natural 1', look: 'cursed', sound: 'curse',
+    id: 'cursed', name: 'Cursed', kind: 'fumble', tone: 'epic', banner: 'Cursed', sub: 'Natural 1', look: 'cursed', sound: 'curse',
     show({ fx, x, y }) {
       tint(fx, 'rgba(40, 0, 60, 0.6)', 0.6, 90);
       fx.flash({ kind: 'ring', x, y, radius: 260, color: '#7dff8f', life: 50, implode: true });
@@ -159,14 +160,14 @@ export const MOMENTS = [
 
   // ---------- natural 1, silly ----------
   {
-    id: 'trombone', kind: 'fumble', tone: 'silly', banner: 'wah wah wah', sub: 'nat 1', look: 'silly', sound: 'trombone',
+    id: 'trombone', name: 'Sad trombone', kind: 'fumble', tone: 'silly', banner: 'wah wah wah', sub: 'nat 1', look: 'silly', sound: 'trombone',
     show({ fx, layer, x, y }) {
       sticker(layer, '😭', x, y, 'pop');
       fx.burst(x, y, { colors: ['💧'], shape: 'emoji', n: 20, speed: 6, size: [8, 12], life: [60, 90], gravity: 0.3, glow: false });
     },
   },
   {
-    id: 'fart', kind: 'fumble', tone: 'silly', banner: 'PFFFRRRT', sub: 'something smells like a nat 1', look: 'silly', sound: 'fart',
+    id: 'fart', name: 'Fart', kind: 'fumble', tone: 'silly', banner: 'PFFFRRRT', sub: 'something smells like a nat 1', look: 'silly', sound: 'fart',
     show({ fx, x, y }) {
       tint(fx, 'rgba(120, 160, 20, 0.5)', 0.55, 120);
       fx.burst(x, y, { colors: ['💨'], shape: 'emoji', n: 14, speed: 7, size: [18, 30], life: [80, 120], gravity: -0.02, glow: false });
@@ -176,14 +177,14 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'honk', kind: 'fumble', tone: 'silly', banner: 'HONK HONK', sub: 'certified clown roll', look: 'silly', sound: 'honk',
+    id: 'honk', name: 'Clown honk', kind: 'fumble', tone: 'silly', banner: 'HONK HONK', sub: 'certified clown roll', look: 'silly', sound: 'honk',
     show({ fx, layer, x, y }) {
       sticker(layer, '🤡', x, y, 'pop');
       emoji(fx, x, y, ['🤡', '🎈', '🎪', '🔴'], { n: 22, speed: 12 });
     },
   },
   {
-    id: 'bonk', kind: 'fumble', tone: 'silly', banner: 'BONK', sub: 'go to dice jail', look: 'silly', sound: 'bonk',
+    id: 'bonk', name: 'Bonk', kind: 'fumble', tone: 'silly', banner: 'BONK', sub: 'go to dice jail', look: 'silly', sound: 'bonk',
     show({ fx, layer, x, y }) {
       sticker(layer, '🔨', x, y, 'slam');
       setTimeout(() => {
@@ -193,14 +194,14 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'crickets', kind: 'fumble', tone: 'silly', banner: '…', sub: '*crickets*', look: 'awkward', sound: 'crickets',
+    id: 'crickets', name: 'Crickets', kind: 'fumble', tone: 'silly', banner: '…', sub: '*crickets*', look: 'awkward', sound: 'crickets',
     show({ fx }) {
       tint(fx, 'rgba(0, 0, 0, 0.5)', 0.4, 150);
       fx.shower({ colors: ['🦗', '🌵', '🦗'], shape: 'emoji', from: 'bottom', n: 6, speed: [0.6, 1.2], size: [14, 20], life: [180, 240], gravity: 0, drift: 2, spin: 0.02 });
     },
   },
   {
-    id: 'poop', kind: 'fumble', tone: 'silly', banner: 'Oh crap', sub: 'nat 1', look: 'silly', sound: 'splat',
+    id: 'poop', name: 'Oh crap', kind: 'fumble', tone: 'silly', banner: 'Oh crap', sub: 'nat 1', look: 'silly', sound: 'splat',
     show({ fx, layer, x, y }) {
       sticker(layer, '💩', x, y, 'drop');
       setTimeout(() => {
@@ -210,7 +211,7 @@ export const MOMENTS = [
     },
   },
   {
-    id: 'skill', kind: 'fumble', tone: 'silly', banner: 'Skill issue', look: 'silly', sound: 'bwomp',
+    id: 'skill', name: 'Skill issue', kind: 'fumble', tone: 'silly', banner: 'Skill issue', look: 'silly', sound: 'bwomp',
     show({ fx, x, y }) {
       emoji(fx, x, y, ['💀', '☠️', '🪦', '📉'], { n: 26, speed: 12 });
       tint(fx, 'rgba(90, 90, 90, 0.6)', 0.5, 50);
@@ -218,19 +219,28 @@ export const MOMENTS = [
   },
 ];
 
-/** The choices for the setting, as shown in the tray. */
-export const FLAVOURS = { mixed: 'Epic and silly', epic: 'Epic only', silly: 'Silly only' };
+/** The random choices for each setting, as shown in the tray; the other choices are the moments themselves (by id). */
+export const RANDOM = { mixed: 'Random: epic or silly', epic: 'Random: epic', silly: 'Random: silly' };
 
 const last = { crit: null, fumble: null };
 
-/** A moment for a natural 20 (kind "crit") or 1 ("fumble") of the flavour asked for, not the one shown last time. */
-export function pickMoment(kind, flavour = 'mixed') {
-  const all = MOMENTS.filter((m) => m.kind === kind && (flavour in FLAVOURS && flavour !== 'mixed' ? m.tone === flavour : true));
+/**
+ * The moment for a natural 20 (kind "crit") or 1 ("fumble"). choice is the
+ * player's setting: a moment's id (always that one), or one of RANDOM (one
+ * of that flavour, not the one shown last time). Anything else means mixed.
+ */
+export function pickMoment(kind, choice = 'mixed') {
+  const chosen = MOMENTS.find((m) => m.id === choice && m.kind === kind);
+  if (chosen) return chosen;
+  const all = MOMENTS.filter((m) => m.kind === kind && (choice === 'epic' || choice === 'silly' ? m.tone === choice : true));
   const fresh = all.length > 1 ? all.filter((m) => m.id !== last[kind]) : all;
   const moment = fresh[Math.floor(Math.random() * fresh.length)];
   last[kind] = moment?.id ?? null;
   return moment;
 }
+
+/** Is this a choice the setting for kind can hold? */
+export const validChoice = (kind, choice) => choice in RANDOM || MOMENTS.some((m) => m.id === choice && m.kind === kind);
 
 /** Show a moment at (x, y): its effects and its banner. */
 export function showMoment(moment, { fx, layer, x, y }) {
