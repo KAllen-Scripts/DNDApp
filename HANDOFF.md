@@ -182,6 +182,10 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-30: Giving loot, coins and XP
+
+Gaps audit pick 2. A **Give** button in the top bar for everyone: the DM gives coins, XP and items (their Items or a typed name) to ticked players, each or split (`sheets/gifts.js`, `routes/gifts.js`, `POST /gifts`); a player hands coins and inventory lines to another player (`POST /sheet/give`). Sheets are saved with the reason (the archivist reads it); `gift` on the live stream shows a note. Design in docs/spec/table.md; tests in server/test/gifts.test.js and web/test/gifts.test.js. Not built: a loot pile token on the map, a party stash, the sheet saying a level is due from XP.
+
 ### 2026-11-30: Anime cringe nat 20 / nat 1 effects
 - Kenny asked for "hentai themes" as self-aware cringe humour; built as an innuendo-only anime parody group (nothing explicit): 3 for a 20, 4 for a 1, each with a Web Audio sound, in `dice/moments.js` (tone `anime`, `TONES` names the tray's groups) and a "Random: anime cringe" pick. Tests: dice-moments.test.js covers the new tone.
 
