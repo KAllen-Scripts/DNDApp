@@ -354,6 +354,7 @@ export const GUIDE = [
       { name: 'People', what: 'NPCs, one each, with their role.', example: 'Brother Hal, priest of the lantern chapel.' },
       { name: 'Place on map', what: 'Puts one, or a numbered group, on the map.', example: 'Place 4 goblins: Goblin 1 to Goblin 4.' },
       { name: 'Find online', what: 'The AI searches the web for a creature and brings back its stat block, a link and a picture.' },
+      { name: 'Roll from a stat block', what: 'Stat block shows buttons to roll its attacks, damage, saves, checks and skills, no map needed.', example: 'Bugbear → Stat block → To hit +4, then its 2d8+2 damage.' },
       { name: 'Save to creatures', what: 'Keep a token from a map as a creature.' },
     ],
   },
