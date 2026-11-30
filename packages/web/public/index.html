@@ -145,6 +145,7 @@
     <header class="topbar">
       <div class="who"><strong>Server admin</strong> <span id="admin-name" class="muted"></span></div>
       <button id="admin-usage-open" class="ghost" title="The Claude plan's limits and what each campaign's AI used">AI usage</button>
+      <button id="admin-requests-open" class="ghost" title="What DMs asked the module builder for that campaign modules can't do yet">Module requests</button>
       <button class="ghost look-open" title="Themes and layouts">Look</button>
       <button class="ghost change-password">Change password</button>
       <button class="ghost logout">Log out</button>
@@ -558,6 +559,8 @@
 
   <!-- AI usage (page/usage.js): the Claude plan's limits and the app's AI this month. -->
   <dialog id="usage-dialog" class="map-dialog" aria-label="AI usage"></dialog>
+  <!-- What the module builder couldn't do, for the owner (admin/admin.js). -->
+  <dialog id="module-requests-dialog" class="map-dialog" aria-label="Module requests"></dialog>
 
   <!-- Themes and layouts (look.js). Saved in this browser. -->
   <dialog id="look-dialog" class="look-dialog" aria-labelledby="look-title">

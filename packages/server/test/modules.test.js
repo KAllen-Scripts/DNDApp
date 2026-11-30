@@ -429,3 +429,63 @@ test('stage 3: a new round is announced, and a dying character’s turn calls fo
     await t.cleanup();
   }
 });
+
+test('the module builder: writes a module from the DM’s words, tries again with the checker’s problems, runs its examples, keeps what it couldn’t do', async () => {
+  const good = {
+    key: 'second_wind_cheer', name: 'Bloodied cheer', summary: 'The table cheers when an enemy is bloodied.',
+    rules: [{ when: 'attack.after', if: { all: [{ var: 'target.bloodied' }, { eq: [{ var: 'target.side' }, 'enemy'] }] }, do: [{ message: { text: '{target.name} is reeling!', to: 'table' } }] }],
+  };
+  const answers = [
+    { reply: 'Here it is.', module_json: JSON.stringify({ ...good, rules: [{ when: 'attack.after', do: [{ advantage: {} }] }] }), feature_request: '', examples: [] },
+    {
+      reply: 'Done: the table hears when an enemy is bloodied. I can’t make it play a sound yet.',
+      module_json: JSON.stringify(good),
+      feature_request: 'A "sound" action, to play a sound for the table.',
+      examples: [
+        { event: 'attack.after', facts_json: JSON.stringify({ target: { name: 'Orc', side: 'enemy', bloodied: true } }), button: '', expect: 'The table hears the orc is reeling' },
+        { event: 'attack.after', facts_json: JSON.stringify({ target: { name: 'Orc', side: 'enemy', bloodied: false } }), button: '', expect: 'Nothing' },
+        { event: 'attack.after', facts_json: '{oops', button: '', expect: '?' },
+      ],
+    },
+  ];
+  const prompts = [];
+  const llm = createFakeLLM({ structured: async (opts) => { prompts.push(opts); return answers.shift(); } });
+  const t = await setup({ llm });
+  try {
+    const mods = `/campaigns/${t.campaign.id}/modules`;
+    assert.equal((await t.request('POST', `${mods}/build`, { as: t.sam.token, body: { asked: 'a cheer when an enemy is bloodied' } })).statusCode, 403);
+    const res = await t.request('POST', `${mods}/build`, { body: { asked: 'a cheer when an enemy is bloodied, with a sound' } });
+    assert.equal(res.statusCode, 200, res.body);
+    const out = res.json();
+    assert.equal(prompts.length, 2, 'asked again after the checker refused the first');
+    assert.equal(prompts[0].task, 'modules');
+    assert.equal(prompts[0].campaignId, t.campaign.id);
+    assert.match(prompts[0].system, /<events>[\s\S]*attack\.before/);
+    assert.match(prompts[1].prompt, /<problems[\s\S]*advantage/);
+    assert.equal(out.module.name, 'Bloodied cheer');
+    assert.deepEqual(out.problems, []);
+    assert.ok(out.lines.length);
+    assert.deepEqual(out.examples[0].notes, ['Orc is reeling!']);
+    assert.deepEqual(out.examples[1].notes, []);
+    assert.match(out.examples[2].problems[0], /valid JSON/);
+    assert.deepEqual(t.modules.list(t.campaign.id), [], 'nothing saved');
+
+    // The DM adds it as the AI's; what it couldn't do is on the admin's list.
+    const added = (await t.request('POST', mods, { body: { module: out.module, source: { made_by: 'ai', asked: 'a cheer when an enemy is bloodied, with a sound' } } })).json();
+    assert.equal(added.source.made_by, 'ai');
+    const reqs = (await t.request('GET', '/admin/module-requests')).json().requests;
+    assert.equal(reqs.length, 1);
+    assert.match(reqs[0].request, /sound/);
+    assert.equal(reqs[0].campaign, t.campaign.name);
+    assert.equal((await t.request('GET', '/admin/module-requests', { as: t.sam.token })).statusCode, 403);
+
+    // Changing it: the builder sees the module to change.
+    answers.push({ reply: 'Now for allies too.', module_json: JSON.stringify({ ...good, name: 'Bloodied cheer (all)' }), feature_request: '', examples: [] });
+    const changed = (await t.request('POST', `${mods}/build`, { body: { asked: 'for allies too', module_id: added.id } })).json();
+    assert.match(prompts.at(-1).prompt, /<module_to_change>[\s\S]*second_wind_cheer/);
+    assert.equal(changed.module.name, 'Bloodied cheer (all)');
+    assert.equal(t.config.llm.tasks.modules.label, 'Module builder');
+  } finally {
+    await t.cleanup();
+  }
+});

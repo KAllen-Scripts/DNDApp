@@ -10,10 +10,10 @@
  *     (`module-data`) redraws what shows them.
  */
 import { api } from '../page/api.js';
-import { $, h } from '../page/dom.js';
+import { $, h, setChildren } from '../page/dom.js';
 import { showToast } from '../dice/dice.js';
 
-const state = { campaignId: null, isDm: false, guarded: (fn) => fn(), view: 'installed', modules: [], off: false, said: null };
+const state = { campaignId: null, isDm: false, guarded: (fn) => fn(), view: 'installed', modules: [], off: false, said: null, changing: null, built: null, asked: '' };
 const base = () => `/campaigns/${state.campaignId}/modules`;
 const listeners = [];
 
@@ -41,7 +41,7 @@ export function moduleDataHeard(data) {
   if ($('#modules-dialog')?.open && state.view === 'party') draw();
 }
 
-const TABS = [['installed', 'Installed'], ['catalogue', 'Catalogue'], ['party', 'Fields and buttons'], ['log', 'What they did'], ['add', 'Add or import']];
+const TABS = [['installed', 'Installed'], ['build', 'Ask the AI'], ['catalogue', 'Catalogue'], ['party', 'Fields and buttons'], ['log', 'What they did'], ['add', 'Add or import']];
 const MADE_BY = { dm: 'written by you', ai: 'made by the AI', catalogue: 'from the catalogue', import: 'imported' };
 
 /** Open the dialog. */
@@ -59,7 +59,7 @@ async function draw() {
   const tabs = state.isDm
     ? h('div', { class: 'modules-tabs', role: 'tablist' }, TABS.map(([key, title]) => h('button', {
       type: 'button', role: 'tab', class: 'ghost', 'aria-selected': String(state.view === key), 'data-view': key,
-      onclick: () => { state.view = key; state.said = null; draw(); },
+      onclick: () => { state.view = key; state.said = null; if (key === 'build') state.changing = null; draw(); },
     }, title)))
     : null;
   dialog.replaceChildren(h('div', { class: 'modules-inner' },
@@ -73,7 +73,7 @@ async function draw() {
   if (state.said) say(state.said.text, state.said.error);
   try {
     if (!state.isDm) return body.replaceChildren(...(await playerView()));
-    const views = { installed, catalogue, party, log, add };
+    const views = { installed, build, catalogue, party, log, add };
     body.replaceChildren(...(await views[state.view]({ show })));
   } catch (err) {
     show(`Couldn’t load the modules: ${err.message}`, true);
@@ -160,6 +160,7 @@ function card(m, show) {
     h('details', {}, h('summary', {}, 'How it works'), rulesList(m.lines)),
     h('div', { class: 'modules-row' },
       Object.keys(m.module.settings).length ? h('button', { type: 'button', class: 'ghost', onclick: open('settings') }, 'Settings') : null,
+      h('button', { type: 'button', class: 'ghost', onclick: () => { state.view = 'build'; state.changing = m; state.built = null; state.asked = ''; state.said = null; draw(); }, title: 'Say what to change, and the AI changes it' }, 'Change with the AI'),
       h('button', { type: 'button', class: 'ghost', onclick: open('json'), title: 'Change its rules as JSON (a new version)' }, 'Edit'),
       h('button', { type: 'button', class: 'ghost', onclick: open('history') }, 'Versions'),
       h('button', { type: 'button', class: 'ghost', onclick: () => download(m.module), title: 'Save it as a file, to keep or to give to another campaign' }, 'Export'),
@@ -235,6 +236,76 @@ function download(mod) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * The module builder (stage 4): the DM says what they want, the AI writes the module and tries a few examples;
+ * nothing is kept until the DM adds it (switched off) or saves it as the module's new version.
+ */
+function build() {
+  const changing = state.changing;
+  const area = h('textarea', { class: 'module-ask', rows: 4, 'aria-label': 'What the module should do', placeholder: changing ? 'What to change, e.g. “only for melee attacks”' : 'e.g. “When someone rolls a natural 1 on an attack, they drop their weapon”, or “players get a Luck point each long rest, up to 3, and spend it to reroll”' }, state.asked);
+  const go = h('button', { type: 'button', class: 'primary' }, changing ? 'Change it' : 'Write it');
+  const result = h('div', { class: 'module-built' });
+  const run = async () => {
+    const asked = area.value.trim();
+    if (asked.length < 3) return say('Say what you want the module to do.', true);
+    state.asked = asked;
+    go.disabled = true;
+    say('The AI is writing it… (this can take a minute)');
+    try {
+      const res = await state.guarded(() => api('POST', `${base()}/build`, { asked, ...(changing && { module_id: changing.id }) }));
+      if (!res) return;
+      state.built = res;
+      say(res.module ? 'Here’s what it wrote. Nothing is kept until you add it.' : 'It couldn’t write a module for that.', !res.module);
+      setChildren(result, builtView(res));
+    } catch (err) {
+      say(`The AI couldn’t write it: ${err.message}`, true);
+    } finally {
+      go.disabled = false;
+    }
+  };
+  go.addEventListener('click', run);
+  if (state.built) setChildren(result, builtView(state.built));
+  return [
+    h('p', { class: 'muted small' }, changing
+      ? `Say what to change in ${changing.module.name}, and the AI writes a new version. You see it, with a few worked examples, before it’s saved.`
+      : 'Say what you want in your own words, and the AI writes a module for it, with a few worked examples. It can use the moments, facts and actions modules have; if it can’t do something, it says so, and that’s noted for the app’s owner.'),
+    area, h('div', { class: 'modules-row' }, go, changing ? h('button', { type: 'button', class: 'ghost', onclick: () => { state.changing = null; state.built = null; draw(); } }, 'Write a new one instead') : null),
+    result,
+  ];
+}
+
+function builtView(res) {
+  const changing = state.changing;
+  const keep = async () => {
+    const source = { made_by: 'ai', asked: state.asked };
+    const done = changing ? `${res.module.name}: saved as a new version.` : `${res.module.name} added: switch it on when you’re ready.`;
+    const ok = await act(say, () => (changing
+      ? api('PATCH', `${base()}/${changing.id}`, { module: res.module, source: { made_by: 'ai', asked: state.asked } })
+      : api('POST', base(), { module: res.module, source: { ...source, catalogue: null } })), done);
+    if (ok) {
+      state.built = null;
+      state.asked = '';
+      state.changing = null;
+      state.view = 'installed';
+      await draw();
+    }
+  };
+  return [
+    h('p', { class: 'module-reply' }, res.reply),
+    res.problems.length ? h('ul', { class: 'error small' }, res.problems.map((p) => h('li', {}, p))) : null,
+    res.feature_request ? h('p', { class: 'muted small' }, `Noted for the app’s owner: ${res.feature_request}`) : null,
+    res.module && h('section', { class: 'module-card' },
+      h('div', { class: 'module-head' }, h('span', { class: 'module-name' }, res.module.name), h('button', { type: 'button', class: 'primary', onclick: keep }, changing ? 'Save as a new version' : 'Add it')),
+      res.module.summary && h('p', { class: 'small' }, res.module.summary),
+      rulesList(res.lines),
+      res.examples.length ? h('div', { class: 'module-examples' }, h('h4', {}, 'Tried on examples'), res.examples.map((ex) => h('div', { class: 'module-example' },
+        h('p', { class: 'small' }, h('strong', {}, `${ex.event}: `), `should: ${ex.expect}`),
+        h('p', { class: `small${ex.problems.length ? ' error' : ''}` }, ex.problems.length ? `Problem: ${ex.problems.join(' ')}` : `did: ${[...ex.notes, ...ex.actions.map((x) => x.kind.replace(/_/g, ' '))].join('; ') || 'nothing'}`)))) : null,
+      h('details', {}, h('summary', {}, 'Its JSON'), h('pre', { class: 'module-json' }, JSON.stringify(res.module, null, 2))),
+    ),
+  ];
 }
 
 async function catalogue({ show }) {

@@ -11,7 +11,7 @@ The owner's calls (2026-11-30): the app is for him and people he knows, so secur
 1. **The engine, the store and the hooks** (built 2026-11-30): the format, its checker and the rules engine (`shared/modules.js`), the store (`server/src/modules/store.js`), the hooks in attacks, turns, rests, rolls and hit points, the routes, an 11-module catalogue (`shared/module-catalogue.js`).
 2. **The page** (built 2026-11-30): the DM's Modules screen, the players' House rules and their sheet box, live messages, Ask reading the switched-on modules, Pause them all and the host's `MODULES=off`.
 3. **More and kept** (built 2026-11-30): 7 more catalogue modules (18), Undo of a module's field changes from the log, what modules said at the table archived (`module-messages.jsonl`) and given to the archivist among the map events. Not built: badges on tokens (a field shown on a creature's token).
-4. The module builder AI (a `modules` AI task: describe what you want; it writes the module, checks it, tries worked examples, and asks for a feature from the owner when the engine can't do it).
+4. **The module builder** (built 2026-11-30): the DM describes a module (or a change to one) in words; the AI writes it, the checker checks it (one retry with the problems), its worked examples are tried, and what it couldn't do is noted for the owner.
 
 ## A module
 
@@ -63,6 +63,14 @@ The facts come from `modules/facts.js` (`tokenFacts`, `characterFacts`, `flankin
 - A module's message arrives live as a toast (`module`, in `campaign/table.js`): the module's name, then the text ("(only you)" on the DM's).
 - **Ask** (`qa/agent.js` `houseRules`): the switched-on modules' names and summaries go in Ask's instructions as `<house_rules>`, for everyone (players may know them); `PIPELINE_VERSION` 40.
 - **Safe mode:** the DM's **Pause them all** pauses every running module (`POST …/modules/pause-all`), each until switched on again; the host's `MODULES=off` (.env) stops every campaign's modules running (the DM's screen says so; trying one still works).
+
+## The module builder (stage 4)
+
+`modules/builder.js` `createModuleBuilder({ llm, modules })` `build(cid, { asked, current, userId })`: one structured call (`task: 'modules'`, purpose `modules:build`, campaignId passed so the campaign's model and effort apply: admin screen → the campaign's AI) whose instructions are the whole vocabulary (`EVENTS`, `FACTS`, the conditions, `ACTIONS` with where each is allowed, audiences, field types, scripts) and three catalogue modules as examples; the prompt has the campaign's other modules (so it doesn't duplicate one), the module being changed if any, and the DM's words. It answers `{ reply, module_json, feature_request, examples: [{ event, facts_json, button, expect }] }`. The server checks the module; with problems it asks once more, with its module and the problems; then each example runs through `modules.tryWith` (nothing kept or sent). `POST …/modules/build` returns `{ reply, module, lines, problems, feature_request, examples: [{ event, facts, expect, notes, actions, problems }] }`; nothing is saved. A `feature_request` (an event, fact or action the engine lacks) is appended to the campaign archive's `module-requests.jsonl` and listed for the admin (**Module requests** on the admin screen, `GET /admin/module-requests`, every campaign, newest first).
+
+On the page: the DM's **Ask the AI** view (and **Change with the AI** on a module's card) has a box for the words; the result shows the AI's reply, the module in words, each example's "should" and what it did, what's noted for the owner, its JSON, and **Add it** (switched off, `source.made_by: ai` with the words asked) or **Save as a new version**.
+
+The model and effort: `config.llm.tasks.modules` (`MODEL_MODULES`, `EFFORT_MODULES`, default medium), per campaign on the admin screen. Tests use the fake AI only (server and web `modules.test.js`); trying the real AI is a docs/vscode-checks.md line.
 
 ## The catalogue
 
