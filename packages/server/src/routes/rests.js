@@ -7,9 +7,23 @@ import { AuthError } from '../auth.js';
 import { HIT_DIE_SIZES } from '@dndapp/shared/sheet.js';
 import { ROLL_VISIBILITY } from '../table/rolls.js';
 import { REST_KINDS } from '../sheets/rests.js';
+import { characterFacts } from '../modules/facts.js';
 
 export function registerRests(app, r) {
-  const { access, rests } = r;
+  const { access, modules, rests, sheets, store } = r;
+
+  /** Campaign modules hear a rest once for each character in it (hero points back on a long rest, slow healing…). */
+  const restModules = (cid, kind, userIds, { by, byDm }) => {
+    if (!modules) return;
+    for (const uid of userIds) {
+      try {
+        modules.emit(cid, kind === 'long' ? 'rest.long' : 'rest.short', { creature: characterFacts({ sheets, store }, cid, uid), rest: { kind, by_dm: byDm } }, { by });
+      } catch (err) {
+        if (err?.problems) continue;
+        throw err;
+      }
+    }
+  };
 
   /** Players only: the DM has no sheet. */
   function player(request) {
@@ -72,7 +86,9 @@ export function registerRests(app, r) {
   /** Take a short rest on your own sheet (Pact Magic slots come back). Returns { sheet, version, updated_at }. */
   app.post('/campaigns/:cid/sheet/short-rest', async (request) => {
     const { cid } = player(request);
-    return rests.shortRest(cid, request.user.id);
+    const out = await rests.shortRest(cid, request.user.id);
+    restModules(cid, 'short', [request.user.id], { by: request.user.id, byDm: false });
+    return out;
   });
 
   /** The rests the DM called (newest first) and which rules long rests follow (2014 or 2024). */
@@ -93,6 +109,7 @@ export function registerRests(app, r) {
       .object({ kind: z.enum(REST_KINDS), to: z.union([z.literal('everyone'), z.array(z.number().int()).min(1).max(100)]).default('everyone'), clock: z.boolean().default(false) })
       .parse(request.body);
     const rest = await rests.call(a.cid, { kind, to, by: request.user.id });
+    restModules(a.cid, kind, rest.user_ids.filter((id) => !rest.skipped.includes(id)), { by: request.user.id, byDm: true });
     // What happened meanwhile on the road (random encounters stop the clock there), for the DM.
     const moved = clock ? r.moveClock(a.cid, r.store.getSettings(a.cid).clock + (kind === 'long' ? 8 * 60 : 60), request.user.id) : null;
     reply.status(201);

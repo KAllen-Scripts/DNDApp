@@ -7,7 +7,7 @@
  * DM apply waiting damage or undo an attack.
  */
 import { z } from 'zod';
-import { ROLL_MODES } from '@dndapp/shared/dice.js';
+import { ROLL_MODES, parseRoll, rollDice } from '@dndapp/shared/dice.js';
 import { PLAYER_KINDS, ownToken, tokensInTemplate } from '@dndapp/shared/map.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { spendForAttack } from '@dndapp/shared/attack-extras.js';
@@ -21,6 +21,7 @@ import { SPELL_CONDITIONS, endConcentration, endMapSpell } from '@dndapp/shared/
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
+import { flanking, mapFacts, tokenFacts } from '../modules/facts.js';
 
 /** Which side a token is on, for "an ally within 5 ft" (Sneak Attack): the party, the enemies, or nobody's. */
 const side = (t) => (PLAYER_KINDS.includes(t.kind) ? 'party' : t.kind === 'enemy' ? 'enemy' : null);
@@ -62,7 +63,7 @@ const CUSTOM = z.object({
 });
 
 export function registerAttacks(app, r) {
-  const { access, editions, maps, sheets, spells, store, viewableMap } = r;
+  const { access, editions, maps, modules, sheets, spells, store, viewableMap } = r;
   const random = r.random;
 
   const attackSettings = (cid) => store.getSettings(cid).attacks;
@@ -259,6 +260,95 @@ export function registerAttacks(app, r) {
     return { dc, rolled: d20 + bonus, kept, ...(ended.length && { ended }) };
   };
 
+  /** A creature's facts for modules: its token, sheet and AC (shared/modules.js FACTS). */
+  const creatureFacts = (cid, map, token, ac = null) => (token?.id ? tokenFacts(map, token, { sheetOf: (tok) => sheetOf(cid, tok), ac }) : token ? { key: null, user_id: null, name: token.name, kind: 'dm', side: null, is_pc: false, hp: null, hp_max: null, hp_ratio: null, bloodied: false, down: false, conditions: [], ac: null, level: null } : null);
+  const attackFacts = (map, action, attacker, target, mode) => ({
+    name: action.name, kind: action.kind, melee: action.kind === 'attack' && !action.ranged, ranged: !!action.ranged, spell: action.source === 'spell',
+    source: action.source ?? '', mode, crit_on: action.crit_on ?? 20,
+    gap: attacker?.id && target ? tokenGap(map, attacker, target) : null,
+    ...(attacker?.id && target ? flanking(map, attacker, target) : { flanking: false, ally_near: false }),
+  });
+
+  /**
+   * attack.before: the enabled modules' say on an attack, before it's rolled (with its first target). Returns
+   * { action (with a bonus or critical range added), mode (with advantage or disadvantage), riders (extra damage),
+   * notes (for the card) }. A module's cancel stops it with its reason.
+   */
+  const modulesBefore = ({ a, map, from, attacker, picked, targets, body }) => {
+    const out = { action: picked, mode: body.mode, riders: [], notes: [] };
+    if (!modules) return out;
+    const target = targets[0] ?? null;
+    const facts = { attacker: creatureFacts(a.cid, map, attacker ?? from), target: creatureFacts(a.cid, map, target), attack: attackFacts(map, picked, attacker, target, body.mode), map: mapFacts(map) };
+    const res = modules.emit(a.cid, 'attack.before', facts, { by: a.userId });
+    let adv = 0;
+    let dis = 0;
+    for (const x of res.actions) {
+      const why = x.reason || x.name;
+      if (x.kind === 'cancel') throw new BadRequestError(`${x.name}: ${x.reason || 'not allowed'}.`);
+      if (x.kind === 'advantage') { adv++; out.notes.push(`${why}: advantage`); }
+      if (x.kind === 'disadvantage') { dis++; out.notes.push(`${why}: disadvantage`); }
+      if (x.kind === 'add_to_hit' && picked.kind === 'attack') {
+        out.action = { ...out.action, bonus: (out.action.bonus ?? 0) + x.amount };
+        out.notes.push(`${why}: ${x.amount >= 0 ? '+' : ''}${x.amount} to hit`);
+      }
+      if (x.kind === 'add_damage') out.riders.push({ id: `module_${x.module}`, name: why, note: '', dice: x.dice, type: x.type || '', hit: 0 });
+      if (x.kind === 'crit_on' && picked.kind === 'attack') {
+        out.action = { ...out.action, crit_on: Math.min(out.action.crit_on ?? 20, x.at) };
+        out.notes.push(`${x.name}: a critical hit on ${x.at} or more`);
+      }
+    }
+    for (const n of res.notes) if (n.to === 'table' || n.to == null) out.notes.push(`${n.name}: ${n.text}`);
+    // Advantage and disadvantage from modules join the roller's own: one of each cancels out (5e's rule).
+    const chosen = body.mode === 'advantage' ? 1 : body.mode === 'disadvantage' ? -1 : 0;
+    const sum = (adv ? 1 : 0) - (dis ? 1 : 0);
+    if (sum && chosen !== sum) out.mode = chosen ? 'normal' : sum > 0 ? 'advantage' : 'disadvantage';
+    return out;
+  };
+
+  /** Do what modules said to a creature on the map: a condition, hit points. */
+  const doModuleActions = ({ a, m, actions, fx, later }) => {
+    const notes = [];
+    for (const x of actions) {
+      const who = fx[x.who];
+      const token = who?.token_id ? m.tokens.find((tk) => tk.id === who.token_id) : null;
+      if (!token) continue;
+      if (x.kind === 'add_condition' && !token.conditions.includes(x.condition)) {
+        token.conditions = [...token.conditions, x.condition];
+        notes.push(`${x.name}: ${token.name} is ${x.condition}`);
+      } else if (x.kind === 'remove_condition' && token.conditions.includes(x.condition)) {
+        token.conditions = token.conditions.filter((c) => c !== x.condition);
+        notes.push(`${x.name}: ${token.name} is no longer ${x.condition}`);
+      } else if (x.kind === 'change_hp') {
+        const amount = typeof x.amount === 'number' ? x.amount : rollTotal(x.amount);
+        if (amount > 0) {
+          applyHp(a.cid, m, token, amount, { heal: x.heal, later, reason: `${x.heal ? 'healed' : 'took'} ${amount} from ${x.name} (a campaign module)`, by: a.userId });
+          notes.push(`${x.name}: ${token.name} ${x.heal ? 'heals' : 'takes'} ${amount}`);
+        }
+      }
+    }
+    return notes;
+  };
+  const rollTotal = (dice) => rollDice(parseRoll(String(dice)), { mode: 'normal', random }).total;
+
+  /** attack.after for one target, then creature.down when it dropped to 0; their changes go on the card's notes. */
+  const modulesAfter = ({ a, m, from, attacker, action, token, res, t, down, later }) => {
+    if (!modules) return;
+    const atk = attacker ? m.tokens.find((x) => x.id === attacker.id) ?? attacker : from;
+    const fx = {
+      attacker: creatureFacts(a.cid, m, atk), target: creatureFacts(a.cid, m, token),
+      attack: attackFacts(m, action, attacker, token, res.attack?.mode ?? 'normal'),
+      result: { hit: res.hit === true, miss: res.hit === false, critical: !!res.crit, natural: res.attack?.natural ?? null, total: res.attack?.total ?? res.save?.total ?? null, saved: res.save?.success ?? null, damage: t.status === 'applied' && !res.heal ? res.amount : 0, down },
+      map: mapFacts(m),
+    };
+    const after = modules.emit(a.cid, 'attack.after', fx, { by: a.userId });
+    t.notes = [...t.notes, ...after.notes.filter((n) => n.to === 'table' || n.to == null).map((n) => `${n.name}: ${n.text}`), ...doModuleActions({ a, m, actions: after.actions, fx, later })];
+    if (down) {
+      const dfx = { creature: creatureFacts(a.cid, m, token), map: mapFacts(m) };
+      const d = modules.emit(a.cid, 'creature.down', dfx, { by: a.userId });
+      t.notes = [...t.notes, ...d.notes.filter((n) => n.to === 'table' || n.to == null).map((n) => `${n.name}: ${n.text}`), ...doModuleActions({ a, m, actions: d.actions, fx: dfx, later })];
+    }
+  };
+
   const ATTACK = z.object({
     // The DM's own (custom) may have no attacker: a trap, the room, the DM.
     attacker: z.string().max(20).optional(),
@@ -282,9 +372,12 @@ export function registerAttacks(app, r) {
    * its area, who's under it, the caster's concentration). `again`: a spell in play rolled again for whoever
    * is in its area now (no slot; new ones join it). Returns { map, attack, rolls }.
    */
-  const perform = ({ a, map, dm, body, attacker, pre, action, targets, template, edition, again = null }) => {
+  const perform = ({ a, map, dm, body, attacker, pre, action: picked, targets, template, edition, again = null }) => {
     // The DM's own effect may come from no token at all (a trap, the room): it's named, and has no conditions or place.
     const from = attacker ?? { id: null, name: body.custom?.from || again?.caster_name || 'The DM', kind: 'dm', conditions: [] };
+    // Campaign modules (modules/store.js) can change it before it's rolled: advantage, a bonus, extra damage, a wider critical range, or stop it.
+    const mods = modulesBefore({ a, map, from, attacker, picked, targets, body });
+    const action = mods.action;
     const gapTo = (t) => (attacker ? tokenGap(map, attacker, t) : action.ranged ? 30 : 5);
     // A spell of 1st level or higher uses a slot (unless the player says not: a scroll, an item, a free cast).
     let sheetAfterSlot = null;
@@ -299,7 +392,7 @@ export function registerAttacks(app, r) {
     }
 
     const defenses = new Map(targets.map((t) => [t.id, defensesOf(a.cid, t, edition)]));
-    const riders = pre.sheet ? attackRiders(pre.sheet.sheet, pre.sheet.calc.values, action, { edition, picks: body.rider_options }).filter((rd) => body.riders.includes(rd.id)) : [];
+    const riders = [...(pre.sheet ? attackRiders(pre.sheet.sheet, pre.sheet.calc.values, action, { edition, picks: body.rider_options }).filter((rd) => body.riders.includes(rd.id)) : []), ...mods.riders];
     // What the riders use up (Divine Smite's slot, a superiority die...): refused now if there's none left, spent below on a hit.
     const spends = riders.filter((rd) => rd.spend).map((rd) => ({ ...rd.spend, name: rd.name }));
     let sheetAfterSpends = null;
@@ -314,7 +407,7 @@ export function registerAttacks(app, r) {
       action,
       attacker,
       targets: targets.map((t) => ({ id: t.id, name: t.name, conditions: t.conditions, gap: gapTo(t), ...defenses.get(t.id) })),
-      mode: body.mode,
+      mode: mods.mode,
       riders,
       twoHands: body.two_hands,
       random,
@@ -370,9 +463,13 @@ export function registerAttacks(app, r) {
         }
         // Under a lasting spell: a failed save, a hit, or a spell with no roll.
         if (token && (res.effect || res.save?.success === false || res.hit === true || res.heal)) under.push({ id: token.id, conditions: res.conditions ?? [] });
+        const down = !!token && (t.note === 'down' || (t.before?.current > 0 && t.after?.current === 0));
         delete t.condition;
         if (t.note) t.notes = [...t.notes, t.note];
         delete t.note;
+        if (mods.notes.length) t.notes = [...t.notes, ...mods.notes];
+        // Campaign modules after it lands: for this target, then for a creature it dropped to 0.
+        if (token) modulesAfter({ a, m, from, attacker, action, token, res, t, down, later });
         entry.targets.push(t);
       }
       if (again) {

@@ -62,6 +62,7 @@ DNDApp/
                   page loads them from there, so these stay in one folder: a module's imports of its neighbours must work at that
                   address too; the package exports ./* for the server). clean.js (the str/int/newId cleaners the sheet modules share),
                   transcript.js (transcript parser), citations.js (the [S12 01:23:45] citation format),
+                  modules.js (campaign modules: the format, its checker, the rules engine) and module-catalogue.js (the ready-made ones),
                   sheet.js (character sheet rules), dice.js (dice notation and rolling),
                   map.js (map documents: tokens, pins, fog, initiative, templates, snapping and distances) re-exporting map-world.js
                            (places, maps inside maps, journeys, travel times, roads, random encounters), map-sight.js (walls and doors,
@@ -119,7 +120,7 @@ DNDApp/
         jobs.js           background queue: ingest, correct, updates, rebuild
         images.js         one set of checks for every uploaded picture (maps get a higher pixel limit) and the
                           token-square / shrunk copies sent to the page
-        library.js        the storage items, merchants and the map creator's assets and stamps share (a row per entry, the whole entry archived on each change)
+        library.js        the storage items, merchants, campaign modules and the map creator's assets and stamps share (a row per entry, the whole entry archived on each change)
         (everything else is in a folder by what it's for:)
         wiki/             the DM's wiki: store.js (pages: archived, restored, indexed per part with who may see it),
                           ai.js (the AI's proposals after each archivist run, approving them, drafting), views.js (the space's views
@@ -134,8 +135,10 @@ DNDApp/
                           each voice saved separately), recordings.js (data/recordings, transcribing one at a time),
                           ogg.js (Ogg Opus files), audio.js (decoding to 16 kHz), engines.js (speech-to-text: local
                           transformers.js or whisper.cpp, always on this PC), transcribe.js (clips to "[HH:MM:SS] Name: text")
+        modules/          campaign modules (§6.13): store.js (modules, their fields' values, the log, running them: emit), facts.js (what
+                          rules read: creatures, flanking), apply.js (conditions and hit points they change outside an attack)
         net/              fetch-public.js (downloads from the public internet only, for Find online's pictures)
-        db/               schema.sql + migrations (schema v21)
+        db/               schema.sql + migrations (schema v22)
         llm/              providers: claude-code.js, api.js, common.js (operations: structured, agent, research); fit.js (tool
                           results from whole records, chunks and lines, never cut mid-way)
         kb/               store.js (knowledge-base records, journal), archivist.js (agent + tools), search.js (hybrid keyword +
@@ -316,6 +319,8 @@ Also accepted: `[MM:SS]`, fractional seconds, no brackets, `0:01:30 - Name: text
 | `wiki_pages` | source | The DM's wiki pages (JSON: title, aliases, kind, parent, tags, `available`, sections with heading, text, `by`, `available`; version, removed). Schema v18. |
 | `wiki_boards` | source | Boards: the DM's and each player's canvases of cards and arrows (docs/spec/wiki.md, stage 10). Schema v21. |
 | `merchants` | source | Merchants (JSON: name, description, notes, colour, picture, open, `stock`: lines of item, price, qty, restock level; `restock`: every N long rests and the count; the last 50 `sales`, removed). Schema v14. |
+| `modules`, `module_data` | source | Campaign modules (JSON: the module, enabled, order, version, source, paused, removed) and their fields' values (`values: { key: { field: value } }`), library storage (§6.13). Schema v22. |
+| `module_log` | operational | What modules did (event, action, who), for the DM's log. Not archived. Schema v22. |
 | `rests` | source | Short and long rests the DM called (JSON: kind, when, by, edition, the players in it, who got nothing from it). Schema v13. |
 | `corrections` | source | DM corrections with `after_session` (where to replay them in a rebuild). |
 | `attendance` | derived | Who was at each session. |
@@ -369,6 +374,8 @@ data/archive/
     map_assets/<id>/<picture>         one of the DM's own pictures for the map creator, as uploaded
     map_assets/<id>/changes.jsonl     append-only: the whole asset after each change
     map_stamps/<id>/changes.jsonl     append-only: the whole stamp (one of the DM's own, for the map creator) after each change
+    modules/<id>/changes.jsonl        append-only: the whole campaign module after each change (its versions)
+    module_data/<id>/changes.jsonl    append-only: that module's fields' values after each change
     rests.jsonl                       append-only: each rest the DM called
     sessions/0001/transcript.txt      read-only, sha256 in meta.json
     outputs/v<PIPELINE_VERSION>/<timestamp>-<run>/report.json, journal.json, knowledge_base.json, questions.json
@@ -521,6 +528,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 - [x] The AI keeps the wiki up to date: proposals after every archivist run (new pages, changed sections, reveals) that the DM approves, edits or rejects (§6.11).
 - [x] The DM's wiki, stage 1: pages the DM writes, with who each part is available to, links, history, View as; Ask reads it (all for the DM, only what's available for a player) (§6.11).
 - [x] Review sheet: is a character sheet valid for its level, classes and race? Rules checks, then the AI against the books and, for what they don't cover, the web (§6.4).
+- [x] Campaign modules, stage 1 (owner, 2026-11-30): the DM's house rules as data (when, if, do), switched on per campaign: the rules engine, versions, fields, tables, buttons, scripts, hooks in attacks, turns, rests and rolls, and an 11-module catalogue (§6.13). The DM's screen and the module builder AI are next.
 
 ### 6.2 Next
 
@@ -539,7 +547,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 - Parked or ruled out (details and reasons in HANDOFF "Parked, ruled out and on hold"): 3D renders of maps; a rewrite in C, C++ or C#; a faster model for Ask; ambient sound and weather; premade maps; AI-made pictures.
 - Character sheets: let Q&A read the asker's own sheet ("what's my AC?"); more automation (racial ability bonuses); the AI sheet review still checks 2014 numbers. (Done since: the sheet's numbers follow the campaign's edition, 2026-10-22; feats such as Tough and Observant; background skills.); restore an earlier sheet version from the page (the archive has every version).
 
-### 6.4 to 6.12: each feature's design
+### 6.4 to 6.13: each feature's design
 
 | § | Feature | Where |
 |---|---|---|
@@ -553,6 +561,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 | 6.7, 6.8, 6.10 | Handouts; rests and hit dice; campaign settings | [docs/spec/table.md](docs/spec/table.md) |
 | 6.11 | The DM's wiki and its space (stages 0 to 11) | [docs/spec/wiki.md](docs/spec/wiki.md) |
 | 6.12 | Recording sessions from Discord | [docs/spec/recording.md](docs/spec/recording.md) |
+| 6.13 | Campaign modules: house rules as data, the engine, fields, tables, buttons, scripts, the catalogue, the module builder | [docs/spec/modules.md](docs/spec/modules.md) |
 
 ## 7. Security & cost controls
 

@@ -466,3 +466,32 @@ CREATE TABLE IF NOT EXISTS wiki_chronicle (
   campaign_id  INTEGER PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,
   journal_id   INTEGER NOT NULL DEFAULT 0
 );
+
+-- Campaign modules (SPEC §6.13, modules/store.js): the DM's house rules as data, and the values of their fields.
+-- Archived as modules/<id>/changes.jsonl (the whole module after each change: its versions) and
+-- module_data/<id>/changes.jsonl (the module's field values). Schema v22.
+CREATE TABLE IF NOT EXISTS modules (
+  id           TEXT PRIMARY KEY,
+  campaign_id  INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  data         TEXT NOT NULL,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS modules_campaign ON modules(campaign_id);
+CREATE TABLE IF NOT EXISTS module_data (
+  id           TEXT PRIMARY KEY,  -- the module's id
+  campaign_id  INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  data         TEXT NOT NULL,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS module_data_campaign ON module_data(campaign_id);
+-- What modules did (database only, like rolls: the DM's "what has it done?" and undo).
+CREATE TABLE IF NOT EXISTS module_log (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  campaign_id  INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  module_id    TEXT NOT NULL,
+  at           TEXT NOT NULL,
+  data         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS module_log_campaign ON module_log(campaign_id, id);

@@ -10,9 +10,10 @@ import { MAX_PICTURE_BYTES } from '../images.js';
 import { ROLL_VISIBILITY, canSeeRoll } from '../table/rolls.js';
 import { canHearRest } from '../sheets/rests.js';
 import { sheetInitiative } from './combat.js';
+import { characterFacts } from '../modules/facts.js';
 
 export function registerTable(app, r) {
-  const { access, auth, db, handouts, maps, merchants, sheets, openLiveStream, rolls, rests, store } = r;
+  const { access, auth, db, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rests, store } = r;
 
   // ---------- dice ----------
 
@@ -71,6 +72,11 @@ export function registerTable(app, r) {
     });
     // Only a plain d20 roll counts as initiative (the modifier is what's added to the die).
     const joined = initiative && result.natural != null && result.terms.length <= 2 ? joinFights(a.cid, a, result.total, result.total - result.natural, request.user.id) : undefined;
+    // Campaign modules hear rolls the party sees (a secret roll stays secret): a natural 1 on the tray, a sanity check.
+    if (modules && visibility === 'party') {
+      const creature = a.role === 'player' ? characterFacts({ sheets, store }, a.cid, request.user.id) : { key: null, user_id: request.user.id, name: 'The DM', kind: 'dm', side: null, is_pc: false, conditions: [] };
+      modules.emit(a.cid, 'roll.made', { creature, roll: { label: result.roll.label, notation: result.notation, total: result.total, natural: result.natural, d20: result.natural != null } }, { by: request.user.id });
+    }
     return { ...result, ...(joined && { initiative: joined }) };
   });
 
@@ -196,6 +202,20 @@ export function registerTable(app, r) {
       if (!current()) return sse.end();
       sse.send('sheet', { version, number });
     };
+    // Campaign modules: what one says (to everyone, the DM, or a creature's player and the DM), and its fields changing.
+    const onModuleMessage = (msg) => {
+      if (msg.campaign_id !== cid) return;
+      const a = current();
+      if (!a) return sse.end();
+      if (msg.to === 'table' || a.role === 'dm' || (msg.to === 'owner' && msg.user_id === a.userId)) sse.send('module', { module: msg.module, text: msg.text, to: msg.to });
+    };
+    const onModuleData = ({ campaign_id, module_id }) => {
+      if (campaign_id !== cid) return;
+      if (!current()) return sse.end();
+      sse.send('module-data', { id: module_id });
+    };
+    modules?.events.on('message', onModuleMessage);
+    modules?.events.on('data', onModuleData);
     rolls.events.on('roll', onRoll);
     store.events.on('settings', onSettings);
     sheets.events?.on('save', onSheet);
@@ -203,6 +223,8 @@ export function registerTable(app, r) {
     rests.events.on('rest', onRest);
     merchants.events.on('update', onMerchant);
     sse.onClose(() => {
+      modules?.events.off('message', onModuleMessage);
+      modules?.events.off('data', onModuleData);
       rolls.events.off('roll', onRoll);
       handouts.events.off('update', onHandout);
       merchants.events.off('update', onMerchant);
