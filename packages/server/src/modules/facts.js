@@ -89,6 +89,13 @@ export function flanking(map, attacker, target) {
   return { flanking: flank && tokenGap(map, attacker, target) <= 5, ally_near: near };
 }
 
+/** sheetOf for tokenFacts: a player character's token's sheet, worked out (or null). */
+export const sheetsFor = ({ sheets, store }, cid) => (t) => {
+  if (t.kind !== 'pc' || t.user_id == null) return null;
+  const { sheet, version } = sheets.get(cid, t.user_id);
+  return version ? { sheet, calc: computeSheet(sheet, store.getSettings(cid)) } : null;
+};
+
 /** The map, for facts. */
 export const mapFacts = (map) => ({ name: map.name, in_combat: !!map.combat, round: map.combat?.round ?? null });
 

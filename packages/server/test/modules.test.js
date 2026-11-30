@@ -22,9 +22,9 @@ function scripted() {
 }
 
 /** A campaign with a shown map, and helpers to add modules and tokens. */
-async function table() {
+async function table({ structured = async () => readOut } = {}) {
   const dice = scripted();
-  const t = await setup({ llm: createFakeLLM({ structured: async () => readOut }), random: dice.random });
+  const t = await setup({ llm: createFakeLLM({ structured }), random: dice.random });
   const png = await terrain(700, 490, { size: 35 });
   const id = (await t.request('POST', `/campaigns/${t.campaign.id}/maps`, { body: { read: true, filename: 'cave.png', data: png.toString('base64') } })).json().id;
   while (t.maps.get(t.campaign.id, id).reading.status === 'pending') await new Promise((r) => setTimeout(r, 10));
@@ -636,6 +636,90 @@ test('stage 5: badges on tokens: each viewer gets the ones they may see, never a
     const alex = await badges(t.alex);
     assert.equal(alex[thorin.id], undefined, 'someone else’s owner-only field');
     assert.ok(alex[bandit.id]);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('stage 6: a cantrip cast from the sheet is heard (nothing spent); arriving through a link, the clock and a new day, bringing the players', async () => {
+  const { t, id, base, add, module, sheet } = await table();
+  try {
+    const said = [];
+    t.modules.events.on('message', (e) => said.push(e.text));
+    await module({
+      key: 'world', name: 'World',
+      rules: [
+        { when: 'spell.cast', if: { var: 'spell.cantrip' }, do: [{ message: { text: '{creature.name} casts the cantrip {spell.name}', to: 'table' } }] },
+        { when: 'token.arrived', do: [{ add_condition: { who: 'creature', condition: 'blinded' } }, { message: { text: '{creature.name} arrives on {map.name} by {arrival.how} from {arrival.from_map}', to: 'table' } }] },
+        { when: 'time.passed', do: [{ message: { text: '{clock.minutes_passed} minutes pass; day {clock.day}', to: 'table' } }] },
+        { when: 'day.started', do: [{ message: { text: 'A new day for {creature.name}', to: 'owner' } }] },
+        { when: 'map.brought', do: [{ message: { text: 'The party gathers on {map.name}', to: 'table' } }] },
+      ],
+    });
+    await sheet(t.sam, { name: 'Thorin', classes: [{ name: 'Wizard', subclass: '', level: 1 }], spellcasting: { class: 'Wizard', slots_used: {}, pact_used: 0 }, spells: [{ id: 'c1', name: 'Light', level: 0 }] });
+    const cast = await t.request('POST', `/campaigns/${t.campaign.id}/sheet/spells/cantrip`, { as: t.sam.token, body: { id: 'c1' } });
+    assert.equal(cast.statusCode, 200, cast.body);
+    assert.equal(cast.json().level, 0);
+    assert.deepEqual(said, ['Thorin casts the cantrip Light']);
+    await sheet(t.alex, { name: 'Lyra', spells: [{ id: 's1', name: 'Shield', level: 1 }] });
+    assert.match((await t.request('POST', `/campaigns/${t.campaign.id}/sheet/spells/cantrip`, { as: t.alex.token, body: { id: 's1' } })).json().error, /isn't a cantrip/);
+
+    // Down the stairs to another map: Thorin arrives there, and the module blinds him.
+    const png = await terrain(700, 490, { size: 35 });
+    const cellar = (await t.request('POST', `/campaigns/${t.campaign.id}/maps`, { body: { read: true, filename: 'cellar.png', data: png.toString('base64') } })).json().id;
+    while (t.maps.get(t.campaign.id, cellar).reading.status === 'pending') await new Promise((r) => setTimeout(r, 10));
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 87.5, y: 52.5 });
+    const link = (await t.request('PATCH', `${base}/links`, { body: { add: { x: 105, y: 52.5, to: cellar, label: 'Stairs' } } })).json().links[0];
+    const used = await t.request('POST', `${base}/links/${link.id}/use`, { body: { token: thorin.id } });
+    assert.equal(used.statusCode, 200, used.body);
+    assert.equal(said.at(-1), 'Thorin arrives on Cave by link from Cave'.replace('on Cave', `on ${t.maps.get(t.campaign.id, cellar).name}`));
+    assert.deepEqual(used.json().map.tokens.find((x) => x.name === 'Thorin').conditions, ['blinded'], 'the reply has it already');
+
+    // The clock: 24 hours on (a dawn passes): time.passed once, day.started for each character (to them).
+    const owner = [];
+    t.modules.events.on('message', (e) => e.to === 'owner' && owner.push(e.user_id));
+    const clock = (await t.request('POST', `/campaigns/${t.campaign.id}/clock`, { body: { add: 24 * 60, stop: false } })).json();
+    assert.ok(said.includes('1440 minutes pass; day 2'), said.join(' | '));
+    assert.ok(clock.notes.some((n) => /World: 1440 minutes pass/.test(n.text)));
+    assert.deepEqual(owner.sort(), [t.sam.id, t.alex.id].sort());
+
+    await t.request('POST', `${base}/bring`);
+    assert.equal(said.at(-1), `The party gathers on ${t.maps.get(t.campaign.id, id).name}`);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('stage 6: ask_ai: the AI’s words arrive as the module’s message; tried, it only says it would; a campaign gets a few an hour', async () => {
+  const asked = [];
+  const { t, base, add, module, mods } = await table({
+    structured: async (opts) => {
+      if (opts.purpose !== 'modules:play') return readOut;
+      asked.push(opts);
+      return { text: 'The goblin shrieks and scrambles back.' };
+    },
+  });
+  try {
+    const heard = new Promise((resolve) => t.modules.events.on('message', (e) => e.module === 'Narrator' && resolve(e)));
+    const narrator = { key: 'narrator', name: 'Narrator', summary: 'Narrates big hits.', rules: [{ when: 'creature.down', do: [{ ask_ai: { prompt: 'Describe how {creature.name} falls.', to: 'table' } }] }] };
+    await module(narrator);
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5, hp: { current: 7, max: 7 } });
+    await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { hp: { current: 0, max: 7 } } });
+    const e = await heard;
+    assert.equal(e.text, 'The goblin shrieks and scrambles back.');
+    assert.equal(asked[0].task, 'modules_play');
+    assert.equal(asked[0].campaignId, t.campaign.id);
+    assert.match(asked[0].prompt, /Describe how Goblin falls\./);
+    // Tried: nothing is asked.
+    const tried = (await t.request('POST', `${mods}/try`, { body: { module: narrator, event: 'creature.down', facts: { creature: { name: 'Orc' } } } })).json();
+    assert.ok(tried.notes.some((n) => /would ask the AI: Describe how Orc falls/.test(n.text)), JSON.stringify(tried));
+    assert.equal(asked.length, 1);
+    // The 31st in an hour is skipped (AI_PER_HOUR 30), and says why.
+    let last;
+    for (let i = 0; i < 30; i++) last = t.modules.emit(t.campaign.id, 'creature.down', { creature: { name: `Orc ${i}` } });
+    assert.equal(asked.length, 30);
+    assert.match(last.problems.join(), /too often this hour/);
+    assert.ok(t.config.llm.tasks.modules_play.label);
   } finally {
     await t.cleanup();
   }

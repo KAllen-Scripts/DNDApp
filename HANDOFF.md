@@ -24,7 +24,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 **Most recent work** (2026-10-28 to 2026-11-16, see the change log): the character sheet redesigned (one layout with a header and tabs, Play/Edit, conditions, a Spend list; a step-by-step builder where everything can be undone); a code review and tidy-up (dead code out, big files split, one list of shared modules); docs compacted and split; pick who to log in as on the example data; code in feature folders; Discord recording; the DM's own effects and NPC spells; spells that aren't attacks; casting from the sheet spends slots; the Bestiary; Items and Merchants moved into the wiki; level up; a shorter sheet; Ask's faster model (`MODEL_QA_FAST`).
 
-**Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **41**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **1,027 tests** (server 410, shared 261, web 356; all pass 2026-11-30, after campaign modules stage 5). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
+**Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **42**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **1,027 tests** (server 410, shared 261, web 356; all pass 2026-11-30, after campaign modules stage 5). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
 
 **Live:** https://thepartyledger.fyi when the server runs on the owner's PC (Cloudflare Tunnel `thepartyledger` → `127.0.0.1:4400`, `cloudflared` as a Windows service, https forced). Merged PRs aren't live until his checkout is pulled and restarted (`npm run restart`); the permission check in a Remote Control session blocks that unless he says so in words. On 2026-10-28 `.env` had `DATA_SET=example` (the live server ran on the example data); take it out to go back to the real data. `API_key` in the repo root holds the Cloudflare token (git-ignored; never print or commit it). The in-app guide is ⚙ → About the app (`page/about-guide.js`; every feature PR updates it).
 
@@ -181,6 +181,9 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-11-30: Campaign modules stage 6: more moments, the AI in play
+- `token.arrived` (links, places, leaving, the party panel's Bring here, journeys ending), `map.brought`, `time.passed`, `day.started`; cantrips from the sheet (`POST /sheet/spells/cantrip`, a Cast button on every cantrip); the `ask_ai` action (`modules/play.js`, task `modules_play`, 30 a campaign an hour). Catalogue 27 (crit narrator, rations). `PIPELINE_VERSION` 42.
 
 ### 2026-11-30: Campaign modules stage 5: what wasn't built
 - New moments: `check.before`/`check.made` (checks and saves rolled from the sheet: advantage, disadvantage, `add_to_roll`), `spell.cast` (sheet Cast and spells on the map), `token.moved` (feet moved; conditions and hit points), `sheet` (`sheet_bonus` to AC, speed, saves, hp max, spell DC…, worked out with the sheet via `shared/module-sheet.js`; the rules ride on the settings as `sheet_rules`, never saved).

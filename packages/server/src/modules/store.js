@@ -20,6 +20,8 @@ const MAX_ACTIONS_PER_EVENT = 40;
 const MAX_DEPTH = 3;
 /** How long a module's script may run, each time. */
 export const SCRIPT_MS = 50;
+/** How many times an hour a campaign's modules may ask the AI (ask_ai). */
+export const AI_PER_HOUR = 30;
 
 /** A module as stored: the checked module plus who made it, from what words, its version and whether it's on. */
 export function normalizeStoredModule(x = {}) {
@@ -145,9 +147,21 @@ export function createModules({ db, archive, store, rolls, off = false, random =
   };
   store.sheetRules = sheetRules;
 
+  // ask_ai: at most AI_PER_HOUR answers a campaign an hour, so a busy rule can't run up the bill.
+  const aiCalls = new Map();
+  const aiAllowed = (cid) => {
+    const now = Date.now();
+    const recent = (aiCalls.get(cid) ?? []).filter((t) => now - t < 3_600_000);
+    if (recent.length >= AI_PER_HOUR) { aiCalls.set(cid, recent); return false; }
+    aiCalls.set(cid, [...recent, now]);
+    return true;
+  };
+
   const modules = {
     events,
     sheetRules,
+    /** Set by context.js (modules/play.js): (cid, { prompt, module, event, facts, userId }) → the AI's words. */
+    askAi: null,
     /** The host switched every module off (MODULES=off): nothing runs, except a DM trying one. */
     off,
 
@@ -345,6 +359,17 @@ export function createModules({ db, archive, store, rolls, off = false, random =
               case 'message':
                 say(a.text, a.to, who ?? firstCreature(event, fx), tag);
                 break;
+              case 'ask_ai': {
+                // The AI answers a few seconds later, as a message; a campaign gets a few an hour (aiAllowed).
+                const whom = who ?? firstCreature(event, fx);
+                if (opts.dry || !modules.askAi) { out.notes.push({ ...tag, text: `(would ask the AI: ${a.prompt})`, to: a.to }); break; }
+                if (!aiAllowed(cid)) { out.problems.push(`${m.module.name}: the AI was asked too often this hour; skipped.`); break; }
+                const said = say;
+                modules.askAi(cid, { prompt: a.prompt, module: m.module, event, facts: fx, userId: opts.by ?? null })
+                  .then((text) => { if (text) said(text, a.to, whom, tag); })
+                  .catch((err) => events.emit('message', { campaign_id: cid, module: m.module.name, text: `The AI couldn't answer: ${err.message}`, to: 'dm', user_id: null }));
+                break;
+              }
               case 'roll': {
                 const r = rollFor(a.dice, a.label || m.module.name, a.to, who ?? firstCreature(event, fx));
                 say(`${a.label || 'Rolled'}: ${r.total}`, a.to, who ?? firstCreature(event, fx), tag, { quiet: true });

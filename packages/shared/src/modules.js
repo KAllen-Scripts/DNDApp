@@ -43,6 +43,10 @@ export const EVENTS = {
   'spell.cast': { label: 'A spell is cast (from the sheet or on the map)', who: ['creature'], facts: ['creature', 'spell', 'map'] },
   'token.moved': { label: 'A creature moves on a map', who: ['creature'], facts: ['creature', 'move', 'map'] },
   sheet: { label: 'While a character’s sheet is worked out (its numbers: AC, speed, saves…)', who: [], facts: ['character'] },
+  'token.arrived': { label: 'A creature arrives on another map (through a door or link, into or out of a place, brought by the party panel) or at the end of a journey', who: ['creature'], facts: ['creature', 'arrival', 'map'] },
+  'map.brought': { label: 'The DM brings the players to a map', who: [], facts: ['map'] },
+  'time.passed': { label: 'The DM moves the in-game clock forward', who: [], facts: ['clock'] },
+  'day.started': { label: 'A new day dawns on the in-game clock, once for each character', who: ['creature'], facts: ['creature', 'clock'] },
 };
 
 /** What each group of facts holds, for the DM and the module builder. */
@@ -61,6 +65,8 @@ export const FACTS = {
   spell: 'name, level (the slot it used; 0 for a cantrip), cantrip, school, concentration, ritual, from (sheet or map)',
   move: 'feet (how far this move went), in_combat, from and to ({ x, y } on the map)',
   character: 'at sheet: name, level, classes (a list, e.g. ["fighter", "wizard"]), class_levels ({ "fighter": 3 }), race, conditions, armored (wearing armour), shield; no fields or scripts here',
+  arrival: 'how (link, place, leave, party or journey), from_map (the map’s name it came from)',
+  clock: 'minutes_passed, day (from 1), hour, minute, dawn (a dawn passed), days_passed',
   settings: 'this module’s settings, by key',
   campaign: 'this module’s campaign-wide fields, by key',
 };
@@ -79,13 +85,14 @@ export const ACTIONS = {
   crit_on: { label: 'Critical hit on this natural roll or higher', on: ['attack.before'], params: { at: 'number' } },
   cancel: { label: 'Stop it happening (with a reason)', on: ['attack.before'], params: { reason: 'text' } },
   message: { label: 'Tell someone something', on: null, params: { text: 'text', to: 'audience' } },
+  ask_ai: { label: 'Ask the AI to say something fitting (a few seconds later; a few times an hour at most)', on: null, params: { prompt: 'text', to: 'audience', who: 'who' } },
   roll: { label: 'Roll some dice and say what came up', on: null, params: { dice: 'dice', label: 'text', to: 'audience' } },
   roll_table: { label: 'Roll on one of the module’s tables', on: null, params: { table: 'table', who: 'who', to: 'audience' } },
   set_field: { label: 'Set one of the module’s fields', on: null, params: { field: 'field', who: 'who', value: 'any' } },
   add_field: { label: 'Add to (or take from) a number field', on: null, params: { field: 'field', who: 'who', amount: 'number or dice' } },
-  add_condition: { label: 'Give a condition', on: ['attack.after', 'creature.down', 'turn.start', 'token.moved'], params: { who: 'who', condition: 'condition' } },
-  remove_condition: { label: 'Take a condition off', on: ['attack.after', 'creature.down', 'turn.start', 'token.moved'], params: { who: 'who', condition: 'condition' } },
-  change_hp: { label: 'Change hit points (damage, or healing with heal: true)', on: ['attack.after', 'turn.start', 'token.moved'], params: { who: 'who', amount: 'number or dice', heal: 'yes/no' } },
+  add_condition: { label: 'Give a condition', on: ['attack.after', 'creature.down', 'turn.start', 'token.moved', 'token.arrived'], params: { who: 'who', condition: 'condition' } },
+  remove_condition: { label: 'Take a condition off', on: ['attack.after', 'creature.down', 'turn.start', 'token.moved', 'token.arrived'], params: { who: 'who', condition: 'condition' } },
+  change_hp: { label: 'Change hit points (damage, or healing with heal: true)', on: ['attack.after', 'turn.start', 'token.moved', 'token.arrived'], params: { who: 'who', amount: 'number or dice', heal: 'yes/no' } },
   sheet_bonus: { label: 'Add to one of a character’s numbers on their sheet', on: ['sheet'], params: { stat: 'one of SHEET_STATS', amount: 'number', reason: 'text' } },
   script: { label: 'Run a short script that returns more actions (not at sheet)', on: null, params: { code: 'javascript' } },
 };
@@ -229,6 +236,9 @@ function checkAction(a, where, event, mod, problems) {
         if (!(n >= 2 && n <= 20)) problems.push(`${where}.at: a natural roll from 2 to 20.`);
         return { crit_on: { at: Math.max(2, Math.min(20, n || 20)) } };
       }
+      case 'ask_ai':
+        if (!text(p.prompt)) problems.push(`${where}.prompt: what to ask the AI for.`);
+        return { ask_ai: { prompt: text(p.prompt, 600), to: to(p.to), ...(p.who && { who: who(p.who) }) } };
       case 'message':
         if (!text(p.text)) problems.push(`${where}.text: what to say.`);
         return { message: { text: text(p.text, 500), to: to(p.to) } };
@@ -530,7 +540,7 @@ export function runModule(mod, event, ctx) {
 function fill(a, facts, rule, mod) {
   const [kind] = Object.keys(a);
   const p = { ...a[kind] };
-  for (const k of ['text', 'reason', 'label']) if (typeof p[k] === 'string') p[k] = fillIn(p[k], facts);
+  for (const k of ['text', 'reason', 'label', 'prompt']) if (typeof p[k] === 'string') p[k] = fillIn(p[k], facts);
   return { kind, ...p, rule, module: mod.key };
 }
 

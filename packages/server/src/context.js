@@ -29,6 +29,7 @@ import { createMerchants } from './items/merchants.js';
 import { createMapAssets } from './maps/assets.js';
 import { createMapStamps } from './maps/stamps.js';
 import { createModules } from './modules/store.js';
+import { createModuleAi } from './modules/play.js';
 import { createModuleBuilder } from './modules/builder.js';
 import { createPipeline } from './pipeline/ingest.js';
 import { createJobs } from './jobs.js';
@@ -100,6 +101,7 @@ export async function createContext({ config = defaultConfig, paths = defaultPat
   const rolls = createRolls({ db });
   const modules = createModules({ db, archive, store, rolls, off: !!config.modules?.off });
   const moduleBuilder = createModuleBuilder({ llm, modules });
+  modules.askAi = createModuleAi({ llm });
   // What happened on the maps and what campaign modules said at the table, in order, for the archivist.
   const sessionEvents = (cid, date) => {
     const hour = config.notes.rolloverHour;

@@ -18,13 +18,46 @@ import { mapCrop } from '../wiki/pictures.js';
 import { isPdf, renderPdfPage } from '../maps/pdf.js';
 import { onTheWay, planJourney } from '../maps/travel.js';
 import { taskSetting } from '../llm/settings.js';
+import { characterFacts, mapFacts, sheetsFor, tokenFacts } from '../modules/facts.js';
+import { applyToMap } from '../modules/apply.js';
+
+/** The clock as campaign modules see it (time.passed, day.started): before and after, in minutes since day 1 began. */
+export function clockFacts(before, after) {
+  const day = (m) => Math.floor(m / 1440);
+  return {
+    minutes_passed: after - before,
+    day: day(after) + 1,
+    hour: Math.floor((after % 1440) / 60),
+    minute: after % 60,
+    days_passed: day(after) - day(before),
+    dawn: passedDawn(before, after),
+  };
+}
 import { isUvtt, readUvtt, toUvtt, uvttImage, uvttContents } from '../maps/uvtt.js';
 
 /** A light's radii in the map's unit (lights, and a token's own light). */
 export const RADII = { bright: z.number().min(0).max(10_000), dim: z.number().min(0).max(10_000) };
 
 export function registerMaps(app, r) {
-  const { access, auth, config, db, kb, mapReader, maps, merchants, openLiveStream, publicMessage, sheets, store, upload, wiki } = r;
+  const { access, auth, config, db, kb, mapReader, maps, merchants, modules, openLiveStream, publicMessage, sheets, store, upload, wiki } = r;
+
+  /**
+   * Campaign modules hear creatures arriving (token.arrived): `how` link, place, leave, party or journey. A
+   * condition or hit points they give go on the map. Returns whether any module heard it.
+   */
+  function arrivedModules(cid, mapId, tokenIds, arrival, by) {
+    if (!modules?.listens(cid, 'token.arrived') || !tokenIds.length) return false;
+    const now = maps.get(cid, mapId);
+    const sheetOf = sheetsFor({ sheets, store }, cid);
+    for (const id of tokenIds) {
+      const tok = now.tokens.find((x) => x.id === id);
+      if (!tok) continue;
+      const fx = { creature: tokenFacts(now, tok, { sheetOf }), arrival, map: mapFacts(now) };
+      const res = modules.emit(cid, 'token.arrived', fx, { by });
+      applyToMap({ maps, cid, mapId, actions: res.actions, fx, by });
+    }
+    return true;
+  }
 
   // ---------- maps (the DM imports them; players see shown maps and move their own token) ----------
 
@@ -38,7 +71,7 @@ export function registerMaps(app, r) {
    * `apply`: changes to the leader on the way (the DM's Add token). Returns the map they arrived on
    * and the leader's id there.
    */
-  function moveGroup(cid, from, leaderId, target, at, { by, apply = {} }) {
+  function moveGroup(cid, from, leaderId, target, at, { by, apply = {}, how = 'link' }) {
     const group = followGroup(from.tokens, leaderId);
     const moving = new Set(group.map((t) => t.id));
     if (target.tokens.filter((t) => !moving.has(t.id)).length + group.length > MAX_TOKENS) throw new BadRequestError(`${target.name} is full.`);
@@ -59,7 +92,8 @@ export function registerMaps(app, r) {
       });
     }, { by, reason: `arrived from ${from.id}` });
     for (const user of characters) clearCharacter(cid, user, [from.id, target.id], by);
-    return { arrived, id: ids.get(leaderId) };
+    const heard = arrivedModules(cid, target.id, group.map((t) => ids.get(t.id)), { how, from_map: from.name }, by);
+    return { arrived: heard ? maps.get(cid, target.id) : arrived, id: ids.get(leaderId) };
   }
 
 
@@ -79,6 +113,7 @@ export function registerMaps(app, r) {
       ({ until: now, notes } = way);
     }
     const settings = store.setSettings(cid, { clock: now });
+    const ended = [];
     for (const map of maps.list(cid)) {
       if (!map.tokens.some((t) => t.journey)) continue;
       maps.change(cid, map.id, (m) => {
@@ -86,11 +121,12 @@ export function registerMaps(app, r) {
           if (!t.journey) continue;
           const at = journeyAt(t.journey, now);
           Object.assign(t, snapToken(m, t, at.x, at.y));
-          if (at.done) t.journey = null;
+          if (at.done) { t.journey = null; ended.push({ map: m.id, name: m.name, id: t.id }); }
           else t.journey.noted = Math.max(t.journey.noted, Math.min(now, t.journey.arrives));
         }
       }, { by, reason: 'clock' });
     }
+    for (const e of ended) arrivedModules(cid, e.map, [e.id], { how: 'journey', from_map: e.name }, by);
     for (const m of merchants?.clockMoved(cid, now) ?? []) notes.push({ kind: 'restock', at: now, text: `${m.name} restocked.` });
     // Dawn came: summons that last until the next dawn (2024 Bag of Tricks) go from their sheets, and so from the maps.
     if (passedDawn(before.clock, settings.clock)) {
@@ -102,6 +138,15 @@ export function registerMaps(app, r) {
         if (!gone.length) continue;
         sheets.save(cid, user_id, sheet, { by, reason: `dawn: ${gone.join(', ')} vanished` });
         notes.push({ kind: 'dawn', at: now, text: `Dawn: ${gone.join(', ')} vanished (${current.sheet.name || 'a player'}'s).` });
+      }
+    }
+    // Campaign modules hear the clock going forward (time.passed), and each dawn once for each character (day.started).
+    if (modules && settings.clock > before.clock) {
+      const clock = clockFacts(before.clock, settings.clock);
+      for (const n of modules.emit(cid, 'time.passed', { clock }, { by }).notes) if (n.to !== 'owner') notes.push({ kind: 'module', at: now, text: `${n.name}: ${n.text}` });
+      if (clock.dawn) {
+        const players = db.prepare("SELECT user_id FROM memberships WHERE campaign_id = ? AND role = 'player'").all(cid);
+        for (const { user_id } of players) modules.emit(cid, 'day.started', { creature: characterFacts({ sheets, store }, cid, user_id), clock }, { by });
       }
     }
     return { clock: settings.clock, notes };
@@ -629,6 +674,7 @@ export function registerMaps(app, r) {
       m.shown = true;
       m.brought_at = new Date().toISOString();
     }, { by: request.user.id, reason: 'players brought here' });
+    if (modules) modules.emit(a.cid, 'map.brought', { map: mapFacts(saved) }, { by: request.user.id });
     return maps.view(saved, a);
   });
 
@@ -809,7 +855,7 @@ export function registerMaps(app, r) {
     const target = maps.get(a.cid, place.to);
     if (target.removed || (!dm && !shownTo(target, a.userId))) throw new NotFoundError('No such map');
     const way = target.links.find((l) => l.to === map.id);
-    const { arrived, id } = moveGroup(a.cid, map, token.id, target, way ?? null, { by: request.user.id });
+    const { arrived, id } = moveGroup(a.cid, map, token.id, target, way ?? null, { by: request.user.id, how: 'place' });
     return { map: maps.view(arrived, a), token: id };
   });
 
@@ -833,7 +879,7 @@ export function registerMaps(app, r) {
       const ways = view.links.filter((l) => l.to === up.map.id);
       if (ways.length && !ways.some((l) => nearLink(map, l, token.x, token.y))) throw new BadRequestError(`Move ${token.name} to the way out first.`);
     }
-    const { arrived, id } = moveGroup(a.cid, map, token.id, up.map, up.place, { by: request.user.id });
+    const { arrived, id } = moveGroup(a.cid, map, token.id, up.map, up.place, { by: request.user.id, how: 'leave' });
     return { map: maps.view(arrived, a), token: id };
   });
 

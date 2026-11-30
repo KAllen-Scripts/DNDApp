@@ -21,7 +21,7 @@ const num = (v, d) => (v === undefined || v === '' ? d : Number(v));
  * Bump this whenever chunking, prompts, schemas or the memory design change.
  * Every generated output is tagged with it so we know which approach made it.
  */
-export const PIPELINE_VERSION = 41;
+export const PIPELINE_VERSION = 42;
 
 const DATA_SET = env.DATA_SET === 'example' ? 'example' : 'real';
 
@@ -106,6 +106,7 @@ export const config = {
       // The DM's wiki: making a list from the DM's words ("hostile NPCs in Millbrook").
       // Campaign modules: the module builder, writing a module from the DM's words (and trying its examples).
       modules: { label: 'Module builder', about: 'Writing a campaign module (a house rule) from the DM\'s words.', model: env.MODEL_MODULES || DEFAULT_MODEL, effort: env.EFFORT_MODULES || 'medium' },
+      modules_play: { label: 'Modules in play', about: 'A campaign module asking the AI for a few words at the table (ask_ai: a narrated crit, an NPC\'s reaction).', model: env.MODEL_MODULES_PLAY || QA_FAST_MODEL || DEFAULT_MODEL, effort: env.EFFORT_MODULES_PLAY || 'low' },
       wiki_list: { label: 'Wiki: make a list', about: 'Making a list of pages from the DM\'s words.', model: QA_MODEL, effort: env.EFFORT_QA_QUICK || 'low' },
     },
     // API provider only: re-run refused requests on Anthropic's recommended fallback model.

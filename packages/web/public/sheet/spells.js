@@ -313,7 +313,8 @@ export function spellRollButtons(spell, { where = '' } = {}) {
   const draw = () => {
     wrap.replaceChildren();
     const leveled = spell.level >= 1;
-    if (!spell.attack && !spell.damage.trim() && !leveled) return;
+    // A cantrip with no roll still has Cast (so the campaign's modules hear it).
+    if (!spell.attack && !spell.damage.trim() && !leveled && !spell.name.trim()) return;
     slot = leveled ? h('select', { 'aria-label': `${spell.name} slot level${at_}`, title: 'Cast with a slot of this level', onclick: (e) => e.stopPropagation() }) : null;
     const rolls = () => spellPlan(state, spell, slot ? Number(slot.value) : spell.level, `spell:${spell.id}`);
     const at = () => (slot && Number(slot.value) > spell.level ? ` at ${ORDINALS[slot.value]} level` : '');
@@ -349,8 +350,8 @@ export function spellRollButtons(spell, { where = '' } = {}) {
         const dc = r.kind === 'save' ? ` (DC ${r.dc}${r.save ? ` ${cap(r.save)}` : ''} save)` : '';
         roll(r.damage, { label: `${spell.name}: ${heal ? 'healing' : 'damage'}${at()}${dc}${withExtras(r)}` });
       } }, heal ? 'Heal' : 'Dmg'));
-    } else if (leveled && spell.attack !== 'attack') {
-      wrap.append(h('button', { type: 'button', class: 'small cast-spell', title: 'Cast it: spends the slot', 'aria-label': `Cast ${spell.name}${at_}`, onclick: async (e) => {
+    } else if (spell.attack !== 'attack') {
+      wrap.append(h('button', { type: 'button', class: 'small cast-spell', title: leveled ? 'Cast it: spends the slot' : 'Cast it', 'aria-label': `Cast ${spell.name}${at_}`, onclick: async (e) => {
         stop(e);
         if (await cast()) status(`Cast ${spell.name}${at()}.`);
       } }, 'Cast'));
@@ -368,7 +369,11 @@ export function spellRollButtons(spell, { where = '' } = {}) {
  * Cantrips need nothing. Returns false when the player stops.
  */
 async function castSpell(spell, slot) {
-  if (!(spell.level >= 1)) return true;
+  if (!(spell.level >= 1)) {
+    // A cantrip spends nothing; the server only tells the campaign's modules (spell.cast). Not waited for.
+    if (spell.id) state.guarded(() => api('POST', `${base()}/sheet/spells/cantrip`, { id: spell.id })).catch(() => {});
+    return true;
+  }
   await flush();
   try {
     const res = await state.guarded(() => api('POST', `${base()}/sheet/spells/cast`, { id: spell.id, ...(slot && { slot }) }));
