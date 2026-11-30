@@ -104,6 +104,8 @@ export const config = {
       // The DM's wiki: the AI as a writing partner on the DM's button (Draft from the records, Expand, Tidy, Make up).
       wiki_draft: { label: 'Wiki: writing help', about: 'Draft, Expand, Tidy and Make up on the DM\'s button.', model: env.MODEL_WIKI_DRAFT || env.MODEL_WIKI || DEFAULT_MODEL, effort: env.EFFORT_WIKI_DRAFT || 'medium' },
       // The DM's wiki: making a list from the DM's words ("hostile NPCs in Millbrook").
+      // Campaign modules: the module builder, writing a module from the DM's words (and trying its examples).
+      modules: { label: 'Module builder', about: 'Writing a campaign module (a house rule) from the DM\'s words.', model: env.MODEL_MODULES || DEFAULT_MODEL, effort: env.EFFORT_MODULES || 'medium' },
       wiki_list: { label: 'Wiki: make a list', about: 'Making a list of pages from the DM\'s words.', model: QA_MODEL, effort: env.EFFORT_QA_QUICK || 'low' },
     },
     // API provider only: re-run refused requests on Anthropic's recommended fallback model.

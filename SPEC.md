@@ -384,6 +384,7 @@ data/archive/
     modules/<id>/changes.jsonl        append-only: the whole campaign module after each change (its versions)
     module_data/<id>/changes.jsonl    append-only: that module's fields' values after each change
     module-messages.jsonl             append-only: what campaign modules said to the table or a player (for the archivist)
+    module-requests.jsonl             append-only: what the module builder couldn't do (for the owner's admin screen)
     rests.jsonl                       append-only: each rest the DM called
     sessions/0001/transcript.txt      read-only, sha256 in meta.json
     outputs/v<PIPELINE_VERSION>/<timestamp>-<run>/report.json, journal.json, knowledge_base.json, questions.json
@@ -536,7 +537,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 - [x] The AI keeps the wiki up to date: proposals after every archivist run (new pages, changed sections, reveals) that the DM approves, edits or rejects (§6.11).
 - [x] The DM's wiki, stage 1: pages the DM writes, with who each part is available to, links, history, View as; Ask reads it (all for the DM, only what's available for a player) (§6.11).
 - [x] Review sheet: is a character sheet valid for its level, classes and race? Rules checks, then the AI against the books and, for what they don't cover, the web (§6.4).
-- [x] Campaign modules (owner, 2026-11-30): the DM's house rules as data (when, if, do), switched on per campaign: the rules engine, versions, fields, tables, buttons, scripts, hooks in attacks, turns, rests and rolls, an 11-module catalogue; the DM's Modules screen (⚙ → Modules), players' House rules and a House rules box on the sheet; Ask knows the ones switched on (§6.13). The module builder AI is next.
+- [x] Campaign modules (owner, 2026-11-30): the DM's house rules as data (when, if, do), switched on per campaign: the rules engine, versions, fields, tables, buttons, scripts, hooks in attacks, turns, rests and rolls, an 11-module catalogue; the DM's Modules screen (⚙ → Modules), players' House rules and a House rules box on the sheet; Ask knows the ones switched on; the archivist hears what they say; the **module builder**: the DM describes a module in words and the AI writes it, tried on examples, what it can't do noted for the owner (§6.13).
 
 ### 6.2 Next
 

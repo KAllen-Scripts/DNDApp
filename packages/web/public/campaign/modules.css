@@ -26,9 +26,21 @@
 .module-log { margin: 0; padding-left: 1.2rem; font-size: 0.9rem; display: flex; flex-direction: column; gap: 0.2rem; }
 .module-card button.danger { color: var(--error); }
 
+/* The module builder (Ask the AI). */
+.module-ask { width: 100%; }
+.module-reply { margin: 0; }
+.module-examples { display: flex; flex-direction: column; gap: 0.3rem; }
+.module-examples h4 { margin: 0.3rem 0 0; font-size: 0.95rem; }
+.module-example p { margin: 0; }
+pre.module-json { white-space: pre-wrap; max-height: 16rem; overflow: auto; }
+
 /* The sheet's House rules box (sheet/modules.js). */
 .d-house-rules .house-rule { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.5rem; }
 .d-house-rules h4 { margin: 0; font-size: 0.95rem; }
 .d-house-rules .house-field { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
 .d-house-rules .house-field input[type="number"] { width: 4.5rem; }
 .d-house-rules .house-buttons { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+
+/* The admin's Module requests (admin/admin.js). */
+.module-requests { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.module-requests p { margin: 0; }

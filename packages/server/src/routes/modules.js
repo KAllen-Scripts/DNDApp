@@ -12,10 +12,24 @@ import { CATALOGUE, catalogueEntry } from '@dndapp/shared/module-catalogue.js';
 import { characterFacts } from '../modules/facts.js';
 
 export function registerModules(app, r) {
-  const { access, db, modules, sheets, store } = r;
+  const { access, archive, db, moduleBuilder, modules, requireAdmin, sheets, store } = r;
   if (!modules) return;
 
   const base = '/campaigns/:cid/modules';
+
+  /**
+   * What the module builder couldn't do, in every campaign, newest first (admin): the features DMs asked for that
+   * the modules can't do yet, for the app's owner. { requests: [{ campaign_id, campaign, at, by, asked, request }] }.
+   */
+  app.get('/admin/module-requests', async (request) => {
+    requireAdmin(request);
+    const names = new Map(db.prepare('SELECT id, name FROM users').all().map((u) => [u.id, u.name]));
+    const out = [];
+    for (const c of db.prepare('SELECT id, name, slug FROM campaigns').all()) {
+      for (const e of archive.readModuleRequests(c.slug)) out.push({ campaign_id: c.id, campaign: c.name, ...e, by_name: names.get(e.by) ?? null });
+    }
+    return { requests: out.sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, 200) };
+  });
   const players = (cid) => db.prepare("SELECT m.user_id, m.character_name, u.name FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? AND m.role = 'player' AND u.revoked_at IS NULL ORDER BY u.name COLLATE NOCASE").all(cid);
   const characterName = (cid, uid) => {
     const { sheet } = sheets.get(cid, uid);
@@ -92,6 +106,21 @@ export function registerModules(app, r) {
     const a = access(request, { dm: true });
     const body = z.object({ module: z.record(z.string(), z.any()), event: z.enum(Object.keys(EVENTS)), facts: z.record(z.string(), z.any()).default({}), button: z.string().max(40).optional() }).parse(request.body ?? {});
     return tryModule(a.cid, body);
+  });
+
+  /**
+   * The module builder (DM): { asked, module_id? (the module to change) } → { reply, module, lines, problems,
+   * feature_request, examples }. Nothing is saved: the DM adds it, or saves it as the module's new version. What
+   * it couldn't do is kept for the app's owner.
+   */
+  app.post(`${base}/build`, async (request) => {
+    const a = access(request, { dm: true });
+    if (!moduleBuilder) throw new BadRequestError('The module builder isn\'t available.');
+    const body = z.object({ asked: z.string().trim().min(3).max(2000), module_id: z.string().max(20).optional() }).parse(request.body ?? {});
+    const current = body.module_id ? modules.get(a.cid, body.module_id).module : null;
+    const res = await moduleBuilder.build(a.cid, { asked: body.asked, current, userId: request.user.id });
+    if (res.feature_request) archive.appendModuleRequest(store.getCampaign(a.cid).slug, { at: new Date().toISOString(), by: request.user.id, asked: body.asked, request: res.feature_request });
+    return res;
   });
 
   /** Undo a field change from the log (DM): the field goes back, if nothing changed it since. */

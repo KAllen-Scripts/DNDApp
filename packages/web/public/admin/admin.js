@@ -94,9 +94,35 @@ const dot = (id) => h('span', { class: 'camp camp-dot', style: campStyle(id), 'a
 
 // ---------- forms that are always there ----------
 
+/**
+ * What DMs asked the module builder for that campaign modules can't do yet (SPEC §6.13): the features to add to
+ * the app, newest first.
+ */
+async function openRequests() {
+  const dialog = $('#module-requests-dialog');
+  const body = h('div', { class: 'requests-body' }, h('p', { class: 'muted small' }, 'Loading…'));
+  dialog.replaceChildren(h('div', { class: 'usage-inner' },
+    h('h2', {}, 'Module requests'),
+    h('p', { class: 'muted small' }, 'When a DM asks the module builder for something campaign modules can’t do yet, it’s noted here: features to add to the app.'),
+    body,
+    h('div', { class: 'map-dialog-actions' }, h('span', { class: 'spacer' }), h('button', { type: 'button', class: 'primary', onclick: () => dialog.close() }, 'Done'))));
+  if (!dialog.open) dialog.showModal();
+  try {
+    const { requests } = await guarded(() => api('GET', '/admin/module-requests'));
+    body.replaceChildren(requests.length
+      ? h('ol', { class: 'module-requests' }, requests.map((r) => h('li', {},
+        h('p', {}, r.request),
+        h('p', { class: 'muted small' }, `${r.campaign}${r.by_name ? `, ${r.by_name}` : ''}, ${new Date(r.at).toLocaleString()}: “${r.asked}”`))))
+      : h('p', { class: 'muted' }, 'None yet.'));
+  } catch (err) {
+    body.replaceChildren(h('p', { class: 'error' }, `Couldn’t load them: ${err.message}`));
+  }
+}
+
 function wire() {
   // The Claude plan's limits and every campaign's AI this month (page/usage.js).
   $('#admin-usage-open').addEventListener('click', () => openUsage({ campaigns: campaigns.map((c) => ({ id: c.id, name: c.name })) }));
+  $('#admin-requests-open').addEventListener('click', () => openRequests());
   $('#add-user-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const form = e.target;

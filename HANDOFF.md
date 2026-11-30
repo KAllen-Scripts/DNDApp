@@ -36,6 +36,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 ## Next steps
 
+0. **Campaign modules** (2026-11-30, stages 1 to 4 built; docs/spec/modules.md): Kenny to try them after a restart (docs/vscode-checks.md: the catalogue in play, the module builder with the real AI). Not built: badges on tokens; events the engine lacks (a spell being cast, a skill check, moving, the sheet's own numbers): the admin's Module requests will say which ones DMs want.
 1. **The map's look** (2026-11-28): Kenny to try it on his phone (docs/vscode-checks.md): blend modes and blurred canvases are the risk there; Plain in the Look dialog turns them off. Not built from the research: a lit-area falloff past walls (light bleeding round corners), weather, animated water.
 2. **Sheet redesign follow-ups** (2026-11-16): the old point-buy toggle and background notice still sit on the sheet beside the builder's versions; under 2024 rules the builder's spell lists add the 2024 PHB's spells from Claude's knowledge (check which classes get them against the PDF on Kenny's PC). Kenny to try the new sheet and builder on his phone (docs/vscode-checks.md).
 3. **The owner tries what's built** ([docs/vscode-checks.md](docs/vscode-checks.md)), most urgently: Discord recording (make the bot, paste its key on the campaign's Sessions tab, then pick the speech-to-text engine by speed on his card: `local` on CPU is likely hours for a 4-hour session, `whisper-cpp`'s NVIDIA build minutes; watch for gaps when someone joins or leaves, discord.js issue #11441); feeding the example transcripts in (`example/transcripts/README.md`, `example/ask-checks.md`); Ask's timings with the faster model (send the `Ask answered` log lines; tune `qa/route.js` from the log's `why`); the wiki's AI on his campaign (tune `src/wiki/ai.js`, bump `PIPELINE_VERSION`); thorough archiving with the real AI (raise `ARCHIVIST_MAX_TOOL_CALLS` if a run hits 500; a rebuild re-archives past sessions).
@@ -180,6 +181,9 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-11-30: Campaign modules, stage 4 (the module builder)
+- The DM's **Ask the AI** (and **Change with the AI** on a module): one structured call (`modules/builder.js`, task `modules` with a label for the admin's per-campaign AI settings, campaignId passed) writes the module from the DM's words; the checker checks it (one retry with the problems), its worked examples run dry, and what it couldn't do goes to `module-requests.jsonl` and the admin's **Module requests**. Nothing is saved until the DM adds it. Tests: fake AI only (server and web `modules.test.js`); the real AI is a docs/vscode-checks.md line.
 
 ### 2026-11-30: Campaign modules, stage 3 (more modules, undo, the archivist)
 - 7 more catalogue modules (18 in all), Undo on a field change in the DM's log, and what modules say at the table archived (`module-messages.jsonl`) and given to the archivist among the map events (`context.js` `sessionEvents`). Token badges not built. Tests: server test/modules.test.js (14), web test/modules.test.js.
