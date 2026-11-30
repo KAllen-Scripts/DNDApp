@@ -1,0 +1,34 @@
+/* Campaign modules (campaign/modules.js): ⚙ → Modules (the DM) or House rules (players). */
+.modules-inner { display: flex; flex-direction: column; gap: 0.6rem; min-width: min(40rem, 100%); max-width: 48rem; }
+.modules-inner h2 { margin: 0; }
+.modules-tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+.modules-tabs [aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+.modules-body { display: flex; flex-direction: column; gap: 0.6rem; }
+.modules-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.module-card { border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.5rem 0.7rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.module-card.on { border-color: var(--accent); }
+.module-card.paused { border-color: var(--error); }
+.module-card h3 { margin: 0; font-size: 1rem; }
+.module-card p { margin: 0; }
+.module-head { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.module-switch { display: flex; align-items: center; gap: 0.4rem; }
+.module-name { font-weight: 600; }
+.modules-lines { margin: 0.3rem 0 0; padding-left: 1.2rem; font-size: 0.9rem; }
+.module-form { display: flex; flex-direction: column; gap: 0.4rem; }
+.module-setting { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.module-json { width: 100%; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+.module-problems ul { margin: 0; padding-left: 1.2rem; }
+.module-versions { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.module-fields { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.module-fields th, .module-fields td { text-align: left; padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--border); }
+.module-fields input[type="number"] { width: 4.5rem; }
+.module-number { display: inline-flex; align-items: center; gap: 0.3rem; }
+.module-log { margin: 0; padding-left: 1.2rem; font-size: 0.9rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.module-card button.danger { color: var(--error); }
+
+/* The sheet's House rules box (sheet/modules.js). */
+.d-house-rules .house-rule { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.5rem; }
+.d-house-rules h4 { margin: 0; font-size: 0.95rem; }
+.d-house-rules .house-field { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.d-house-rules .house-field input[type="number"] { width: 4.5rem; }
+.d-house-rules .house-buttons { display: flex; flex-wrap: wrap; gap: 0.3rem; }

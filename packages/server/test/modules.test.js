@@ -10,6 +10,7 @@ import { createContext } from '../src/context.js';
 import { checkModule, evaluate, runModule, fillIn, describeModule } from '@dndapp/shared/modules.js';
 import { CATALOGUE, catalogueEntry } from '@dndapp/shared/module-catalogue.js';
 import { runScript } from '../src/modules/store.js';
+import { houseRules } from '../src/qa/agent.js';
 
 const readOut = { readable: true, kind: 'battle', name: 'Cave', description: '', grid: { visible: true, columns: 20, rows: 14 }, scale: { distance: null, unit: null, per: null }, notes: '' };
 
@@ -324,5 +325,49 @@ test('trying a module keeps nothing and sends nothing', async () => {
     assert.deepEqual((await t.request('GET', `${mods}/log`)).json().log, []);
   } finally {
     await t.cleanup();
+  }
+});
+
+test('Ask knows the switched-on house rules; the DM pauses every module at once; the host can switch them all off', async () => {
+  const llm = createFakeLLM({ qaScript: [[{ answer: 'Yes, flanking gives advantage here.' }]] });
+  const t = await setup({ llm });
+  try {
+    const mods = `/campaigns/${t.campaign.id}/modules`;
+    const flank = (await t.request('POST', `${mods}/install`, { body: { key: 'flanking' } })).json();
+    await t.request('POST', `${mods}/install`, { body: { key: 'morale' } }); // stays off
+    await t.request('PATCH', `${mods}/${flank.id}`, { body: { enabled: true } });
+    const res = await t.request('POST', `/campaigns/${t.campaign.id}/ask`, { as: t.sam.token, body: { question: 'Does flanking give advantage?' } });
+    assert.equal(res.statusCode, 200);
+    const system = llm.calls.find((c) => c.purpose === 'qa').system;
+    assert.match(system, /<house_rules[^>]*>\n- Flanking: /);
+    assert.doesNotMatch(system, /Morale/, 'only modules that are switched on');
+    assert.equal(houseRules([]), '');
+
+    // Pause them all: none runs; each says why, and switching one on again clears it.
+    assert.equal((await t.request('POST', `${mods}/pause-all`, { as: t.sam.token })).statusCode, 403);
+    assert.equal((await t.request('POST', `${mods}/pause-all`)).json().paused, 1);
+    assert.deepEqual(t.modules.enabled(t.campaign.id), []);
+    assert.match((await t.request('GET', `${mods}/${flank.id}`)).json().paused, /paused every module/);
+    assert.equal((await t.request('PATCH', `${mods}/${flank.id}`, { body: { enabled: true } })).json().paused, null);
+    assert.equal((await t.request('GET', mods)).json().off, false);
+  } finally {
+    await t.cleanup();
+  }
+
+  // MODULES=off: nothing runs, but the DM can still try one.
+  const off = await setup({ config: { modules: { off: true } } });
+  try {
+    const mods = `/campaigns/${off.campaign.id}/modules`;
+    const m = (await off.request('POST', `${mods}/install`, { body: { key: 'hero_points' } })).json();
+    await off.request('PATCH', `${mods}/${m.id}`, { body: { enabled: true } });
+    assert.equal((await off.request('GET', mods)).json().off, true);
+    await off.request('POST', `/campaigns/${off.campaign.id}/rests`, { body: { kind: 'long' } });
+    await off.request('PATCH', `${mods}/${m.id}`, { body: { settings: { long_rest: true } } });
+    await off.request('POST', `/campaigns/${off.campaign.id}/rests`, { body: { kind: 'long' } });
+    assert.deepEqual(off.modules.valuesOf(off.campaign.id, m.id), {}, 'no rest gave a hero point');
+    const tried = (await off.request('POST', `${mods}/try`, { body: { module: catalogueEntry('morale').module, event: 'creature.down', facts: { creature: { name: 'Orc', side: 'enemy' } } } })).json();
+    assert.equal(tried.notes.length, 1);
+  } finally {
+    await off.cleanup();
   }
 });

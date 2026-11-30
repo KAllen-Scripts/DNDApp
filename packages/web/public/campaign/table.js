@@ -6,6 +6,7 @@
  *     The Handouts tab lists the ones given to you; the DM gives, changes who
  *     gets them, and takes them back. A new one marks the tab until it's opened.
  *   - Rests: a short or long rest the DM called that includes you (rests.js).
+ *   - Campaign modules: what a module says (a toast) and changes to its fields (modules.js).
  */
 import { api, listen, fileUrl, LoggedOut } from '../page/api.js';
 import { tableRoll } from '../dice/dice.js';
@@ -14,6 +15,7 @@ import { merchantChanged } from '../items/merchants.js';
 import { restHeard } from './rests.js';
 import { settingsHeard } from './settings.js';
 import { sheetHeard } from '../sheet/sheet.js';
+import { moduleHeard, moduleDataHeard } from './modules.js';
 import { $, h, readBase64 } from '../page/dom.js';
 
 const state = {
@@ -69,6 +71,8 @@ function startLive() {
           else if (event === 'rest') restHeard(data);
           else if (event === 'settings') settingsHeard(data);
           else if (event === 'sheet') sheetHeard(data);
+          else if (event === 'module') moduleHeard(data);
+          else if (event === 'module-data') moduleDataHeard(data);
         }, { signal: controller.signal });
       } catch (err) {
         if (controller.signal.aborted) return;

@@ -9,7 +9,7 @@ The owner's calls (2026-11-30): the app is for him and people he knows, so secur
 ## Stages
 
 1. **The engine, the store and the hooks** (built 2026-11-30): the format, its checker and the rules engine (`shared/modules.js`), the store (`server/src/modules/store.js`), the hooks in attacks, turns, rests, rolls and hit points, the routes, an 11-module catalogue (`shared/module-catalogue.js`).
-2. The DM's Modules screen (list, switch, settings, history, log, catalogue, import/export), the players' fields and buttons on the sheet, the live messages on the page, Ask reading the enabled modules' summaries, an admin safe-mode switch.
+2. **The page** (built 2026-11-30): the DM's Modules screen, the players' House rules and their sheet box, live messages, Ask reading the switched-on modules, Pause them all and the host's `MODULES=off`.
 3. More catalogue modules, undo of a module's last actions, badges on tokens, module actions in the archivist's map events.
 4. The module builder AI (a `modules` AI task: describe what you want; it writes the module, checks it, tries worked examples, and asks for a feature from the owner when the engine can't do it).
 
@@ -54,6 +54,15 @@ The facts come from `modules/facts.js` (`tokenFacts`, `characterFacts`, `flankin
 
 - The DM: everything (`/campaigns/:cid/modules…`, docs/api.md). New modules start switched off.
 - Players: the enabled modules in words (name, summary, rules in words, their buttons), their own character's fields and any field marked party (`/module-fields`), changing their own field where `player_edits`, pressing a button meant for players (for their own character). Messages to the DM never reach them.
+
+## On the page (stage 2)
+
+- **⚙ → Modules** (the DM; `campaign/modules.js`, a dialog with five views): **Installed** (each module's card: an on/off switch, its version and who made it, why it's paused, its rules in words, Settings, Edit (the JSON, with Check; saving is a new version), Versions (each in words, Go back to this), Export (a `.module.json` file), Remove; **Pause them all** above), **Catalogue** (Install), **Fields and buttons** (a table per module of each character's fields, and the campaign's and creatures' that have values, changed by typing; the module's buttons, pressed for a character picked from a list), **What they did** (the log), **Add or import** (paste or open a file; checked first; the vocabulary listed). What the last change said stays when a live change redraws the dialog.
+- **⚙ → House rules** (players): the switched-on modules, each with its summary and rules in words.
+- **The sheet's Features tab** has a **House rules** box (`sheet/modules.js`) when a switched-on module keeps a field on characters or has a button for players: the character's fields (typed into only where `player_edits`, else shown, a counter as "1 / 5") and the buttons, with what happened under them. It fills from `/module-fields` and again on `module-data`.
+- A module's message arrives live as a toast (`module`, in `campaign/table.js`): the module's name, then the text ("(only you)" on the DM's).
+- **Ask** (`qa/agent.js` `houseRules`): the switched-on modules' names and summaries go in Ask's instructions as `<house_rules>`, for everyone (players may know them); `PIPELINE_VERSION` 40.
+- **Safe mode:** the DM's **Pause them all** pauses every running module (`POST …/modules/pause-all`), each until switched on again; the host's `MODULES=off` (.env) stops every campaign's modules running (the DM's screen says so; trying one still works).
 
 ## The catalogue
 

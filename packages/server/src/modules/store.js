@@ -84,7 +84,7 @@ export function runScript(code, facts, { random = (sides) => crypto.randomInt(1,
   return out === undefined ? undefined : JSON.parse(JSON.stringify(out));
 }
 
-export function createModules({ db, archive, store, rolls, random = (sides) => crypto.randomInt(1, sides + 1) }) {
+export function createModules({ db, archive, store, rolls, off = false, random = (sides) => crypto.randomInt(1, sides + 1) }) {
   const events = new EventEmitter();
   events.setMaxListeners(0);
   const lib = createLibrary({ db, archive, store, folder: 'modules', normalize: normalizeStoredModule, noun: 'module', max: MAX_MODULES });
@@ -127,6 +127,8 @@ export function createModules({ db, archive, store, rolls, random = (sides) => c
 
   const modules = {
     events,
+    /** The host switched every module off (MODULES=off): nothing runs, except a DM trying one. */
+    off,
 
     list: (cid) => sorted(lib.list(cid)),
     enabled: (cid) => sorted(lib.list(cid).filter((m) => m.enabled && !m.paused)),
@@ -201,6 +203,13 @@ export function createModules({ db, archive, store, rolls, random = (sides) => c
       return modules.update(cid, id, { module: v.module, note: `Back to version ${v.version}` }, { by });
     },
 
+    /** Pause every running module (the DM's "Pause them all"). Returns how many. */
+    pauseAll(cid, why) {
+      const list = modules.enabled(cid);
+      for (const m of list) lib.write(cid, { ...m, paused: why, updated_at: new Date().toISOString() });
+      return list.length;
+    },
+
     /** Pause a module that went wrong (its script failed or it hit a limit): it stays off until the DM switches it on. */
     pause(cid, id, why) {
       try {
@@ -245,7 +254,7 @@ export function createModules({ db, archive, store, rolls, random = (sides) => c
       if (!EVENTS[event]) throw new Error(`Unknown module event: ${event}`);
       const list = opts.list ?? (opts.only ? [lib.get(cid, opts.only)].filter((m) => m.enabled && !m.paused) : modules.enabled(cid));
       const out = { actions: [], notes: [], problems: [], messages: [] };
-      if (!list.length) return out;
+      if (!list.length || (off && !opts.dry)) return out;
       let budget = MAX_ACTIONS_PER_EVENT;
       for (const m of list) {
         const values = valuesOf(cid, m.id);

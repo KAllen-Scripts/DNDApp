@@ -173,10 +173,11 @@ DNDApp/
                   admin/      admin.js (the admin screen)
                   campaign/   settings.js (the DM's Campaign settings) with backgrounds.js, calendar.js and levels.js; sessions.js (the DM's
                               Sessions tab: recording from Discord, transcript uploads); archivist.js (the DM's Archivist tab); table.js (the
-                              campaign live stream: others' rolls, rests, the Handouts tab); rests.js (the DM's Rest dialog, rests arriving)
+                              campaign live stream: others' rolls, rests, the Handouts tab); rests.js (the DM's Rest dialog, rests arriving);
+                              modules.js (⚙ → Modules: the DM's campaign modules; players' House rules; module messages arriving)
                   sheet/      sheet.js (Sheet tab) with inventory.js (the Inventory tab), spells.js (the Spells box), characters.js (the
                               player's characters above it), header.js (the header), spend.js (the Spend list), builder.js (the character builder) with creation-help.js (its Class, Race and Background steps), background.js,
-                              traits.js, attacks.js, class-features.js, wild-shape.js, companions.js, item-actions.js, level-up.js, fold.js
+                              traits.js, attacks.js, class-features.js, wild-shape.js, companions.js, item-actions.js, level-up.js, modules.js (the House rules box), fold.js
                               (options that open when asked)
                   items/      items.js (the DM's Items, shown in the wiki's space), merchants.js (the DM's Merchants and the shop players buy
                               from), item-card.js (an item's card)
@@ -534,7 +535,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 - [x] The AI keeps the wiki up to date: proposals after every archivist run (new pages, changed sections, reveals) that the DM approves, edits or rejects (§6.11).
 - [x] The DM's wiki, stage 1: pages the DM writes, with who each part is available to, links, history, View as; Ask reads it (all for the DM, only what's available for a player) (§6.11).
 - [x] Review sheet: is a character sheet valid for its level, classes and race? Rules checks, then the AI against the books and, for what they don't cover, the web (§6.4).
-- [x] Campaign modules, stage 1 (owner, 2026-11-30): the DM's house rules as data (when, if, do), switched on per campaign: the rules engine, versions, fields, tables, buttons, scripts, hooks in attacks, turns, rests and rolls, and an 11-module catalogue (§6.13). The DM's screen and the module builder AI are next.
+- [x] Campaign modules (owner, 2026-11-30): the DM's house rules as data (when, if, do), switched on per campaign: the rules engine, versions, fields, tables, buttons, scripts, hooks in attacks, turns, rests and rolls, an 11-module catalogue; the DM's Modules screen (⚙ → Modules), players' House rules and a House rules box on the sheet; Ask knows the ones switched on (§6.13). The module builder AI is next.
 
 ### 6.2 Next
 
