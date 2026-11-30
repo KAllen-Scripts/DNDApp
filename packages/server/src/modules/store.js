@@ -46,6 +46,8 @@ export function normalizeStoredModule(x = {}) {
     created_at: String(x.created_at ?? ''),
     updated_at: String(x.updated_at ?? x.created_at ?? ''),
     removed: !!x.removed,
+    // The page script's first failure for this version (modules.pageError); a new version starts clean.
+    page_error: x.page_error && Number(x.page_error.version) === Math.max(1, Number(x.version) || 1) ? x.page_error : null,
   };
 }
 
@@ -253,8 +255,22 @@ export function createModules({ db, archive, store, rolls, off = false, random =
         const m = lib.get(cid, id);
         lib.write(cid, { ...m, paused: why, updated_at: new Date().toISOString() });
         changed(cid);
-        events.emit('message', { campaign_id: cid, module: m.module.name, text: `Paused: ${why}`, to: 'dm', user_id: null });
+        events.emit('message', { campaign_id: cid, module: m.module.name, module_id: m.id, text: `Paused: ${why}`, to: 'dm', user_id: null });
       } catch { /* gone */ }
+    },
+
+    /**
+     * A module's page script failed in someone's browser: kept on the module (the first for its version), the DM
+     * told. Returns whether it was new. err: { message, stack, version, role }.
+     */
+    pageError(cid, id, err) {
+      const m = lib.get(cid, id);
+      if (!m.module.page || Number(err.version) !== m.version || m.page_error?.version === m.version) return false;
+      const page_error = { message: String(err.message ?? '').slice(0, 500), stack: String(err.stack ?? '').slice(0, 2000), version: m.version, role: err.role === 'dm' ? 'dm' : 'player', at: new Date().toISOString() };
+      lib.write(cid, { ...m, page_error, updated_at: page_error.at });
+      events.emit('message', { campaign_id: cid, module: m.module.name, module_id: m.id, text: `Its page code failed (${page_error.role === 'dm' ? 'on your page' : 'on a player’s page'}): ${page_error.message}`, to: 'dm', user_id: null });
+      events.emit('data', { campaign_id: cid, module_id: null });
+      return true;
     },
 
     /** Set a field (the DM, or a player on their own character when the field lets them). */
@@ -424,7 +440,7 @@ export function createModules({ db, archive, store, rolls, off = false, random =
         out.messages.push({ ...tag, text: textOut, to });
         // The table's, and a player's own; one meant for the DM (or for no player) stays out of the archivist's hearing.
         if ((to === 'table' || (to === 'owner' && who?.user_id != null)) && archive) archive.appendModuleSaid(slugOf(cid), { at: new Date().toISOString(), module: tag.name, text: textOut, to, user_id: to === 'owner' ? who?.user_id ?? null : null });
-        events.emit('message', { campaign_id: cid, module: tag.name, text: textOut, to, user_id: to === 'owner' ? who?.user_id ?? null : null });
+        events.emit('message', { campaign_id: cid, module: tag.name, module_id: tag.module, text: textOut, to, user_id: to === 'owner' ? who?.user_id ?? null : null });
       }
       function rollFor(dice, label, to, who) {
         if (opts.dry || !rolls) return rollAmount(dice, random);

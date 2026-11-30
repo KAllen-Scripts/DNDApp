@@ -105,6 +105,8 @@ Log in with `POST /login`; send the token it returns as `Authorization: Bearer <
 | GET / POST | `/campaigns/:cid/modules/:id/history`, `/revert` | Its versions, newest first (DM) `{versions: [{version, updated_at, updated_by, name, made_by, asked, lines}]}` / go back `{version}` (a new version) |
 | GET | `/campaigns/:cid/modules/:id/export` | The module's JSON as a file (DM) |
 | POST | `/campaigns/:cid/sheet/spells/cantrip` | Cast a cantrip from your sheet `{id}`: spends nothing; campaign modules hear it (spell.cast) → `{level: 0}`. 400 for a levelled spell |
+| GET | `/campaigns/:cid/module-pages` | The switched-on modules' page parts you run (their `page.who`): `{modules: [{id, key, name, version, settings, css, script}]}` |
+| POST | `/campaigns/:cid/modules/:id/page-error` | A module's page script failed in your browser `{message, stack?, version}` → `{kept}` (the first a version; the DM is told) |
 | GET | `/campaigns/:cid/maps/:mid/badges` | Badges on the map's tokens (module fields marked `badge`) as you may see them: `{badges: {<token id>: [{module, field, label, text}]}}`; only tokens you can see; the DM every badge, a player the party ones and owner ones on their own tokens |
 | GET | `/campaigns/:cid/module-fields` | The enabled modules' fields as you may see them `{modules: [{id, name, fields, buttons, values: {key: {field: value}}}], characters: [{key, user_id, name}]}` (keys: `u:<user>`, `t:<map>:<token>`, `c` the campaign) |
 | PATCH | `/campaigns/:cid/modules/:id/fields` | Set a field `{key, field, value}`: the DM any; a player their own character's where the field has `player_edits` → `{value}` (kept within its type and maximum); sent live as `module-data` |

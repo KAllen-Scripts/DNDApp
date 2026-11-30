@@ -16,6 +16,7 @@ import { restHeard } from './rests.js';
 import { settingsHeard } from './settings.js';
 import { sheetHeard } from '../sheet/sheet.js';
 import { moduleHeard, moduleDataHeard } from './modules.js';
+import { modulePageMessage } from './module-pages.js';
 import { $, h, readBase64 } from '../page/dom.js';
 
 const state = {
@@ -71,7 +72,7 @@ function startLive() {
           else if (event === 'rest') restHeard(data);
           else if (event === 'settings') settingsHeard(data);
           else if (event === 'sheet') sheetHeard(data);
-          else if (event === 'module') moduleHeard(data);
+          else if (event === 'module') { moduleHeard(data); modulePageMessage(data); }
           else if (event === 'module-data') moduleDataHeard(data);
         }, { signal: controller.signal });
       } catch (err) {

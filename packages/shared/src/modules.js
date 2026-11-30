@@ -335,6 +335,54 @@ function checkSetting(key, s, problems) {
  * words the DM and the module builder can act on. Returns { module, problems } (module is usable only when
  * problems is empty). `keep` keeps the id, version, enabled and order of a module already saved.
  */
+/** Where a module's page panel can go (PAGE_API panel). */
+export const PANEL_PLACES = { sheet: 'The character sheet tab', map: 'Over the map', ask: 'The Ask tab', notes: 'The Notes tab', handouts: 'The Handouts tab', float: 'A box floating on every tab' };
+export const PAGE_WHO = { everyone: 'Everyone', players: 'Only players', dm: 'Only the DM' };
+export const MAX_PAGE_CSS = 20_000;
+export const MAX_PAGE_SCRIPT = 30_000;
+
+/**
+ * What a module's page script gets (`app`), for the DM and the module builder. It runs in each viewer's browser
+ * (`page.who`), after the page loads and again when the module changes; it only shows things: what it does goes
+ * through the module's fields and buttons, which the server checks.
+ */
+export const PAGE_API = {
+  'app.module': '{ id, key, name, settings (their values) }',
+  'app.me': '{ user_id, is_dm, campaign_id }',
+  'app.h(tag, attrs, ...children)': 'make an element (attrs: class, style, onclick…)',
+  'app.panel(where, title)': `a box to fill, where: ${Object.keys(PANEL_PLACES).join(', ')}; returns the element`,
+  'app.fields()': 'a promise: { values: { "<key>": { field: value } }, characters: [{ key, user_id, name }] } (what this viewer may see)',
+  'app.setField(key, field, value)': 'a promise: change a field (the server checks who may)',
+  'app.press(button, user_id?)': 'a promise: press one of the module’s buttons → { notes }',
+  'app.on(what, fn)': 'what: message (this module’s, { text, to }), data (its fields changed), tab ({ tab }), map ({ id })',
+  'app.toast(text)': 'a short message at the top of the screen',
+  'app.onStop(fn)': 'called when the module is switched off or changed (remove what you added outside your panels)',
+};
+
+/** A module's page part: { css, script, who }. The script is only compiled here (a syntax check), never run. */
+function checkPage(p, problems) {
+  if (!isObj(p)) { problems.push('page: an object with css and/or script.'); return null; }
+  const css = String(p.css ?? '');
+  const script = String(p.script ?? '');
+  if (css.length > MAX_PAGE_CSS) problems.push(`page.css: at most ${MAX_PAGE_CSS} characters.`);
+  if (script.length > MAX_PAGE_SCRIPT) problems.push(`page.script: at most ${MAX_PAGE_SCRIPT} characters.`);
+  if (/<\/style/i.test(css)) problems.push('page.css: plain CSS (no </style>).');
+  if (script.trim()) {
+    try {
+      // The body of an async function (it may await), as the page runs it.
+      const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+      new AsyncFunction('app', script);
+    } catch (err) {
+      // Only a syntax error counts (a page whose rules forbid compiling here can't check: the server does).
+      if (err instanceof SyntaxError) problems.push(`page.script: ${err.message}`);
+    }
+  }
+  const who = String(p.who ?? 'everyone');
+  if (!(who in PAGE_WHO)) problems.push(`page.who: one of ${Object.keys(PAGE_WHO).join(', ')}.`);
+  if (!css.trim() && !script.trim()) return null;
+  return { css: css.slice(0, MAX_PAGE_CSS), script: script.slice(0, MAX_PAGE_SCRIPT), who: who in PAGE_WHO ? who : 'everyone' };
+}
+
 export function checkModule(x, { keep = null } = {}) {
   const problems = [];
   if (!isObj(x)) return { module: null, problems: ['A module is a JSON object.'] };
@@ -368,6 +416,10 @@ export function checkModule(x, { keep = null } = {}) {
     const who = ['player', 'dm'].includes(b?.who) ? b.who : 'player';
     if (!text(b?.label)) problems.push(`buttons[${i}].label: what the button says.`);
     mod.buttons.push({ id, label: text(b?.label, 40) || 'Press', who, ...(b?.confirm && { confirm: text(b.confirm, 120) }) });
+  }
+  if (x.page != null) {
+    const page = checkPage(x.page, problems);
+    if (page) mod.page = page;
   }
   const rules = Array.isArray(x.rules) ? x.rules : [];
   if (rules.length > MAX_RULES) problems.push(`rules: at most ${MAX_RULES}.`);
@@ -557,5 +609,6 @@ export function describeModule(mod) {
   }
   const fields = Object.values(mod.fields).map((f) => f.label);
   if (fields.length) lines.push(`Keeps: ${fields.join(', ')}.`);
+  if (mod.page) lines.push(`Changes the page (${[mod.page.css && 'its own look', mod.page.script && 'a script'].filter(Boolean).join(' and ')}), for ${PAGE_WHO[mod.page.who].toLowerCase()}.`);
   return lines;
 }

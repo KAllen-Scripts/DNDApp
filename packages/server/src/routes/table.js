@@ -243,7 +243,7 @@ export function registerTable(app, r) {
       if (msg.campaign_id !== cid) return;
       const a = current();
       if (!a) return sse.end();
-      if (msg.to === 'table' || a.role === 'dm' || (msg.to === 'owner' && msg.user_id === a.userId)) sse.send('module', { module: msg.module, text: msg.text, to: msg.to });
+      if (msg.to === 'table' || a.role === 'dm' || (msg.to === 'owner' && msg.user_id === a.userId)) sse.send('module', { module: msg.module, module_id: msg.module_id ?? null, text: msg.text, to: msg.to });
     };
     const onModuleData = ({ campaign_id, module_id }) => {
       if (campaign_id !== cid) return;

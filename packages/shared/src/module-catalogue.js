@@ -408,6 +408,26 @@ export const CATALOGUE = [
       rules: [{ when: 'day.started', do: [{ message: { text: 'Day {clock.day}: {creature.name} eats a ration and drinks a day’s water.', to: 'owner' } }] }],
     },
   },
+  {
+    inspired_by: 'Progress clocks (Blades in the Dark; Foundry’s Global Progress Clocks)',
+    module: {
+      key: 'doom_clock',
+      name: 'Doom clock',
+      summary: 'A clock of eight segments over the map that everyone sees; the DM fills a segment when danger grows, and the table hears when it’s full.',
+      fields: { doom: { on: 'campaign', type: 'counter', label: 'Doom', max: 8, start: 0, see: 'party' } },
+      buttons: [{ id: 'advance', label: 'Fill a segment', who: 'dm' }, { id: 'reset', label: 'Empty the clock', who: 'dm' }],
+      rules: [
+        { when: 'button.pressed', button: 'advance', do: [{ add_field: { field: 'doom', who: 'creature', amount: 1 } }] },
+        { when: 'button.pressed', button: 'advance', if: { gte: [{ var: 'campaign.doom' }, 7] }, do: [{ message: { text: 'The doom clock is full!', to: 'table' } }] },
+        { when: 'button.pressed', button: 'reset', do: [{ set_field: { field: 'doom', who: 'creature', value: 0 } }] },
+      ],
+      page: {
+        who: 'everyone',
+        css: ".doom-pips { display: flex; gap: 0.2rem; } .doom-pip { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--accent); } .doom-pip.on { background: var(--accent); }",
+        script: "const box = app.panel('map', 'Doom clock');\nconst draw = async () => {\n  const { values } = await app.fields();\n  const n = Number(values.c?.doom ?? 0);\n  const max = 8;\n  box.replaceChildren(app.h('div', { class: 'doom-pips', title: `${n} of ${max}` }, ...Array.from({ length: max }, (_, i) => app.h('span', { class: i < n ? 'doom-pip on' : 'doom-pip' }))));\n};\napp.on('data', draw);\nawait draw();",
+      },
+    },
+  },
 ];
 
 /** One catalogue entry by its key, or null. */

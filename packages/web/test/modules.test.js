@@ -200,3 +200,31 @@ test('modules: badges on tokens show the module fields a player may see', async 
     await page.waitFor(() => /75/.test(el()?.querySelector('.token-badges')?.textContent ?? ''), { what: 'the new bounty' });
   });
 });
+
+test('modules: a module that changes the page draws its panel for players, follows its fields live, and a failing script is reported', async () => {
+  await withPage({
+    before: async (t) => {
+      const install = async (key) => {
+        const res = await t.request('POST', `/campaigns/${t.campaign.id}/modules/install`, { body: { key } });
+        await t.request('PATCH', `/campaigns/${t.campaign.id}/modules/${res.json().id}`, { body: { enabled: true } });
+        return res.json();
+      };
+      const doom = await install('doom_clock');
+      const broken = t.modules.create(t.campaign.id, { key: 'broken', name: 'Broken', page: { script: 'app.panel("float", "Broken").append("x");\nnotThere();' } }, { by: null });
+      t.modules.update(t.campaign.id, broken.id, { enabled: true }, { by: null });
+      return { doom, broken };
+    },
+    page: (t) => ({ as: t.sam, storage: NO_3D }),
+  }, async (page, t, { doom, broken }) => {
+    await page.waitFor(() => page.$('#tab-map .module-panel .doom-pips'), { what: 'the doom clock' });
+    assert.equal(page.$$('#tab-map .doom-pip.on').length, 0);
+    assert.ok(page.$('style[data-module-page]'), 'its look is on the page');
+    // The DM fills a segment: the clock follows live.
+    assert.equal((await t.request('POST', `/campaigns/${t.campaign.id}/modules/${doom.id}/buttons/advance`, { body: {} })).statusCode, 200);
+    await page.waitFor(() => page.$$('#tab-map .doom-pip.on').length === 1, { what: 'one segment filled' });
+    // The broken one ran until it failed, was taken off the page, and the DM can see why.
+    await page.waitFor(() => t.modules.get(t.campaign.id, broken.id).page_error, { what: 'the error reported' });
+    assert.match(t.modules.get(t.campaign.id, broken.id).page_error.message, /notThere/);
+    assert.equal(page.$('#module-float .module-panel'), null);
+  });
+});

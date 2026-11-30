@@ -137,7 +137,8 @@ DNDApp/
                           ogg.js (Ogg Opus files), audio.js (decoding to 16 kHz), engines.js (speech-to-text: local
                           transformers.js or whisper.cpp, always on this PC), transcribe.js (clips to "[HH:MM:SS] Name: text")
         modules/          campaign modules (§6.13): store.js (modules, their fields' values, the log, running them: emit), facts.js (what
-                          rules read: creatures, flanking), apply.js (conditions and hit points they change outside an attack)
+                          rules read: creatures, flanking), apply.js (conditions and hit points they change outside an attack),
+                          builder.js (the module builder AI), play.js (ask_ai: the AI in play)
         net/              fetch-public.js (downloads from the public internet only, for Find online's pictures)
         db/               schema.sql + migrations (schema v22)
         llm/              providers: claude-code.js, api.js, common.js (operations: structured, agent, research); fit.js (tool
@@ -175,7 +176,7 @@ DNDApp/
                   campaign/   settings.js (the DM's Campaign settings) with backgrounds.js, calendar.js and levels.js; sessions.js (the DM's
                               Sessions tab: recording from Discord, transcript uploads); archivist.js (the DM's Archivist tab); table.js (the
                               campaign live stream: others' rolls, rests, the Handouts tab); rests.js (the DM's Rest dialog, rests arriving);
-                              modules.js (⚙ → Modules: the DM's campaign modules; players' House rules; module messages arriving)
+                              modules.js (⚙ → Modules: the DM's campaign modules; players' House rules; module messages arriving), module-pages.js (modules' page parts)
                   sheet/      sheet.js (Sheet tab) with inventory.js (the Inventory tab), spells.js (the Spells box), characters.js (the
                               player's characters above it), header.js (the header), spend.js (the Spend list), builder.js (the character builder) with creation-help.js (its Class, Race and Background steps), background.js,
                               traits.js, attacks.js, class-features.js, wild-shape.js, companions.js, item-actions.js, level-up.js, modules.js (the House rules box), fold.js

@@ -63,7 +63,9 @@ test('security headers: the page and the API forbid framing, outside scripts and
       assert.match(res.headers['strict-transport-security'], /max-age=\d+/); // PUBLIC_URL is https
     }
     const csp = SECURITY_HEADERS['Content-Security-Policy'];
-    assert.match(csp, /script-src 'self'(;|$)/);
+    // Only the page's own files, and blob: for the DM's campaign modules' page scripts (no other site, no eval).
+    assert.match(csp, /script-src 'self' blob:(;|$)/);
+    assert.doesNotMatch(csp, /unsafe-eval|https?:/);
     assert.match(csp, /frame-ancestors 'none'/);
     assert.match(csp, /object-src 'none'/);
   } finally {

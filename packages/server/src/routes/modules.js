@@ -228,6 +228,27 @@ export function registerModules(app, r) {
   });
 
   /**
+   * The switched-on modules' page parts this viewer runs (`page.who`: everyone, players or dm): { modules: [{ id,
+   * key, name, version, settings (their values), css, script }] }. None with MODULES=off.
+   */
+  app.get('/campaigns/:cid/module-pages', async (request) => {
+    const a = access(request);
+    const dm = a.role === 'dm';
+    if (modules.off) return { modules: [] };
+    const out = modules.enabled(a.cid)
+      .filter((m) => m.module.page && (m.module.page.who === 'everyone' || (m.module.page.who === 'dm') === dm))
+      .map((m) => ({ id: m.id, key: m.module.key, name: m.module.name, version: m.version, settings: Object.fromEntries(Object.entries(m.module.settings).map(([k, v]) => [k, v.value])), css: m.module.page.css, script: m.module.page.script }));
+    return { modules: out };
+  });
+
+  /** A module's page script failed in this viewer's browser: { message, stack?, version }. Kept for the DM (the first a version). */
+  app.post(`${base}/:id/page-error`, async (request) => {
+    const a = access(request);
+    const body = z.object({ message: z.string().max(2000), stack: z.string().max(8000).default(''), version: z.number().int() }).parse(request.body ?? {});
+    return { kept: modules.pageError(a.cid, request.params.id, { ...body, role: a.role }) };
+  });
+
+  /**
    * Badges on a map's tokens (fields marked `badge`), as this viewer may see them: the tokens they can see, and
    * of those fields, the DM's every one, a player's those marked party and their own creatures' marked owner.
    * Returns { badges: { <token id>: [{ module, field, label, text }] } } (a token with nothing to show is left out).

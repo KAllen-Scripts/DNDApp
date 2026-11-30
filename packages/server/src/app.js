@@ -216,13 +216,14 @@ const SMALL_BODY = 1024 * 1024;
 
 /**
  * Sent with every response. The page only loads its own files (no inline
- * scripts, nothing from other sites), can't be framed by another site, and
+ * scripts, nothing from other sites; the DM's campaign modules' page scripts as blob: URLs), can't be framed by another site, and
  * doesn't leak its address to links.
  */
 export const SECURITY_HEADERS = {
   'Content-Security-Policy': [
     "default-src 'self'",
-    "script-src 'self'",
+    // blob: for campaign modules' page scripts (campaign/module-pages.js), fetched with the login like pictures.
+    "script-src 'self' blob:",
     // The page sets styles from script (theme colours, positions on the map).
     "style-src 'self' 'unsafe-inline'",
     // Pictures behind the login are fetched with the token and shown as blob: URLs.

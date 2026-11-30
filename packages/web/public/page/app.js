@@ -35,6 +35,7 @@ import { $, h } from './dom.js';
 import { initUsage, setUsageCampaign } from './usage.js';
 import { initAbout } from './about.js';
 import { initModules, setModulesCampaign } from '../campaign/modules.js';
+import { setModulePages } from '../campaign/module-pages.js';
 import { offerPickLogin, picking } from './pick-login.js';
 
 const APP_NAME = 'The Party Ledger'; // the site's name (the domain is thepartyledger.fyi)
@@ -248,6 +249,7 @@ async function enterCampaign(campaign) {
   setSettingsCampaign({ campaignId: campaign.id, guarded, isDm, settings: campaign.settings });
   setUsageCampaign({ campaignId: campaign.id, isDm, guarded });
   setModulesCampaign({ campaignId: campaign.id, isDm, guarded });
+  setModulePages({ campaignId: campaign.id, userId: state.me.user.id, isDm, guarded });
   if (SHEET_WINDOW && isDm) {
     // A sheet window left open from before someone became the DM: there's no sheet to show.
     $('#tab-sheet').hidden = false;
@@ -366,6 +368,8 @@ function showTab(name, { push = true } = {}) {
   if (beside === 'handouts') handoutsOpened();
   // The sheet and maps need more room than Ask and Notes.
   $('#app-view').classList.toggle('wide', name === 'sheet' || name === 'inventory' || name === 'map' || name === 'creatures' || name === 'wiki');
+  // Campaign modules' page scripts hear it (campaign/module-pages.js).
+  document.dispatchEvent(new CustomEvent('dndtab', { detail: { tab: name } }));
 }
 
 /** The first tab along the bar that's shown (tabs can be reordered and hidden under Look). */
