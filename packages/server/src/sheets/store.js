@@ -106,6 +106,8 @@ export class CharacterError extends Error {
 
 export function createSheets({ db, archive, store, onSave = () => {}, onSwitch = () => {} }) {
   const events = new EventEmitter();
+  // Who hears each save of a player's active character (before, after): campaign modules (modules/watch.js).
+  const watchers = [];
   events.setMaxListeners(0);
   const rowOf = (cid, uid, number) =>
     db.prepare('SELECT number, data, version, updated_at, active, deleted_at FROM character_sheets WHERE campaign_id = ? AND user_id = ? AND number = ?').get(cid, uid, number);
@@ -132,6 +134,11 @@ export function createSheets({ db, archive, store, onSave = () => {}, onSwitch =
   }
 
   const sheets = {
+    /** fn(campaignId, userId, beforeSheet, afterSheet, { by, reason }) after each save of an active character. */
+    watch(fn) {
+      watchers.push(fn);
+    },
+
     events,
 
     /**
@@ -197,6 +204,7 @@ export function createSheets({ db, archive, store, onSave = () => {}, onSwitch =
       ).run(campaignId, userId, current.number, JSON.stringify(sheet), version, saved_at, isActive ? 1 : 0);
       onSave(campaignId, userId);
       if (isActive) events.emit('save', { campaign_id: campaignId, user_id: userId, version, by: by ?? userId, number: current.number });
+      if (isActive && current.version) for (const fn of watchers) fn(campaignId, userId, current.sheet, sheet, { by: by ?? userId, reason });
       return { sheet, version, updated_at: saved_at, number: current.number };
     },
 
