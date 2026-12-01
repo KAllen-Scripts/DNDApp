@@ -91,6 +91,7 @@ export function registerRests(app, r) {
     if (!spell) throw new BadRequestError("That spell isn't on your sheet any more.");
     const level = Number(spell.level) || 0;
     if (level >= 1 && !(ritual && spell.ritual)) throw new BadRequestError(ritual ? `${spell.name} isn't a ritual: cast it with a slot.` : `${spell.name} isn't a cantrip: cast it with a slot.`);
+    if (level >= 1) rests.spellCast(cid, request.user.id, spell);
     if (modules) modules.emit(cid, 'spell.cast', { creature: characterFacts({ sheets, store }, cid, request.user.id), spell: spellFacts(spell, level, 'sheet'), map: null }, { by: request.user.id });
     return { level, ritual: level >= 1 };
   });

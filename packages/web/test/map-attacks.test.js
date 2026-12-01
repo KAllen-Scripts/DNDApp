@@ -310,3 +310,60 @@ test('the DM makes up their own effect: Effect, fill it in, tap who, Do it; and 
     assert.equal(page.$('#map-dialog [name=name]').value, 'Poison gas', 'the last one is filled in');
   });
 });
+
+test('a bow shows its arrows and the target\'s cover in the picker and spends one; Magic Missile\'s darts are tapped one by one', async () => {
+  const dice = scripted();
+  const LONGBOW = { name: 'Longbow', qty: 1, equipped: 1, proficient: true, kind: 'weapon', weapon: { damage: '1d8 piercing', ability: 'dex', category: 'martial', properties: ['ammunition', 'heavy', 'two-handed'] } };
+  const MISSILE = { name: 'Magic Missile', level: 1, range: '120 feet', damage: '1d4+1 force', description: 'You create three glowing darts of magical force. A dart deals 1d4 + 1 force damage to its target. You can direct them to hit one creature or several.', higher_levels: 'one more dart for each slot level above 1st.' };
+  await withPage({
+    setup: { llm: mapLLM(), random: dice.random },
+    before: async (t) => {
+      const map = await importMap(t, { patch: SHOWN });
+      await sheet(t, t.sam, { classes: [{ name: 'Wizard', subclass: '', level: 3 }], abilities: { str: 10, dex: 16, con: 12, int: 16, wis: 10, cha: 10 }, inventory: [LONGBOW, { name: 'Arrows (20)', qty: 1, kind: 'gear' }], spells: [MISSILE] });
+      await addToken(t, map, { kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+      // Bram stands between Thorin and the goblin: half cover.
+      await addToken(t, map, { kind: 'npc', name: 'Bram', x: 122.5, y: 52.5 });
+      const goblin = await addToken(t, map, { kind: 'enemy', name: 'Goblin', x: 192.5, y: 52.5, hp: { current: 20, max: 20 }, stats: { text: GOBLIN } });
+      const orc = await addToken(t, map, { kind: 'enemy', name: 'Orc', x: 192.5, y: 192.5, hp: { current: 20, max: 20 } });
+      return { map, goblin, orc };
+    },
+    page: (t) => ({ as: t.sam, storage: NO_3D }),
+  }, async (page, t, { map, goblin, orc }) => {
+    await openMapTab(page);
+    tap(page, 'Goblin', 192, 52);
+    await page.settle();
+    page.click(page.$('#map-selection [data-attack="at"]'));
+    await page.waitFor(() => page.$('#map-dialog').open && actionButton(page, 'Longbow'), { what: 'the attack picker' });
+    assert.equal(page.$('#map-dialog [data-cover]').value, 'half');
+    assert.match(page.text('#map-dialog .attack-cover'), /Bram is in the way/);
+    assert.match(page.text('#map-dialog'), /Use ammunition \(Arrows: 20 left\)/);
+    dice.next(15, 4);
+    page.click(actionButton(page, 'Longbow'));
+    await page.waitFor(() => page.$('#map-attack-cards .attack-card'), { what: 'the card' });
+    assert.match(page.text('#map-attack-cards'), /half cover \(\+2 AC\)/);
+    assert.match(page.text('#map-attack-cards'), /Arrows: 19 left/);
+    assert.equal(page.requests.filter((r) => r.path.endsWith('/attack')).at(-1).body.use_ammo, true);
+
+    // Magic Missile from his own token: tap the goblin twice and the orc once, then Cast.
+    tap(page, 'Thorin', 52, 52);
+    await page.settle();
+    page.click(page.$('#map-selection [data-attack="with"]'));
+    await page.waitFor(() => /Thorin: attack or cast/.test(page.text('#map-dialog')) && actionButton(page, 'Magic Missile'), { what: 'the picker' });
+    assert.match(actionButton(page, 'Magic Missile').textContent, /3 darts of 1d4\+1 force/);
+    page.click(actionButton(page, 'Magic Missile'));
+    await page.settle();
+    assert.match(page.text('#map-targeting'), /Tap who each dart of Magic Missile goes to \(3; tap one twice for two\)/);
+    tap(page, 'Goblin', 192, 52);
+    tap(page, 'Goblin', 192, 52);
+    tap(page, 'Orc', 192, 192);
+    tap(page, 'Orc', 192, 192);
+    await page.settle();
+    assert.match(page.text('#map-targeting'), /Magic Missile: Goblin ×2, Orc \(3 of 3 darts\)/);
+    dice.next(1, 2, 3);
+    page.click(page.$('#map-targeting [data-cast]'));
+    await page.waitFor(() => /Magic Missile/.test(page.text('#map-attack-cards')), { what: 'the Magic Missile card' });
+    assert.deepEqual(page.requests.filter((r) => r.path.endsWith('/attack')).at(-1).body.beams, [goblin.id, goblin.id, orc.id]);
+    assert.match(page.text('#map-attack-cards'), /Goblin \(dart 1\): 2 force damage.*Goblin \(dart 2\): 3 force damage.*Orc \(dart 3\): 4 force damage/s);
+    assert.equal(t.maps.get(t.campaign.id, map.id).tokens.find((x) => x.id === orc.id).hp.current, 16);
+  });
+});

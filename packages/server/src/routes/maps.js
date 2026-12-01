@@ -5,8 +5,9 @@
 
 import fs from 'node:fs';
 import { MAX_CLOCK } from '@dndapp/shared/settings.js';
-import { MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_ROOFS, ROOF_MATERIALS, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
+import { WEATHER, MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_ROOFS, ROOF_MATERIALS, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
 import { expireAtDawn, passedDawn } from '@dndapp/shared/companions.js';
+import { expireTimers } from '@dndapp/shared/durations.js';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
@@ -141,6 +142,18 @@ export function registerMaps(app, r) {
         if (!gone.length) continue;
         sheets.save(cid, user_id, sheet, { by, reason: `dawn: ${gone.join(', ')} vanished` });
         notes.push({ kind: 'dawn', at: now, text: `Dawn: ${gone.join(', ')} vanished (${current.sheet.name || 'a player'}'s).` });
+      }
+    }
+    // What lasts a while (durations.js) runs out: a spell's concentration, a Wild Shape form, a companion.
+    if (settings.clock > before.clock) {
+      const players = db.prepare("SELECT user_id FROM memberships WHERE campaign_id = ? AND role = 'player'").all(cid);
+      for (const { user_id } of players) {
+        const current = sheets.get(cid, user_id);
+        if (!current.version || !current.sheet.timers?.length) continue;
+        const { sheet, ended: over } = expireTimers(current.sheet, settings.clock);
+        if (!over.length) continue;
+        sheets.save(cid, user_id, sheet, { by, reason: `time ran out: ${over.join(', ')}`, timers: true });
+        notes.push({ kind: 'ended', at: now, text: `${over.join(', ')} ended (${current.sheet.name || 'a player'}'s).` });
       }
     }
     // Campaign modules hear the clock going forward (time.passed), and each dawn once for each character (day.started).
@@ -655,7 +668,7 @@ export function registerMaps(app, r) {
     const a = access(request, { dm: true });
     const { map } = viewableMap(request);
     const body = z
-      .object({ encounters: ENCOUNTERS.nullable().optional(), name: z.string().trim().min(1).max(100).optional(), kind: z.enum(MAP_KINDS).optional(), shown: z.boolean().optional(), shown_to: WHO.optional(), grid: GRID.optional(), scale: SCALE.optional(), variant: z.string().nullable().optional(), wall_height: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), ceiling: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional() })
+      .object({ encounters: ENCOUNTERS.nullable().optional(), name: z.string().trim().min(1).max(100).optional(), kind: z.enum(MAP_KINDS).optional(), shown: z.boolean().optional(), shown_to: WHO.optional(), grid: GRID.optional(), scale: SCALE.optional(), variant: z.string().nullable().optional(), wall_height: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), ceiling: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), weather: z.enum(WEATHER).optional() })
       .parse(request.body ?? {});
     if (body.variant != null && !map.variants.some((v) => v.id === body.variant)) throw new NotFoundError('No such variant');
     checkPlayers(a.cid, body.shown_to);
@@ -674,6 +687,7 @@ export function registerMaps(app, r) {
       // How tall its walls are for flyers, and a ceiling over the whole map (null: open sky).
       if (body.wall_height !== undefined) m.wall_height = body.wall_height;
       if (body.ceiling !== undefined) m.ceiling = body.ceiling;
+      if (body.weather !== undefined) m.weather = body.weather;
     }, { by: request.user.id });
     return maps.view(saved, a);
   });
@@ -1127,7 +1141,7 @@ export function registerMaps(app, r) {
     const { map } = viewableMap(request);
     const body = z
       .object({
-        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200) }).optional(),
+        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200), water: z.boolean().optional() }).optional(),
         remove: z.string().max(20).optional(),
         clear: z.enum(['ai', 'all']).optional(),
       })
@@ -1138,7 +1152,7 @@ export function registerMaps(app, r) {
       if (body.clear === 'all') m.terrain = [];
       if (body.clear === 'ai') m.terrain = m.terrain.filter((t) => t.source !== 'ai');
       if (body.remove) m.terrain = m.terrain.filter((t) => t.id !== body.remove);
-      if (body.add) m.terrain.push({ id: newTokenId(), points: body.add.points, source: 'dm' });
+      if (body.add) m.terrain.push({ id: newTokenId(), points: body.add.points, ...(body.add.water && { water: true }), source: 'dm' });
     }, { by: request.user.id, reason: 'terrain' });
     return maps.view(saved, a);
   });

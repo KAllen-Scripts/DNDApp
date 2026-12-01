@@ -59,3 +59,8 @@
   /* On a phone the picked token's bar floats at the bottom: the cards go to the top. */
   .map-attack-cards { left: 0.25rem; right: 3rem; width: auto; top: 0.25rem; bottom: auto; flex-direction: column; }
 }
+
+/* Cover against the picked target, and a weapon out of ammunition. */
+.attack-picker .attack-cover { margin: 0.25rem 0; }
+.attack-picker .attack-cover select { max-width: 100%; }
+.attack-picker .attack-out { color: var(--danger, #c0392b); }
