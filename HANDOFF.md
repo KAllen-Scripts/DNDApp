@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Encounter builder
+- Gaps list, Maps (DM tools) 3: **Encounter** on the Bestiary bar rates a fight for the party by the campaign's DMG (2014 thresholds and multipliers, 2024 budgets; `shared/encounter.js`), party levels from sheets (`GET .../encounter/party`), creatures from the bestiary or the map, then places them all. Tests: shared encounter.test.js, server creatures.test.js "encounter builder", web encounter.test.js.
+
 ### 2026-12-01: Unidentified magic items
 - Gaps list, Items 2: the DM ticks "Players get it unidentified" on an item (optional guise); players see "Unknown ring" in shops and their Inventory until Identify (or attuning) fills in the real item on the server (`POST /sheet/gear/identify`, `giveItem`/`identified` in `items/store.js`). docs/spec/creatures-items.md. Tests: server merchants, web sheet.
 
