@@ -71,3 +71,15 @@ export function payCoins(coins, cost) {
   return purse;
 }
 
+
+/** Add `cp` copper to a purse as gold, silver and copper (a merchant paying out). Returns the new purse. */
+export function addCoins(coins, cp) {
+  const purse = Object.fromEntries(COINS.map((c) => [c, Math.max(0, Math.trunc(Number(coins?.[c]) || 0))]));
+  let left = Math.max(0, Math.round(Number(cp) || 0));
+  for (const c of ['gp', 'sp', 'cp']) {
+    const n = Math.floor(left / COIN_VALUES[c]);
+    purse[c] += n;
+    left -= n * COIN_VALUES[c];
+  }
+  return purse;
+}

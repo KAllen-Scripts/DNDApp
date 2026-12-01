@@ -9,6 +9,7 @@ import { fold, isOpen, setOpen } from './fold.js';
 import { api } from '../page/api.js';
 import { castLevels } from '/shared/spell-slots.js';
 import { spellCounts } from '/shared/spell-counts.js';
+import { costlyMaterial, materialLine } from '/shared/gear.js';
 import { spellPlan } from './attacks.js';
 import { D20_ICON, roll, rollModeFromEvent } from '../dice/dice.js';
 
@@ -374,7 +375,7 @@ export function spellRollButtons(spell, { where = '' } = {}) {
     } else if (spell.attack !== 'attack') {
       wrap.append(h('button', { type: 'button', class: 'small cast-spell', title: leveled ? 'Cast it: spends the slot' : 'Cast it', 'aria-label': `Cast ${spell.name}${at_}`, onclick: async (e) => {
         stop(e);
-        if (await cast()) status(`Cast ${spell.name}${at()}.`);
+        if (await cast()) status(`Cast ${spell.name}${at()}${usedUp}.`);
       } }, 'Cast'));
     }
   };
@@ -389,7 +390,16 @@ export function spellRollButtons(spell, { where = '' } = {}) {
  * the player can go on without one (a scroll, an item, a free casting).
  * Cantrips need nothing. Returns false when the player stops.
  */
-async function castSpell(spell, slot) {
+/** What the last cast used up (a costly component), for its status line. */
+let usedUp = '';
+
+async function castSpell(spell, slot, { materialChecked = false } = {}) {
+  usedUp = '';
+  // A costly component (Revivify's diamond) the Inventory doesn't have: ask first (the DM may have handed it over).
+  const cost = costlyMaterial(spell);
+  if (cost && !materialChecked && cost.materials.length && !materialLine(state.sheet, spell)) {
+    if (!confirm(`${spell.name} needs: ${cost.text}\n\nThere's nothing like it in your Inventory. Cast it anyway?`)) return false;
+  }
   if (!(spell.level >= 1) || slot === 'ritual') {
     // A cantrip or a ritual spends nothing; the server only tells the campaign's modules (spell.cast). Not waited for.
     if (spell.id) state.guarded(() => api('POST', `${base()}/sheet/spells/cantrip`, { id: spell.id, ...(slot === 'ritual' && { ritual: true }) })).catch(() => {});
@@ -401,12 +411,17 @@ async function castSpell(spell, slot) {
     const res = await state.guarded(() => api('POST', `${base()}/sheet/spells/cast`, { id: spell.id, ...(slot && { slot }) }));
     if (!res) return false;
     // Only the slots changed on the server: take them, and leave anything typed since alone.
-    const sc = normalizeSheet(res.sheet).spellcasting;
+    const fresh = normalizeSheet(res.sheet);
+    const sc = fresh.spellcasting;
     for (const s of [state.sheet, state.savedSheet]) {
       if (!s) continue;
       s.spellcasting.slots_used = structuredClone(sc.slots_used);
       s.spellcasting.pact_used = sc.pact_used;
+      // …and a costly component it used up.
+      if (res.material) s.inventory = structuredClone(fresh.inventory);
     }
+    usedUp = res.material ? ` (used up ${res.material})` : '';
+    if (res.material) status(`Cast ${spell.name}${usedUp}.`);
     state.version = res.version;
     refresh();
     announce();
@@ -414,7 +429,7 @@ async function castSpell(spell, slot) {
     return true;
   } catch (err) {
     // A ritual can still be cast as one (no slot, 10 minutes longer).
-    if (spell.ritual && confirm(`${err.message}\n\n${spell.name} is a ritual: cast it as a ritual instead (no slot, it takes 10 minutes longer)?`)) return castSpell(spell, 'ritual');
+    if (spell.ritual && confirm(`${err.message}\n\n${spell.name} is a ritual: cast it as a ritual instead (no slot, it takes 10 minutes longer)?`)) return castSpell(spell, 'ritual', { materialChecked: true });
     return confirm(`${err.message}\n\nRoll anyway without spending a slot (a scroll, an item, a free casting)?`);
   }
 }
