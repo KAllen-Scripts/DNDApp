@@ -185,6 +185,9 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 
 ### 2026-12-01: The DM calls for rolls
 - Gap pick 3: the DM's **Call roll** button asks chosen players or everyone for a check, save or skill (DC shown, hidden or none; advantage or disadvantage for all; secret rolls). Players get a card in the corner and roll from their sheet with one tap (the server works it out with `d20Test`, now shared with the sheet's own buttons); the DM's card fills in live with totals and ✓/✗. Rolls go through `rollTest` (routes/table.js), so modules still hear `check.before`/`check.made`. New `roll_calls` table (no schema bump), `table/roll-calls.js`, `routes/roll-calls.js`, `shared/roll-calls.js`, `campaign/roll-calls.js`. Design: docs/spec/dice.md. Tests: server/web roll-calls.test.js.
+### 2026-12-01: Dying and death saves (gap pick 1)
+- 0 HP now means unconscious + prone, damage at 0 = failed death saves (crit 2), massive damage kills, the server rolls death saves and ticks the pips (POST /sheet/death-save), Stabilise, monsters at 0 skipped in the turn order. One rules file, `shared/src/dying.js`, used by the sheet header, map attacks (with Undo) and the roll. DM switches in settings `dying`. Design: docs/spec/map-combat.md **Dying**. Tests: shared dying.test.js, server attacks/rests, web sheet.
+
 ### 2026-12-01: Once-a-turn riders (map combat gaps)
 - Sneak Attack and other `once` riders land once a turn in a fight (`markOnce`/`onceUsed` in attack-riders.js, `once` on fight entries, routes/attacks.js; the picker says "used this turn"). Regression test in server attacks.test.js.
 
