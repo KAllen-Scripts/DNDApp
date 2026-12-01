@@ -185,6 +185,34 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 ### 2026-12-01: Buffs and auras change the numbers
 - Gaps pick 6. Spells in play (Bless, Bane, Shield, Shield of Faith, Haste, Slow, Faerie Fire, Barkskin, Guidance…) add to rolls to hit, saves and AC by themselves, on map attacks and on rolls from the sheet (`attack: true` / `test` on `/roll`); the sheet header shows them and their AC. A paladin's Aura of Protection reaches friends' saves. Aura spells (Spirit Guardians) sit on the caster and follow them; who walks in during a fight is listed with Roll for them. `shared/src/buffs.js`, `server/src/maps/buffs.js`; docs/spec/map-combat.md "Buffs and auras". Tests: shared buffs.test.js, server attacks.test.js.
 
+### 2026-12-01: About the app fills the window
+- The guide was a ~500px strip on a 2560px PC (`.map-dialog`'s width won). Now nearly full window, a 14rem index, and features as cards (name, text, example under it); regression test in `web/test/about.test.js`.
+
+### 2026-12-01: Undo for map editing
+- Gaps list, Maps (DM tools) 2: the DM's **Undo** (map bar, or Ctrl+Z) takes back their last change to a map's set-up or a token they added or removed, from the archived change lines (`maps/undo.js`, `POST .../maps/:mid/undo`; design in docs/spec/maps.md). Tests: server map-undo.test.js, web map-undo.test.js.
+
+### 2026-12-01: Sheet gaps 3: costly components
+- `costlyMaterial` / `materialLine` (shared/gear.js): casting asks when the Inventory lacks the priced component; a consumed one is used up by `rests.castSpell`. Tests: web sheet-spells.
+
+### 2026-11-30: Selling to merchants
+- Players sell their things in a merchant's shop (Sell to <name>): the merchant pays its buy rate (50% by default, the DM's per merchant, or doesn't buy) of the merchant's price, the DM's item price, the PHB price or a magic item's rarity price (`shared/src/prices.js`); coins onto the sheet, line down, the merchant's stock up, a "sold" line in Sales. `POST …/merchants/:mid/sell`; docs/spec/creatures-items.md. Tests: merchants (server, web), coins.
+
+### 2026-12-01: Sheet gaps 2: spell scrolls
+- Read on a scroll in the Inventory (`POST /sheet/gear/scroll`; `scrollSpellName`, `scrollReading`, `useUpOne` in shared/gear.js): the check for a spell above the character's level, the scroll used up, the spell rolled with the scroll's DC/attack. Tests: web sheet-spells.
+
+### 2026-11-30: View as a player on the map
+- Gaps list, Maps (DM tools) 1: the DM's **View as…** on the map bar shows the map exactly as one player gets it (`GET .../maps/:mid?as=<id>`, the same `maps.view`), drawn as their page draws it (fog and darkvision from their tokens), look only, with Back to your view (`map/view-as.js`). Tests: server maps.test.js "View as", web map-view-as.test.js.
+
+### 2026-11-30: Roll from a Bestiary stat block (map combat gaps)
+- The stat block dialog (Bestiary and map tokens) has roll buttons: attacks' to-hit and damage, save actions' damage, saving throws, checks and skills (`statRolls` in `creatures/stat-block.js`; `statBlockRolls` in `shared/src/map.js` now also reads saves, skills and save actions). Tests: shared map.test.js, web creatures.test.js. From the gaps list (`/mnt/project-files/research/gaps/gaps-2026-11-30.md`, Map combat).
+
+### 2026-11-30: Sheet gaps 1: spell counts and rituals
+- `shared/src/spell-counts.js` (cantrips and spells known/prepared against the class limit, 2014 and 2024 tables); a line under the slots on the Spells tab, red when over (never blocks). Ritual spells get "Ritual (no slot, +10 min)" in their slot list (`/sheet/spells/cantrip` with `ritual: true`) and are offered as a ritual when slots run out. Tests: shared spell-counts, web sheet-spells, server modules stage 6.
+
+### 2026-11-30: Inline rolls ([[2d6]] as a button)
+- From the gaps list (Table and DM): `[[2d6+3]]` or `[[1d20+4|Perception]]` in any formatted text (wiki, handouts, stat blocks, items) is a button that rolls it (`page/markdown.js`, `dice/dice.js`; docs/spec/dice.md). Dice in brackets are no longer wiki links (`shared/wiki.js` `LINK_RE`).
+- Tests: web test/inline-rolls.test.js.
+
 ### 2026-11-30: Anime cringe nat 20 / nat 1 effects
 - Kenny asked for "hentai themes" as self-aware cringe humour; built as an innuendo-only anime parody group (nothing explicit): 3 for a 20, 4 for a 1, each with a Web Audio sound, in `dice/moments.js` (tone `anime`, `TONES` names the tray's groups) and a "Random: anime cringe" pick. Tests: dice-moments.test.js covers the new tone.
 

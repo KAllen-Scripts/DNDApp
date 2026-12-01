@@ -761,6 +761,14 @@ export function initDice() {
     h('div', { id: 'dice-toast', class: 'dice-toast', role: 'status', 'aria-live': 'polite', hidden: true }),
   );
   state.fx = createFx(fxCanvas);
+  // Inline rolls ([[2d6]] in any Markdown: page/markdown.js) roll here.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('button.inline-roll');
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    roll(b.dataset.roll, { label: b.dataset.label ?? '', mode: rollModeFromEvent(e) });
+  });
   reducedMotion?.addEventListener?.('change', drawSettings);
   drawSettings();
   drawHistory();

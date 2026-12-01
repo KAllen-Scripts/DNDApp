@@ -1,38 +1,23 @@
 /**
  * On a map in play: the fight (initiative and turns) and spell templates (areas of effect anyone can place).
  */
-import crypto from 'node:crypto';
-import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, dexModifier, stepTurn } from '@dndapp/shared/map.js';
-import { computeSheet } from '@dndapp/shared/sheet.js';
+import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, stepTurn } from '@dndapp/shared/map.js';
 import { endMapSpell, expireMapSpells } from '@dndapp/shared/spell-effects.js';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
-import { mapFacts, tokenFacts } from '../modules/facts.js';
+import { applyInitiative, beginFight, combatFacts as fightFacts, fightModules, initiativeMod, rollEntry } from '../maps/fight.js';
+import { mapFacts, sheetsFor, tokenFacts } from '../modules/facts.js';
 import { applyToMap } from '../modules/apply.js';
 
-/** A player character's initiative from their sheet (their own number if they typed one); 0 without a sheet. */
-export function sheetInitiative(sheets, cid, userId) {
-  const { sheet, version } = sheets.get(cid, userId);
-  return version ? (Number(computeSheet(sheet).values.initiative) || 0) : 0;
-}
+export { sheetInitiative } from '../maps/fight.js';
 
 export function registerCombat(app, r) {
   const { access, maps, modules, sheets, store, viewableMap } = r;
 
   // ---------- initiative (a fight on a map) ----------
 
-  /**
-   * A token's initiative modifier: a player character's from their player's
-   * sheet (their own number if they typed one), anyone else's Dexterity
-   * modifier from their stat block (0 without one).
-   */
-  const initiativeMod = (cid, token) => {
-    if (token.kind === 'pc' && token.user_id != null) return sheetInitiative(sheets, cid, token.user_id);
-    return dexModifier(token.stats?.text) ?? 0;
-  };
-  const d20 = () => crypto.randomInt(1, 21);
 
   /**
    * The fight on a map: { action, ids?, id?, init? }.
@@ -44,26 +29,35 @@ export function registerCombat(app, r) {
    * Rolls are d20 + the token's initiative modifier, by the server.
    * Returns { map, rolls: [{ id, name, d20, mod, total }] }.
    */
-  /** round.start and turn.start for modules; returns what they did, in words. */
-  const turnModules = (a, map, roundBefore, by) => {
-    const sheetOf = (tok) => {
-      if (tok.user_id == null) return null;
-      const { sheet, version } = sheets.get(a.cid, tok.user_id);
-      return version ? { sheet, calc: computeSheet(sheet, store.getSettings(a.cid)) } : null;
-    };
+  /**
+   * turn.end (whose turn it was), round.start and turn.start for modules; returns what they did, in words.
+   * `endedId`: the token whose turn just ended (null when none had started).
+   */
+  const turnModules = (a, map, roundBefore, endedId, by) => {
+    const sheetOf = sheetsFor({ sheets, store }, a.cid);
     const notes = [];
+    const table = (res) => notes.push(...res.notes.filter((n) => n.to === 'table').map((n) => `${n.name}: ${n.text}`));
+    const doIt = (res, fx) => {
+      notes.push(...applyToMap({ maps, cid: a.cid, mapId: map.id, actions: res.actions, fx, by }));
+      notes.push(...applyInitiative({ maps }, a.cid, map.id, res.actions, fx, by));
+    };
+    const ended = endedId != null ? map.tokens.find((t) => t.id === endedId) : null;
+    if (ended) {
+      const fx = { creature: tokenFacts(map, ended, { sheetOf }), combat: fightFacts(map, sheetOf), map: mapFacts(map) };
+      const res = modules.emit(a.cid, 'turn.end', fx, { by });
+      table(res);
+      doIt(res, fx);
+      map = maps.get(a.cid, map.id);
+    }
     const turnToken = map.tokens.find((t) => t.id === map.combat?.turn);
     const creature = turnToken ? tokenFacts(map, turnToken, { sheetOf }) : null;
-    const combatFacts = { round: map.combat?.round ?? null, turn: creature };
-    if (map.combat && map.combat.round > roundBefore) {
-      const res = modules.emit(a.cid, 'round.start', { combat: combatFacts, map: mapFacts(map) }, { by });
-      notes.push(...res.notes.filter((n) => n.to === 'table').map((n) => `${n.name}: ${n.text}`));
-    }
+    const combat = fightFacts(map, sheetOf);
+    if (map.combat && map.combat.round > roundBefore) table(modules.emit(a.cid, 'round.start', { combat, map: mapFacts(map) }, { by }));
     if (creature) {
-      const fx = { creature, combat: combatFacts, map: mapFacts(map) };
+      const fx = { creature, combat, map: mapFacts(map) };
       const res = modules.emit(a.cid, 'turn.start', fx, { by });
-      notes.push(...res.notes.filter((n) => n.to === 'table').map((n) => `${n.name}: ${n.text}`));
-      notes.push(...applyToMap({ maps, cid: a.cid, mapId: map.id, actions: res.actions, fx, by }));
+      table(res);
+      doIt(res, fx);
     }
     return notes;
   };
@@ -101,19 +95,12 @@ export function registerCombat(app, r) {
     if (!dm && body.action === 'roll' && combat.entries.find((e) => e.id === token.id)?.init != null) throw new BadRequestError('You already rolled initiative.');
 
     const rolls = [];
-    const roll = (m, entry) => {
-      const t = m.tokens.find((x) => x.id === entry.id);
-      const mod = initiativeMod(a.cid, t);
-      const die = d20();
-      Object.assign(entry, { init: die + mod, mod });
-      rolls.push({ id: t.id, name: t.name, d20: die, mod, total: die + mod });
-    };
+    const roll = (m, entry) => rolls.push(rollEntry(sheets, a.cid, m, entry));
+    let setOne = null;
     const reasons = { start: 'fight started', end: 'fight ended', next: 'next turn', prev: 'previous turn' };
     const saved = maps.change(a.cid, map.id, (m) => {
       if (body.action === 'start') {
-        const ids = new Set(body.ids ?? m.tokens.map((t) => t.id));
-        m.combat = { round: 1, turn: null, entries: m.tokens.filter((t) => ids.has(t.id)).map((t) => ({ id: t.id, init: null, mod: null })) };
-        for (const e of m.combat.entries) if (m.tokens.find((t) => t.id === e.id).kind !== 'pc') roll(m, e);
+        rolls.push(...beginFight(sheets, a.cid, m, body.ids ?? null));
       } else if (body.action === 'end') {
         m.combat = null;
       } else if (body.action === 'next' || body.action === 'prev') {
@@ -134,11 +121,19 @@ export function registerCombat(app, r) {
         const which = token ? m.combat.entries.filter((e) => e.id === token.id) : m.combat.entries.filter((e) => e.init == null && kindOf(e) !== 'pc');
         for (const e of which) roll(m, e);
       } else if (body.action === 'set') {
-        Object.assign(m.combat.entries.find((e) => e.id === token.id), { init: body.init, mod: initiativeMod(a.cid, token) });
+        const mod = initiativeMod(sheets, a.cid, token);
+        Object.assign(m.combat.entries.find((e) => e.id === token.id), { init: body.init, mod });
+        setOne = { id: token.id, d20: null, mod, total: body.init, by: 'set' };
       }
     }, { by: request.user.id, reason: reasons[body.action] ?? 'initiative' });
-    // Campaign modules: a new round, then the new turn's creature (regeneration, ongoing damage, morale…).
-    const notes = body.action === 'next' && modules ? turnModules(a, saved, combat.round, request.user.id) : [];
+    // Campaign modules: the turn that ended, a new round, then the new turn's creature (regeneration, ongoing
+    // damage, morale…); a fight starting or ending, and initiative rolled or set.
+    const notes = [];
+    if (modules) {
+      if (body.action === 'next') notes.push(...turnModules(a, saved, combat.round, combat.turn ?? null, request.user.id));
+      const heard = { started: body.action === 'start', ended: body.action === 'end' ? { round: combat.round, turn: null, count: combat.entries.length } : null, rolls: [...rolls.map((x) => ({ ...x, by: 'roll' })), ...(setOne ? [setOne] : [])] };
+      if (heard.started || heard.ended || heard.rolls.length) notes.push(...fightModules({ maps, sheets, store, modules }, a.cid, map.id, heard, request.user.id));
+    }
     const latest = notes.length ? maps.get(a.cid, map.id) : saved;
     return { map: maps.view(latest, a), rolls, ...(notes.length && { notes }) };
   });
