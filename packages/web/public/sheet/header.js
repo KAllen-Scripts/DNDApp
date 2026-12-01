@@ -11,6 +11,7 @@ import { h } from '../page/dom.js';
 import { storage } from '../page/api.js';
 import { featureRows } from '/shared/class-features.js';
 import { shortRest, longRest, formatBonus } from '/shared/sheet.js';
+import { clockText } from '/shared/settings.js';
 import { CONDITION_NAMES, CONDITION_TEXT, EXHAUSTION_2014, SHEET_CONDITIONS, changeHp } from '/shared/conditions.js';
 
 const MODE_KEY = 'dndapp.sheetMode';
@@ -173,21 +174,26 @@ export function sheetHeader(ctx) {
     h('span', {}, text), h('button', { type: 'button', class: 'chip-x', 'aria-label': label, title: label, onclick: onRemove }, '×'));
   let drawnConditions = '';
   state.renders.push(() => {
-    const key = JSON.stringify([state.sheet.conditions, state.sheet.exhaustion, state.sheet.concentration, ctx.edition()]);
+    const key = JSON.stringify([state.sheet.conditions, state.sheet.exhaustion, state.sheet.concentration, state.sheet.timers, state.settings?.calendar, ctx.edition()]);
     if (key === drawnConditions) return;
     drawnConditions = key;
     const ex = state.sheet.exhaustion ?? 0;
     const exText = ctx.edition() === '2024' ? `−${2 * ex} to every d20 test, −${5 * ex} ft speed` : EXHAUSTION_2014.slice(1, ex + 1).join(' ');
     add.replaceChildren(new Option('+ Condition', ''), ...SHEET_CONDITIONS.filter((c) => !state.sheet.conditions.includes(c)).map((c) => new Option(CONDITION_NAMES[c], c)),
       ...(ex < 6 ? [new Option(ex ? `Exhaustion ${ex + 1}` : 'Exhaustion', 'exhaustion')] : []));
+    // What runs out on the campaign clock (durations.js): the time it ends, as the DM's clock says it.
+    const timers = state.sheet.timers ?? [];
+    const until = (t) => `until ${clockText(t.ends, state.settings?.calendar ?? null).split(' · ')[0]}`;
+    const concTimer = timers.find((t) => t.kind === 'concentration' && t.name === state.sheet.concentration);
     chips.replaceChildren(
-      ...(state.sheet.concentration ? [chip(`Concentrating: ${state.sheet.concentration}`, 'Damage asks for a Constitution save to keep it. Casting another concentration spell ends it.', 'conc',
+      ...(state.sheet.concentration ? [chip(`Concentrating: ${state.sheet.concentration}${concTimer ? ` (${until(concTimer)})` : ''}`, 'Damage asks for a Constitution save to keep it. Casting another concentration spell ends it.', 'conc',
         () => { state.sheet.concentration = ''; changed(); }, `Stop concentrating on ${state.sheet.concentration}`)] : []),
       ...state.sheet.conditions.map((c) => chip(CONDITION_NAMES[c], CONDITION_TEXT[c], 'cond', () => {
         state.sheet.conditions = state.sheet.conditions.filter((x) => x !== c);
         changed();
       }, `End ${CONDITION_NAMES[c]}`)),
       ...(ex ? [chip(`Exhaustion ${ex}`, exText, 'cond exhaustion', () => { state.sheet.exhaustion = ex - 1; changed(); }, 'One less level of exhaustion')] : []),
+      ...timers.filter((t) => t.kind !== 'concentration').map((t) => h('span', { class: 'chip timer', title: 'Ends when the DM moves the clock past this time.' }, `${t.name} (${until(t)})`)),
       add,
     );
   });

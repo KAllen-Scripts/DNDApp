@@ -35,8 +35,8 @@ test('map Undo: the button brings back a removed token and takes back a wall; Ct
     page.click('#map-undo');
     await page.waitFor(() => !tokenNames(page).includes('Ogre'));
     page.click('#map-undo');
-    await page.waitFor(() => now().walls.length === 0);
-    assert.match(page.text('#map-status'), /Undid a wall or door change/);
+    // The server has it before the page says so: wait for the page.
+    await page.waitFor(() => now().walls.length === 0 && /Undid a wall or door change/.test(page.text('#map-status')), { what: 'the wall undo' });
 
     page.click('#map-undo');
     await page.waitFor(() => /Nothing to undo/.test(page.text('#map-status')));

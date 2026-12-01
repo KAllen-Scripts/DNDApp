@@ -255,7 +255,8 @@ export function classProficient(classKeyName, entry) {
 
 /** A clean inventory line. */
 export function normalizeGear(g = {}) {
-  const qty = int(g.qty, { min: 1, max: 9999, fallback: 1 });
+  // 0 is allowed: arrows that ran out stay on the list until more are bought or picked up.
+  const qty = int(g.qty, { min: 0, max: 9999, fallback: 1 });
   const w = g.weapon && typeof g.weapon === 'object' ? g.weapon : null;
   const a = g.armor && typeof g.armor === 'object' ? g.armor : null;
   return {
@@ -304,7 +305,81 @@ export function normalizeGear(g = {}) {
     weight: g.weight == null || g.weight === '' || !Number.isFinite(Number(g.weight)) ? null : Math.max(0, Number(g.weight)),
     text: str(g.text, 8000),
     source: str(g.source, 200),
+    // A weapon that fires ammunition: the inventory line it takes it from (null: found by name, ammoFor).
+    ...(w && { ammo: g.ammo == null || g.ammo === '' ? null : str(g.ammo, 64) }),
+    // Ammunition: how many were shot since the last time some were picked up again (half come back).
+    ...(g.ammo_spent > 0 && { ammo_spent: int(g.ammo_spent, { min: 0, max: 9999, fallback: 0 }) }),
   };
+}
+
+// ---------- ammunition (a bow's arrows, a crossbow's bolts) ----------
+
+/** Does this weapon line fire ammunition (a bow, a crossbow, a sling)? */
+export const usesAmmo = (g) => !!g?.weapon?.properties?.includes('ammunition');
+
+/** What a weapon shoots, by its name: arrows for bows, bolts for crossbows… (a pattern for the ammunition line's name). */
+function ammoPattern(name) {
+  const n = String(name ?? '').toLowerCase();
+  if (/crossbow/.test(n)) return /\bbolts?\b/i;
+  if (/\bbow\b|longbow|shortbow/.test(n)) return /\barrows?\b/i;
+  if (/sling/.test(n)) return /\b(?:sling )?bullets?\b|\bstones?\b/i;
+  if (/blowgun/.test(n)) return /\bneedles?\b/i;
+  if (/pistol|musket|rifle|revolver|firearm|shotgun/.test(n)) return /\bbullets?\b|\brounds?\b|cartridges?/i;
+  return /\b(?:arrows?|bolts?|bullets?|needles?|ammunition)\b/i;
+}
+
+/**
+ * The inventory line a weapon takes its ammunition from: the one picked on the weapon (`ammo`), else the
+ * first line whose name fits ("Arrows", "Arrows +1" for a longbow; "Crossbow bolts" for a crossbow). Null
+ * for a weapon that needs none, or when there's no such line.
+ */
+export function ammoFor(g, inventory = []) {
+  if (!usesAmmo(g)) return null;
+  const others = (inventory ?? []).filter((x) => x.id !== g.id && !x.weapon && !x.armor);
+  if (g.ammo) {
+    const picked = others.find((x) => x.id === g.ammo);
+    if (picked) return picked;
+  }
+  const re = ammoPattern(g.name);
+  return others.find((x) => re.test(x.name) && x.qty > 0) ?? others.find((x) => re.test(x.name)) ?? null;
+}
+
+/**
+ * Shoot one: the inventory with one less of the weapon's ammunition (and one more to pick up later).
+ * Returns { inventory, line (the ammunition line after), left } or { none: 'no-line' | 'empty', name } when
+ * there's nothing to shoot.
+ */
+export function spendAmmo(inventory, weaponId, n = 1) {
+  const g = (inventory ?? []).find((x) => x.id === weaponId);
+  const found = g && ammoFor(g, inventory);
+  if (!found) return { none: 'no-line', name: '' };
+  // "Arrows (20)" ×1 is twenty arrows: counted one by one from the first shot.
+  const line = unbundle(found);
+  inventory = inventory.map((x) => (x.id === line.id ? line : x));
+  if (line.qty < n) return { none: 'empty', name: line.name };
+  const out = inventory.map((x) => (x.id === line.id ? { ...x, qty: x.qty - n, ammo_spent: (x.ammo_spent ?? 0) + n } : x));
+  const after = out.find((x) => x.id === line.id);
+  return { inventory: out, line: after, left: after.qty };
+}
+
+/** A bundle line ("Arrows (20)" ×2) as single pieces ("Arrows" ×40, the weight per piece). Other lines as they are. */
+export function unbundle(line) {
+  const m = /^(.*?)\s*\((\d+)\)\s*$/.exec(line.name);
+  const per = m ? Number(m[2]) : 1;
+  if (per < 2) return line;
+  return { ...line, name: m[1], qty: line.qty * per, ...(line.weight != null && { weight: Math.round((line.weight / per) * 1000) / 1000 }) };
+}
+
+/** Give ammunition back (Undo): n more on that line, n fewer to pick up. */
+export function refundAmmo(inventory, lineId, n = 1) {
+  return (inventory ?? []).map((x) => (x.id === lineId ? { ...x, qty: x.qty + n, ammo_spent: Math.max(0, (x.ammo_spent ?? 0) - n) } : x));
+}
+
+/** After the fight, pick up half of what was shot (PHB: "recover half your expended ammunition"). Returns { inventory, back }. */
+export function recoverAmmo(inventory, lineId) {
+  const line = (inventory ?? []).find((x) => x.id === lineId);
+  const back = Math.floor((line?.ammo_spent ?? 0) / 2);
+  return { inventory: (inventory ?? []).map((x) => (x.id === lineId ? { ...x, qty: x.qty + back, ammo_spent: 0 } : x)), back };
 }
 
 /**

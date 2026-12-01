@@ -64,7 +64,7 @@ DNDApp/
                   transcript.js (transcript parser), citations.js (the [S12 01:23:45] citation format),
                   modules.js (campaign modules: the format, its checker, the rules engine), module-sheet.js (their sheet rules, worked out with
                   the sheet) and module-catalogue.js (the ready-made ones),
-                  sheet.js (character sheet rules), dice.js (dice notation and rolling),
+                  sheet.js (character sheet rules), dice.js (dice notation and rolling), manoeuvres.js (grapple and shove on the map),
                   map.js (map documents: tokens, pins, fog, initiative, templates, snapping and distances) re-exporting map-world.js
                            (places, maps inside maps, journeys, travel times, roads, random encounters), map-sight.js (walls and doors,
                            line of sight, lights, the players' fog mask) and map-height.js (raised areas, stairs, bridges, seeing over
@@ -94,7 +94,7 @@ DNDApp/
                   feats.js (feats that change the sheet's numbers or rolls), flight.js (what gives a character a flying speed: wings, items, the Fly spell), attack-extras.js (what class features add to an attack
                            or spell: Weapon Mastery, Sneak Attack, Smite, Rage...), item-names.js (names the Inventory suggests),
                   bestiary.js (the DM's creatures: a kind of creature or a person, type and challenge), encounter.js (how hard a fight is, DMG 2014 and 2024),
-                  attacks.js (attacks and area spells from the map: a sheet's and a stat block's actions and spells, the DM's own (custom), defenses, advantage, rolling, the log players get) with attack-riders.js (extra damage on a hit, like Sneak Attack) and spell-effects.js (what a spell does besides damage: conditions, how long it lasts, difficult terrain, targets; spells in play on a map and how they end),
+                  attacks.js (attacks and area spells from the map: a sheet's and a stat block's actions and spells, the DM's own (custom), defenses, advantage, rolling, the log players get) with attack-riders.js (extra damage on a hit, like Sneak Attack) and spell-effects.js (what a spell does besides damage: conditions, how long it lasts, difficult terrain, targets, its turns; spells in play on a map and how they end), turn-effects.js (start and end of turn: timed effects and what's due on a turn),
                   wiki.js (wiki text: `:::for` / `:::dm` blocks, [[links]], who a part is available to), wiki-time.js (in-game times
                            read and written), wiki-templates.js (the starter templates)
     server/
@@ -109,7 +109,7 @@ DNDApp/
                           rests.js (hit dice, short and long rests), level-up.js (levelling up; the DM giving levels),
                           maps.js (maps, fog, walls, lights, terrain, variants, links, places, travel, pings) with map-tokens.js (tokens and their pictures, pins), attacks.js (attacks and area spells from the map),
                           map-creator.js (maps made in the creator, starting maps, the AI draft, levels, the DM's own assets and stamps),
-                          combat.js (initiative, spell templates), creatures.js (the DM's creatures, Find online),
+                          combat.js (initiative, spell templates) with turns.js (start and end of turn: timed effects, saves again, ongoing damage), creatures.js (the DM's creatures, Find online),
                           companions.js (companions on the sheet), item-actions.js (Use on an item's action),
                           items.js (the DM's items: look up, Find online), merchants.js (merchants, stock, buying, placing on maps),
                           wiki.js (the DM's wiki: pages, history, View as) with wiki-viewer.js (players' wiki), wiki-overview.js,
@@ -184,7 +184,7 @@ DNDApp/
                               modules.js (⚙ → Modules: the DM's campaign modules; players' House rules; module messages arriving), module-pages.js (modules' page parts)
                   sheet/      sheet.js (Sheet tab) with inventory.js (the Inventory tab), spells.js (the Spells box), characters.js (the
                               player's characters above it), header.js (the header), spend.js (the Spend list), builder.js (the character builder) with creation-help.js (its Class, Race and Background steps), background.js,
-                              traits.js, attacks.js, class-features.js, wild-shape.js, companions.js, item-actions.js, level-up.js, modules.js (the House rules box), fold.js
+                              traits.js, attacks.js, class-features.js, wild-shape.js, companions.js, downtime.js, item-actions.js, level-up.js, modules.js (the House rules box), fold.js
                               (options that open when asked)
                   items/      items.js (the DM's Items, shown in the wiki's space), merchants.js (the DM's Merchants and the shop players buy
                               from and sell to), stash.js (the party stash), item-card.js (an item's card)
@@ -193,7 +193,7 @@ DNDApp/
                   map/        map.js (Map tab: loading, drawing, tokens, selection, panning and zooming) with state.js (shared state),
                               fog.js (fog of war and the DM's fog tools), walls.js (walls, doors, terrain, raised areas, roofs, stairs, lights,
                               AI walls), pins.js, signals.js (pings and quick drawings), ruler.js (measuring), dm-tools.js (the DM's
-                              tools), combat.js (turn order), markers.js (the Markers toggle, M to peek), lighting.js (night, glows,
+                              tools), combat.js (turn order) with timed.js (timed effects in it), markers.js (the Markers toggle, M to peek), lighting.js (night, glows,
                               darkvision grey), shadows.js (height shadows), roofs.js (roofs drawn in play), badges.js (campaign modules' badges on tokens), view-as.js (the DM's View as a player), weather.js (rain, snow, mist, water ripples),
                               companions.js (a player's companions and summons), spell-templates.js, attacks.js (attacks and area spells:
                               the picker, targeting, the cards, the Attack log), full-screen.js, places.js (the world: places, the breadcrumb,
@@ -577,11 +577,11 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 | 6.4 | Character sheets: several characters, contents, attacks and spells, Inventory, item actions, Wild Shape, companions, class/subclass/race features, features in play, level up, creation help, backgrounds, point buy, layouts, rules, saving, upload, spell lookup, pictures, beside the map, Review sheet | [docs/spec/sheets.md](docs/spec/sheets.md) |
 | 6.5 | Dice: server rolls, 3D rollers (Deluxe, Classic), styles, sharing | [docs/spec/dice.md](docs/spec/dice.md) |
 | 6.6 | Maps: import, showing, reading, tokens, companions, fog, walls and sight, height, bridges, stairs, hit points, stat blocks, pins, lights, pings, movement, variants, full screen, Edit map, links, map events, who can do what | [docs/spec/maps.md](docs/spec/maps.md) |
-| 6.6 | Combat on maps: spell templates, initiative, attacks and area spells, spells that aren't attacks, the DM's own effects | [docs/spec/map-combat.md](docs/spec/map-combat.md) |
+| 6.6 | Combat on maps: spell templates, initiative, start and end of turn, attacks and area spells, spells that aren't attacks, the DM's own effects | [docs/spec/map-combat.md](docs/spec/map-combat.md) |
 | 6.6 | The world: places, maps inside maps, who sees what, where everyone is, travel and time, roads, encounters | [docs/spec/world.md](docs/spec/world.md) |
 | 6.6 | The map creator: tools, floors, walls, assets, stamps, AI draft, levels, saving, export, map art | [docs/spec/map-creator.md](docs/spec/map-creator.md) |
 | 6.6, 6.9 | The DM's creatures (Bestiary and People, Find online), items and merchants | [docs/spec/creatures-items.md](docs/spec/creatures-items.md) |
-| 6.7, 6.8, 6.10 | Handouts; rests and hit dice; giving loot and XP; campaign settings; the next session; the compendium; the table chat | [docs/spec/table.md](docs/spec/table.md) |
+| 6.7, 6.8, 6.10 | Handouts; rests and hit dice; giving loot and XP; campaign settings; the next session; the compendium; the table chat; downtime | [docs/spec/table.md](docs/spec/table.md) |
 | 6.11 | The DM's wiki and its space (stages 0 to 11) | [docs/spec/wiki.md](docs/spec/wiki.md) |
 | 6.12 | Recording sessions from Discord | [docs/spec/recording.md](docs/spec/recording.md) |
 | 6.13 | Campaign modules: house rules as data, the engine, fields, tables, buttons, scripts, sheet numbers, badges on tokens, the catalogue, the module builder | [docs/spec/modules.md](docs/spec/modules.md) |

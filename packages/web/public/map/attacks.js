@@ -15,7 +15,7 @@ import { renderPinTool } from './pins.js';
 import { hideRollResult, nextD20Mode, showRolls } from '../dice/dice.js';
 import { $, h } from '../page/dom.js';
 
-const ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
+const ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha', athletics: 'Athletics', acrobatics: 'Acrobatics' };
 const MODES = { normal: 'Normal', advantage: 'Advantage', disadvantage: 'Disadvantage' };
 const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
 const FOOT = { ft: 1, m: 0.3, mi: 1 / 5280, km: 0.0003 };
@@ -59,9 +59,10 @@ function lastsText(x) {
  */
 function actionText(x) {
   const area = x.area ? `${x.area.size} ft ${x.area.shape === 'circle' ? 'sphere' : x.area.shape}` : '';
+  const beams = x.beams ? `${x.beams.count} ${x.beams.word}${x.beams.count === 1 ? '' : 's'}${x.damage ? ' of' : ''}` : '';
   const how = x.kind === 'attack' ? signed(x.bonus ?? 0) : x.kind === 'save' ? `DC ${x.dc} ${ABBR[x.save] ?? ''} save` : x.kind === 'heal' ? 'heals' : x.kind === 'effect' ? (x.self ? 'on yourself' : (x.targets_max ?? 1) > 1 ? `up to ${x.targets_max}` : '') : 'hits';
   const gives = (x.conditions ?? []).map((c) => GIVES[c] ?? c).join(', ');
-  return [how, x.damage, gives, x.difficult ? 'difficult terrain' : '', area, lastsText(x)].filter(Boolean).join(' · ');
+  return [how, [beams, x.damage].filter(Boolean).join(' '), gives, x.difficult ? 'difficult terrain' : '', area, lastsText(x)].filter(Boolean).join(' · ');
 }
 
 /** A spell (not an attack roll) that can be cast on several, or on nobody: pick them on the map, then Cast. */
@@ -91,6 +92,9 @@ export async function pickAction({ attacker = null, target = null }) {
   const choices = map.tokens.filter((t) => t.id !== target?.id && canAct(t) && (!state.canEdit || t.kind !== 'pc' || t.id === attacker.id));
   const who = choices.length > 1 ? h('select', { 'aria-label': 'Who attacks', onchange: (e) => pickAction({ attacker: map.tokens.find((t) => t.id === e.target.value), target }) }, choices.map((t) => new Option(t.name, t.id, false, t.id === attacker.id))) : null;
   const slots = res.slots;
+  // The target's cover, worked out from the walls and creatures in between; the table can say otherwise.
+  const COVER_NAMES = { none: 'No cover', half: 'Half cover (+2 AC, Dex saves)', three_quarters: 'Three-quarters cover (+5)', total: 'Total cover (can\'t be targeted)' };
+  const coverPick = res.cover ? h('select', { 'aria-label': 'Cover', 'data-cover': '', class: 'small' }, Object.entries(COVER_NAMES).map(([k, n]) => new Option(n, k, false, k === res.cover.level))) : null;
   const rows = res.actions.map((x) => {
     // What the character can add on a hit; one with options (Divine Smite's slot) has a picker beside it.
     const picks = {};
@@ -107,6 +111,9 @@ export async function pickAction({ attacker = null, target = null }) {
     const slotPick = x.level >= 1 && x.upcast ? h('select', { 'aria-label': `${x.name}: slot level` }, Array.from({ length: 10 - x.level }, (_, k) => new Option(`${ORD[x.level + k]} level${slots ? ` (${slots[x.level + k] ?? 0}${slots.pact?.level === x.level + k ? ` + ${slots.pact.left} pact` : ''} left)` : ''}`, x.level + k))) : null;
     // A creature's spells use no slots the app keeps (the DM keeps count; its uses a day are shown).
     const useSlot = x.level >= 1 && slots ? h('input', { type: 'checkbox', checked: true }) : null;
+    // A bow's arrows (a crossbow's bolts): how many are left, and whether to count this shot.
+    const ammo = x.ammo ? res.ammo?.[x.id] : null;
+    const useAmmo = ammo ? h('input', { type: 'checkbox', checked: ammo.left > 0, 'data-use-ammo': '' }) : null;
     const left = x.level >= 1 && slots && !slotPick ? h('span', { class: 'muted small' }, ` ${(slots[x.level] ?? 0) + (slots.pact?.level === x.level ? slots.pact.left : 0)} ${ORD[x.level]}-level slots left`) : null;
     const go = () => {
       const opts = {
@@ -116,6 +123,8 @@ export async function pickAction({ attacker = null, target = null }) {
         two_hands: !!twoHands?.checked,
         ...(slotPick && { slot: Number(slotPick.value) }),
         ...(useSlot && { use_slot: useSlot.checked }),
+        ...(useAmmo && { use_ammo: useAmmo.checked }),
+        ...(coverPick && coverPick.value !== res.cover?.level && { cover: coverPick.value }),
       };
       dialog.close();
       state.lastAttacker = attacker.id;
@@ -123,6 +132,8 @@ export async function pickAction({ attacker = null, target = null }) {
       if (x.area && !(target && x.kind !== 'save' && x.kind !== 'effect')) return placeArea(attacker, x, opts);
       // On yourself (range Self: Shield, Mage Armor on you, Misty Step).
       if (x.self) return send({ attacker: attacker.id, action: x.id, targets: [attacker.id], ...opts });
+      // Darts, rays or beams: tap who each one goes to (the picked target gets them all to start with).
+      if (x.beams) return startTargeting(attacker, x, opts, target ? Array(x.beams.count).fill(target.id) : []);
       if (picksSeveral(x)) return startTargeting(attacker, x, opts, target ? [target.id] : []);
       if (target) return send({ attacker: attacker.id, action: x.id, target: target.id, ...opts });
       startTargeting(attacker, x, opts);
@@ -134,12 +145,13 @@ export async function pickAction({ attacker = null, target = null }) {
         h('span', { class: 'muted small' }, [actionText(x), x.uses].filter(Boolean).join(' · ')),
       ),
       sit,
-      ...(riders.length || twoHands || slotPick || useSlot ? [h('div', { class: 'attack-opts' },
+      ...(riders.length || twoHands || slotPick || useSlot || useAmmo ? [h('div', { class: 'attack-opts' },
         ...riders,
         twoHands ? h('label', { class: 'map-check small' }, twoHands, ` Two hands (${x.damage2})`) : null,
         slotPick,
         useSlot ? h('label', { class: 'map-check small', title: 'Untick for a scroll, an item or a free casting' }, useSlot, ' Use a spell slot') : null,
         left,
+        useAmmo ? h('label', { class: `map-check small${ammo.left ? '' : ' attack-out'}`, title: 'One comes off your Inventory a shot (Undo gives it back). Untick for one you picked up or the DM gives you.' }, useAmmo, ` Use ammunition (${ammo.name}: ${ammo.left} left)`) : null,
       )] : []),
     );
   });
@@ -155,8 +167,17 @@ export async function pickAction({ attacker = null, target = null }) {
         target ? '' : ' · then tap who (an area spell: place it)',
       ),
       modeRow,
+      coverPick ? h('p', { class: 'attack-cover small' }, h('label', {}, `${target.name}: `, coverPick), res.cover.reason ? h('span', { class: 'muted' }, ` (${res.cover.reason})`) : null) : null,
       attacks.length ? h('h3', {}, 'Attacks') : null,
       ...attacks,
+      target ? h('h3', {}, 'Grapple or shove') : null,
+      target ? h('div', { class: 'attack-manoeuvres' },
+        ...[['grapple', false, 'Grapple', 'Grappled on a win (its speed is 0)'], ['shove', false, 'Shove: knock prone', 'Prone on a win'], ['shove', true, 'Shove: push 5 ft', 'Pushed 5 ft away on a win']].map(([kind, push, label, title]) =>
+          h('button', { type: 'button', class: 'ghost', 'data-manoeuvre': `${kind}${push ? '-push' : ''}`, title: `${title}. 2014: Athletics against its Athletics or Acrobatics; 2024: its Str or Dex save.`, onclick: () => {
+            dialog.close();
+            state.lastAttacker = attacker.id;
+            send({ attacker: attacker.id, target: target.id, kind, push }, 'manoeuvre');
+          } }, label))) : null,
       spells.length ? h('h3', {}, 'Spells') : null,
       ...spells,
       !rows.length ? h('p', { class: 'muted' }, attacker.kind === 'pc' ? 'Nothing on the character sheet to use yet: equip a weapon in the Inventory, or add attacks and spells.' : `Its stat block has no attacks the app can read. Fill it in (Stat block) and try again${state.canEdit ? ', or make your own with Something else' : ''}.`) : null,
@@ -291,6 +312,23 @@ function drawTargeting() {
       h('span', {}, `Tap who ${name} ${t.action.source === 'spell' ? 'casts' : 'attacks with'} ${t.action.name}${t.action.source === 'spell' ? ' on' : ''}`),
       h('button', { type: 'button', class: 'ghost', onclick: stopTargeting }, 'Cancel'),
     );
+  } else if (t.action.beams) {
+    // Darts, rays or beams: each tap sends one more at that creature (tap the same one again for two).
+    const { count, word } = t.action.beams;
+    const counts = new Map();
+    for (const id of t.picked) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const names = [...counts].map(([id, n]) => `${state.current.tokens.find((x) => x.id === id)?.name ?? '?'}${n > 1 ? ` ×${n}` : ''}`);
+    const cast = () => {
+      const { picked, action, opts } = t;
+      stopTargeting();
+      send({ attacker: t.attacker, action: action.id, beams: picked, ...opts });
+    };
+    bar.replaceChildren(...[
+      h('span', {}, names.length ? `${t.action.name}: ${names.join(', ')} (${t.picked.length} of ${count} ${word}s)` : `Tap who each ${word} of ${t.action.name} goes to (${count}; tap one twice for two)`),
+      t.picked.length ? h('button', { type: 'button', class: 'ghost', 'data-beam-undo': '', onclick: () => { t.picked.pop(); drawTargeting(); renderTokens(); } }, `Take one ${word} back`) : null,
+      h('button', { type: 'button', class: 'primary', 'data-cast': '', disabled: !t.picked.length, onclick: cast }, 'Cast'),
+      h('button', { type: 'button', class: 'ghost', onclick: stopTargeting }, 'Cancel'),
+    ].filter(Boolean));
   } else {
     const max = t.action.targets_max ?? 1;
     const names = t.picked.map((id) => state.current.tokens.find((x) => x.id === id)?.name).filter(Boolean);
@@ -319,6 +357,12 @@ export function stopTargeting() {
 /** A tap on a token while picking a target (map.js calls it before anything else a tap does). */
 export function pickTarget(token) {
   const t = state.targeting;
+  if (t?.picked && t.action.beams) {
+    // One more dart, ray or beam at whoever was tapped (until they're all aimed).
+    if (t.picked.length < t.action.beams.count) t.picked.push(token.id);
+    drawTargeting();
+    return renderTokens();
+  }
   if (t?.picked) {
     // Several: a tap adds them (up to the spell's number) or takes them off again.
     const i = t.picked.indexOf(token.id);
@@ -430,7 +474,8 @@ function targetLine(e, t) {
     bits.push(`${t.attack.total}${d20}${t.ac != null ? ` vs AC ${t.ac}` : ''}`);
     bits.push(t.crit ? 'critical hit!' : t.hit === true ? 'hit' : t.hit === false ? (t.attack.natural === 1 ? 'natural 1, miss' : 'miss') : 'the DM decides');
   }
-  if (t.save) bits.push(`${ABBR[t.save.ability] ?? ''} ${t.save.check ? 'check' : 'save'} ${t.save.auto_fail ? 'fails (can’t move)' : `${t.save.total} vs DC ${t.save.dc}: ${t.save.success ? (t.save.check ? 'breaks free' : 'saved') : 'failed'}`}`);
+  if (t.save?.contest) bits.push(`${ABBR[t.save.ability] ?? ''} ${t.save.auto_fail ? 'can’t resist' : `${t.save.total} vs ${t.save.dc}: ${t.save.success ? 'resists' : 'loses'}`}`);
+  else if (t.save) bits.push(`${ABBR[t.save.ability] ?? ''} ${t.save.check ? 'check' : 'save'} ${t.save.auto_fail ? 'fails (can’t move)' : `${t.save.total} vs DC ${t.save.dc}: ${t.save.success ? (t.save.check ? 'breaks free' : 'saved') : 'failed'}`}`);
   // What the spell did besides damage: Entangle's restrained, Invisibility's invisible.
   if (t.conditions?.length) bits.push(t.conditions.join(', '));
   else if (t.effect) bits.push('under the spell');
@@ -443,7 +488,7 @@ function targetLine(e, t) {
   const ended = t.concentration?.ended?.length ? `, ${t.concentration.ended.join(' and ')} ends` : '';
   const conc = t.concentration ? (t.concentration.rolled == null ? ` Concentration: Con save DC ${t.concentration.dc}.` : ` Concentration (DC ${t.concentration.dc}): ${t.concentration.rolled}, ${t.concentration.kept ? 'kept' : 'lost'}${ended}.`) : '';
   return h('li', { class: `attack-target${t.hit === false || (t.save?.success && !t.amount) ? ' missed' : ''}${t.crit ? ' crit' : ''}` },
-    h('strong', {}, t.name), ': ', bits.join(', '), state_,
+    h('strong', {}, t.name), t.beam && e.action.beams ? h('span', { class: 'muted' }, ` (${e.action.beams.word} ${t.beam})`) : null, ': ', bits.join(', '), state_,
     notes.length ? h('span', { class: 'muted small' }, ` (${notes.join('; ')})`) : null,
     conc ? h('span', { class: 'small' }, conc) : null,
     state.canEdit && t.status === 'pending' ? h('span', { class: 'attack-dm' },
@@ -464,10 +509,10 @@ export function card(e, { close = false } = {}) {
       close ? h('button', { type: 'button', class: 'ghost icon-btn', 'aria-label': 'Close', onclick: () => el.remove() }, '✕') : null,
     ),
     e.targets.length ? h('ul', {}, e.targets.map((t) => targetLine(e, t))) : h('p', { class: 'muted small' }, e.action.kind === 'effect' ? 'Cast.' : 'Nobody was caught in it.'),
-    lasts || e.ended?.length ? h('p', { class: 'muted small' }, [lasts && `Lasts: ${lasts}.`, e.ended?.length && `${e.ended.join(' and ')} ended (concentration).`].filter(Boolean).join(' ')) : null,
+    lasts || e.ended?.length || e.action.ammo ? h('p', { class: 'muted small' }, [lasts && `Lasts: ${lasts}.`, e.ended?.length && `${e.ended.join(' and ')} ended (concentration).`, e.action.ammo && `${e.action.ammo.name}: ${e.action.ammo.left} left.`].filter(Boolean).join(' ')) : null,
     state.canEdit && e.status !== 'undone' && e.action.kind !== 'break' ? h('footer', {},
       e.status === 'pending' && e.targets.filter((t) => t.status === 'pending').length > 1 ? h('button', { type: 'button', class: 'primary', onclick: () => settle(e, 'apply') }, 'Apply all') : null,
-      h('button', { type: 'button', class: 'ghost', title: 'Put the hit points (and any spell slot) back', onclick: () => settle(e, 'undo') }, 'Undo'),
+      h('button', { type: 'button', class: 'ghost', title: 'Put the hit points (and any spell slot, arrow and action) back', onclick: () => settle(e, 'undo') }, 'Undo'),
     ) : null,
     e.status === 'undone' ? h('p', { class: 'muted small' }, 'Undone by the DM.') : null,
   );

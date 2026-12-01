@@ -29,6 +29,7 @@ import { computeSheet, hitDice, longRest, shortRest, spendHitDie, formatBonus } 
 import { featureRow, healFeature, healWithSlot, restText, setRolled } from '@dndapp/shared/class-features.js';
 import { costlyMaterial, drinkPotion, materialLine, scrollReading, useUpOne } from '@dndapp/shared/gear.js';
 import { castWithSlot } from '@dndapp/shared/spell-slots.js';
+import { spellTimer } from '@dndapp/shared/durations.js';
 import { BadRequestError } from '../store.js';
 import { createEditions } from './editions.js';
 
@@ -55,6 +56,8 @@ export function normalizeRest(r = {}) {
 export const canHearRest = (rest, { role, userId }) => role === 'dm' || rest.user_ids.includes(userId);
 
 export function createRests({ db, archive, store, sheets, rolls, books = null, config, editions = createEditions({ store, books, config }) }) {
+  // The campaign clock (minutes since day 1 began), for spells that run out on it (durations.js).
+  const clockOf = (cid) => store?.getSettings?.(cid)?.clock ?? null;
   const events = new EventEmitter();
   events.setMaxListeners(0);
 
@@ -176,7 +179,8 @@ export function createRests({ db, archive, store, sheets, rolls, books = null, c
         check = { total: rolled.total, dc: reading.check.dc, roll: rolled };
       }
       const cast = !check || check.total >= check.dc;
-      const saved = sheets.save(cid, userId, useUpOne(current.sheet, id), { reason: `read ${line.name}${cast ? ` (cast ${spell.name})` : ' (the check failed; the scroll is used up)'}` });
+      const used = useUpOne(current.sheet, id);
+      const saved = sheets.save(cid, userId, cast ? spellTimer(used, spell, clockOf(cid)) : used, { timers: true, reason: `read ${line.name}${cast ? ` (cast ${spell.name})` : ' (the check failed; the scroll is used up)'}` });
       return { spell, cast, check: check && { total: check.total, dc: check.dc }, dc: reading.dc, attack: reading.attack, ...saved };
     },
 
@@ -186,6 +190,13 @@ export function createRests({ db, archive, store, sheets, rolls, books = null, c
      * slot is spent (an ordinary one of that level, else a Pact Magic one).
      * @returns { level, used: 'slot' | 'pact', sheet, version, updated_at }
      */
+    /** A spell cast without a slot (a ritual) that lasts a while: its timer on the sheet (durations.js). */
+    spellCast(cid, userId, spell) {
+      const current = sheets.get(cid, userId);
+      const after = spellTimer(current.sheet, spell, clockOf(cid));
+      if (after !== current.sheet) sheets.save(cid, userId, after, { timers: true, reason: `cast ${spell.name}` });
+    },
+
     async castSpell(cid, userId, id, { slot = null } = {}) {
       const current = sheets.get(cid, userId);
       const spell = (current.sheet.spells ?? []).find((s) => s.id === id);
@@ -199,8 +210,8 @@ export function createRests({ db, archive, store, sheets, rolls, books = null, c
       }
       // A costly component the spell consumes (Revivify's diamond) is taken from the inventory when it's there.
       const line = costlyMaterial(spell)?.consumed ? materialLine(cast.sheet, spell) : null;
-      const after = line ? useUpOne(cast.sheet, line.id) : cast.sheet;
-      const saved = sheets.save(cid, userId, after, { reason: `cast ${spell.name} (${ordinal(cast.level)}-level ${cast.used === 'pact' ? 'Pact Magic ' : ''}slot${line ? `, used up ${line.name}` : ''})` });
+      const after = spellTimer(line ? useUpOne(cast.sheet, line.id) : cast.sheet, spell, clockOf(cid));
+      const saved = sheets.save(cid, userId, after, { timers: true, reason: `cast ${spell.name} (${ordinal(cast.level)}-level ${cast.used === 'pact' ? 'Pact Magic ' : ''}slot${line ? `, used up ${line.name}` : ''})` });
       return { level: cast.level, used: cast.used, material: line?.name ?? null, ...saved };
     },
 
