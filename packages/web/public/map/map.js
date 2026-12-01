@@ -16,7 +16,7 @@ import { PICK_KEY, SHOW_GRID_KEY, base, downloadUvtt, report, state, status } fr
 import { canChangeTemplate, placeTemplate, renderTemplates, selectTemplate, templateControls, templateDialog, templateMove, templateUp } from './spell-templates.js';
 import { openShop } from '../items/merchants.js';
 import { openCreator } from './creator/creator.js';
-import { chooseTokenPicture, fillStats, forgetPlayers, importMap, newMapDialog, recordDialog, removeToken, removeTokenPicture, saveCreature, settingsDialog, statsDialog, tokenDialog } from './dm-tools.js';
+import { chooseTokenPicture, undoMapEdit, fillStats, forgetPlayers, importMap, newMapDialog, recordDialog, removeToken, removeTokenPicture, saveCreature, settingsDialog, statsDialog, tokenDialog } from './dm-tools.js';
 import { renderCombat } from './combat.js';
 import { companionDialog, companionRolls, dismissCompanion, myCompanion } from './companions.js';
 import { attackControls, attackLog, customForm, pickTarget, seeAttacks, spellTags, stopTargeting } from './attacks.js';
@@ -34,6 +34,7 @@ import { aiGuesses, areaMiddle, climbs, doorAt, doorControls, lights, raised, ra
 import { dropPin, myPins, pinControls, pinMove, pinUp, renderPins, renderPinTool } from './pins.js';
 import { finishStroke, onSignal, ping, renderSignals } from './signals.js';
 import { placeMeasure, renderMeasureTools, renderRuler, rulerPoint } from './ruler.js';
+import { initViewAs, refreshViewAs, renderViewAs, viewer } from './view-as.js';
 
 export const KIND_LABELS = { battle: 'Battle map', dungeon: 'Dungeon', building: 'Building', town: 'Town', region: 'Region', world: 'World', other: 'Map' };
 const MAX_ZOOM = 8;
@@ -48,8 +49,14 @@ export async function loadMaps({ campaignId, userId, guarded }) {
   state.images.clear();
   for (const url of state.tokenPictures.values()) if (url) URL.revokeObjectURL(url);
   state.tokenPictures.clear();
-  const { can_edit, maps, walls_effort, clock } = await api('GET', base());
+  const { can_edit, maps, walls_effort, clock, players } = await api('GET', base());
   state.canEdit = can_edit;
+  state.dmView = can_edit;
+  state.players = players ?? [];
+  state.viewAs = null;
+  state.notShown = null;
+  $('#tab-map').classList.remove('viewing-as');
+  renderViewAs();
   state.clock = clock ?? null;
   renderClock();
   state.wallsEffort = walls_effort ?? '';
@@ -124,7 +131,10 @@ export function onMap(map) {
   if (i >= 0) state.maps[i] = map;
   else state.maps.push(map);
   renderPicker();
-  if (state.current?.id === map.id) {
+  if (state.viewAs && (map.id === state.current?.id || map.id === state.notShown)) {
+    // Viewing as a player: their version of it, from the server.
+    refreshViewAs(map.id);
+  } else if (state.current?.id === map.id) {
     state.current = map;
     render();
   } else if (!state.current || (i < 0 && map.id === state.bouncedFrom)) {
@@ -160,7 +170,9 @@ export async function show(map) {
   if (map) storage.set(PICK_KEY(), map.id);
   document.dispatchEvent(new CustomEvent('dndmapshown', { detail: { id: map?.id ?? null } }));
   renderPicker();
-  render();
+  state.notShown = null;
+  if (state.viewAs && map) await refreshViewAs(map.id);
+  else render();
   if (!map) return;
   loadPins(map);
   await loadImage(map);
@@ -435,7 +447,7 @@ export function renderTokens() {
       const health = t.hp ? healthOf(t.hp) : t.health;
       const picture = tokenPicture(t);
       const el = h('div', {
-        class: `token token-${t.kind}${picture ? ' has-picture' : ''}${canMove(t) ? ' movable' : ''}${t.user_id === state.userId ? ' mine' : ''}${state.selected === t.id ? ' selected' : ''}${dragging ? ' dragging' : ''}${t.hidden ? ' hidden-token' : ''}${health === 'down' ? ' down' : ''}${state.caught.has(t.id) || state.targeting?.picked?.includes(t.id) ? ' caught' : ''}${state.targeting && state.targeting.attacker !== t.id ? ' targetable' : ''}${map.combat?.turn === t.id ? ' turn' : ''}${isUnder(map, t) ? ' under' : ''}${pins ? ' token-pin' : ''}${t.follows ? ' following' : ''}`,
+        class: `token token-${t.kind}${picture ? ' has-picture' : ''}${canMove(t) ? ' movable' : ''}${t.user_id === viewer() ? ' mine' : ''}${state.selected === t.id ? ' selected' : ''}${dragging ? ' dragging' : ''}${t.hidden ? ' hidden-token' : ''}${health === 'down' ? ' down' : ''}${state.caught.has(t.id) || state.targeting?.picked?.includes(t.id) ? ' caught' : ''}${state.targeting && state.targeting.attacker !== t.id ? ' targetable' : ''}${map.combat?.turn === t.id ? ' turn' : ''}${isUnder(map, t) ? ' under' : ''}${pins ? ' token-pin' : ''}${t.follows ? ' following' : ''}`,
         title: [t.name, t.merchant ? 'Merchant: pick to shop' : TOKEN_KIND_NAMES[t.kind], hpText(t), ...t.conditions, ...badgeWords(t), t.journey ? journeyText(t.journey) : ''].filter(Boolean).join(' · '),
         role: 'button',
         tabindex: '0',
@@ -1290,6 +1302,11 @@ export function initMapActions() {
   document.addEventListener('keydown', (e) => {
     if ((e.key === ' ' || e.key === 'w' || e.key === 'W') && state.drag && addWaypoint()) e.preventDefault();
     if (e.key === 'Escape' && state.targeting) stopTargeting();
+    // Ctrl+Z (Cmd+Z): the DM's map Undo, when not typing in a box.
+    if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey) && !e.shiftKey && state.canEdit && state.current && !$('#tab-map').hidden && !e.target.closest?.('input, textarea, select, [contenteditable]')) {
+      e.preventDefault();
+      undoMapEdit();
+    }
     if (e.key === 'Escape' && state.curveBend) {
       state.curveBend = null;
       renderWalls();
@@ -1300,6 +1317,8 @@ export function initMapActions() {
   $('#map-place-groups').addEventListener('click', groupsDialog);
   $('#map-bring').addEventListener('click', bringPlayers);
   $('#map-party').addEventListener('click', () => partyDialog().catch(report));
+  $('#map-undo').addEventListener('click', undoMapEdit);
+  initViewAs(render);
   $('#map-clock').addEventListener('click', clockDialog);
   $('#map-fit').addEventListener('click', fit);
   $('#map-north').addEventListener('click', northUp);

@@ -20,6 +20,7 @@ import { onTheWay, planJourney } from '../maps/travel.js';
 import { taskSetting } from '../llm/settings.js';
 import { characterFacts, mapFacts, sheetsFor, tokenFacts } from '../modules/facts.js';
 import { applyToMap } from '../modules/apply.js';
+import { moduleStartFight } from '../maps/fight.js';
 
 /** The clock as campaign modules see it (time.passed, day.started): before and after, in minutes since day 1 began. */
 export function clockFacts(before, after) {
@@ -34,6 +35,7 @@ export function clockFacts(before, after) {
   };
 }
 import { isUvtt, readUvtt, toUvtt, uvttImage, uvttContents } from '../maps/uvtt.js';
+import { lastUndoable, undoInto } from '../maps/undo.js';
 
 /** A light's radii in the map's unit (lights, and a token's own light). */
 export const RADII = { bright: z.number().min(0).max(10_000), dim: z.number().min(0).max(10_000) };
@@ -55,6 +57,7 @@ export function registerMaps(app, r) {
       const fx = { creature: tokenFacts(now, tok, { sheetOf }), arrival, map: mapFacts(now) };
       const res = modules.emit(cid, 'token.arrived', fx, { by });
       applyToMap({ maps, cid, mapId, actions: res.actions, fx, by });
+      moduleStartFight({ maps, sheets, store, modules }, cid, mapId, res.actions, by);
     }
     return true;
   }
@@ -440,7 +443,9 @@ export function registerMaps(app, r) {
     const a = access(request);
     const dm = a.role === 'dm';
     // The DM also gets the AI walls effort used when they don't pick one (EFFORT_WALLS).
-    return { can_edit: dm, clock: store.getSettings(a.cid).clock, ...(dm && { walls_effort: taskSetting({ db, config }, 'walls', a.cid).effort }), maps: maps.list(a.cid).map((m) => maps.view(m, a)).filter(Boolean) };
+    // The DM also gets the players, for View as.
+    const players = dm ? store.roster(a.cid).filter((m) => m.role === 'player').map(({ user_id, name, character_name }) => ({ id: user_id, name, character_name })) : undefined;
+    return { can_edit: dm, clock: store.getSettings(a.cid).clock, ...(dm && { walls_effort: taskSetting({ db, config }, 'walls', a.cid).effort, players }), maps: maps.list(a.cid).map((m) => maps.view(m, a)).filter(Boolean) };
   });
 
   /**
@@ -600,7 +605,17 @@ export function registerMaps(app, r) {
     return sendSignal(request, 'draw', points);
   });
 
-  app.get('/campaigns/:cid/maps/:mid', async (request) => viewableMap(request).view);
+  /**
+   * A map as this viewer gets it. The DM can add ?as=<player id> to get it exactly as that player
+   * does (View as: their fog, tokens, doors and places), or { not_shown: true } if it isn't shown to them.
+   */
+  app.get('/campaigns/:cid/maps/:mid', async (request) => {
+    const { view, map, role, cid } = viewableMap(request);
+    if (role !== 'dm' || request.query?.as == null) return view;
+    const { as } = z.object({ as: z.coerce.number().int() }).parse(request.query);
+    if (auth.membership(cid, as)?.role !== 'player') throw new BadRequestError("That isn't a player in this campaign.");
+    return maps.view(map, { role: 'player', userId: as }) ?? { id: map.id, name: map.name, not_shown: true };
+  });
 
   /**
    * The map's image (the picture showing now). Players get it as it is too: their page draws the fog over it.
@@ -674,8 +689,11 @@ export function registerMaps(app, r) {
       m.shown = true;
       m.brought_at = new Date().toISOString();
     }, { by: request.user.id, reason: 'players brought here' });
-    if (modules) modules.emit(a.cid, 'map.brought', { map: mapFacts(saved) }, { by: request.user.id });
-    return maps.view(saved, a);
+    if (!modules) return maps.view(saved, a);
+    const res = modules.emit(a.cid, 'map.brought', { map: mapFacts(saved) }, { by: request.user.id });
+    // A module may start a fight as they arrive (an ambush).
+    moduleStartFight({ maps, sheets, store, modules }, a.cid, map.id, res.actions, request.user.id);
+    return maps.view(maps.get(a.cid, map.id), a);
   });
 
   /**
@@ -881,6 +899,25 @@ export function registerMaps(app, r) {
     }
     const { arrived, id } = moveGroup(a.cid, map, token.id, up.map, up.place, { by: request.user.id, how: 'leave' });
     return { map: maps.view(arrived, a), token: id };
+  });
+
+  /**
+   * Undo (DM): takes back their last change to the map's set-up, or a token they added or removed
+   * (maps/undo.js). Returns { map, undid } (what it took back), or 400 when there's nothing to undo.
+   */
+  app.post('/campaigns/:cid/maps/:mid/undo', async (request) => {
+    const a = access(request, { dm: true });
+    const { map } = viewableMap(request);
+    // A change already put back by hand changes nothing (no change line is written), so the one before it goes instead.
+    const history = maps.history(a.cid, map.id);
+    const skip = new Set();
+    for (;;) {
+      const step = lastUndoable(history, a.userId, skip);
+      if (!step) throw new BadRequestError('Nothing to undo on this map.');
+      const saved = maps.change(a.cid, map.id, (m) => undoInto(m, step), { by: a.userId, reason: `undo ${step.entry.version}` });
+      if (saved.version !== map.version) return { map: maps.view(saved, a), undid: step.label };
+      skip.add(step.entry.version);
+    }
   });
 
   /**

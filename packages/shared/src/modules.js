@@ -34,6 +34,18 @@ export const EVENTS = {
   'creature.down': { label: 'A creature drops to 0 hit points', who: ['creature'], facts: ['creature', 'map'] },
   'turn.start': { label: 'A creature’s turn starts in a fight', who: ['creature'], facts: ['creature', 'combat', 'map'] },
   'round.start': { label: 'A new round of a fight starts', who: [], facts: ['combat', 'map'] },
+  'turn.end': { label: 'A creature’s turn ends in a fight (the DM or its player presses Next)', who: ['creature'], facts: ['creature', 'combat', 'map'] },
+  'fight.started': { label: 'A fight starts on a map (after the creatures not played by the players roll initiative)', who: [], facts: ['combat', 'map'] },
+  'fight.ended': { label: 'A fight on a map ends', who: [], facts: ['combat', 'map'] },
+  'damage.taken': { label: 'A creature takes damage, however it happened (an attack, the DM by hand, a spell)', who: ['creature'], facts: ['creature', 'change', 'map'] },
+  healed: { label: 'A creature gets hit points back (healing, a rest, the DM by hand)', who: ['creature'], facts: ['creature', 'change', 'map'] },
+  'condition.added': { label: 'A creature gets a condition, once for each condition', who: ['creature'], facts: ['creature', 'condition', 'map'] },
+  'condition.removed': { label: 'A creature loses a condition, once for each condition', who: ['creature'], facts: ['creature', 'condition', 'map'] },
+  'level.up': { label: 'A character gains a level', who: ['creature'], facts: ['creature', 'level_up'] },
+  'death_save.made': { label: 'A dying character makes a death save (a success or failure is ticked)', who: ['creature'], facts: ['creature', 'death_save'] },
+  'concentration.ended': { label: 'A creature stops concentrating on a spell (a failed save, a new spell, by hand)', who: ['creature'], facts: ['creature', 'spell', 'map'] },
+  'spell.ended': { label: 'A lasting spell on a map ends (its time is up, concentration lost, or ended by hand); creature is its caster', who: ['creature'], facts: ['creature', 'spell', 'map'] },
+  'initiative.rolled': { label: 'A creature’s initiative is rolled or set, once for each creature', who: ['creature'], facts: ['creature', 'initiative', 'map'] },
   'rest.short': { label: 'A character takes a short rest, once for each character', who: ['creature'], facts: ['creature', 'rest'] },
   'rest.long': { label: 'A character takes a long rest, once for each character', who: ['creature'], facts: ['creature', 'rest'] },
   'roll.made': { label: 'Someone rolls dice (the tray or the sheet)', who: ['creature'], facts: ['creature', 'roll'] },
@@ -57,12 +69,17 @@ export const FACTS = {
   attack: 'name, kind (attack, save, heal, auto, effect), melee, ranged, spell, source (sheet, stat block, spell, custom), mode (normal, advantage, disadvantage), gap (feet apart), flanking (an ally of the attacker is directly opposite, within 5 ft of the target), ally_near (an ally of the attacker within 5 ft of the target)',
   result: 'hit, miss, critical, natural (the d20), total, saved (a save succeeded), damage (taken), down (dropped to 0 by it)',
   map: 'name, in_combat, round',
-  combat: 'round, turn (whose turn: as creature, in creature)',
+  combat: 'round, turn (whose turn: as creature, in creature), count (how many creatures are in the fight)',
+  change: 'amount (how many hit points), before, after (hit points)',
+  condition: 'name (e.g. prone, poisoned, concentrating)',
+  level_up: 'from, to (the character’s level), class (the class that went up, e.g. "fighter")',
+  death_save: 'success, failure (this one), successes, failures (now), stable (3 successes), dead (3 failures)',
+  initiative: 'd20 (the die, null when set by hand), mod, total, by (roll or set)',
   rest: 'kind (short or long), by_dm (the DM called it)',
   roll: 'label, notation, total, natural (the d20 when there was one), d20 (it had one)',
   button: 'id, label, by_dm (the DM pressed it)',
   check: 'kind (check, save or skill), ability (str, dex, con, int, wis, cha), skill (e.g. stealth; for a skill check), label; after it’s rolled: total, natural (the d20)',
-  spell: 'name, level (the slot it used; 0 for a cantrip), cantrip, school, concentration, ritual, from (sheet or map)',
+  spell: 'name, level (the slot it used; 0 for a cantrip), cantrip, school, concentration, ritual, from (sheet or map); when a spell or concentration ends, only name (and level, concentration)',
   move: 'feet (how far this move went), in_combat, from and to ({ x, y } on the map)',
   character: 'at sheet: name, level, classes (a list, e.g. ["fighter", "wizard"]), class_levels ({ "fighter": 3 }), race, conditions, armored (wearing armour), shield; no fields or scripts here',
   arrival: 'how (link, place, leave, party or journey), from_map (the map’s name it came from)',
@@ -90,9 +107,11 @@ export const ACTIONS = {
   roll_table: { label: 'Roll on one of the module’s tables', on: null, params: { table: 'table', who: 'who', to: 'audience' } },
   set_field: { label: 'Set one of the module’s fields', on: null, params: { field: 'field', who: 'who', value: 'any' } },
   add_field: { label: 'Add to (or take from) a number field', on: null, params: { field: 'field', who: 'who', amount: 'number or dice' } },
-  add_condition: { label: 'Give a condition', on: ['attack.after', 'creature.down', 'turn.start', 'token.moved', 'token.arrived'], params: { who: 'who', condition: 'condition' } },
-  remove_condition: { label: 'Take a condition off', on: ['attack.after', 'creature.down', 'turn.start', 'token.moved', 'token.arrived'], params: { who: 'who', condition: 'condition' } },
-  change_hp: { label: 'Change hit points (damage, or healing with heal: true)', on: ['attack.after', 'turn.start', 'token.moved', 'token.arrived'], params: { who: 'who', amount: 'number or dice', heal: 'yes/no' } },
+  add_condition: { label: 'Give a condition', on: ['attack.after', 'creature.down', 'turn.start', 'turn.end', 'token.moved', 'token.arrived', 'damage.taken', 'healed', 'condition.added', 'condition.removed', 'death_save.made', 'concentration.ended', 'spell.ended'], params: { who: 'who', condition: 'condition' } },
+  remove_condition: { label: 'Take a condition off', on: ['attack.after', 'creature.down', 'turn.start', 'turn.end', 'token.moved', 'token.arrived', 'damage.taken', 'healed', 'condition.added', 'condition.removed', 'death_save.made', 'concentration.ended', 'spell.ended'], params: { who: 'who', condition: 'condition' } },
+  change_hp: { label: 'Change hit points (damage, or healing with heal: true)', on: ['attack.after', 'turn.start', 'turn.end', 'token.moved', 'token.arrived', 'damage.taken', 'healed', 'condition.added', 'condition.removed', 'death_save.made', 'concentration.ended', 'spell.ended'], params: { who: 'who', amount: 'number or dice', heal: 'yes/no' } },
+  set_initiative: { label: 'Set a creature’s initiative (or add to it with add: true)', on: ['initiative.rolled', 'turn.start', 'turn.end'], params: { who: 'who', amount: 'number or dice', add: 'yes/no' } },
+  start_fight: { label: 'Start a fight on this map with every creature on it that isn’t hidden (nothing if one is on)', on: ['token.moved', 'token.arrived', 'map.brought'], params: { reason: 'text' } },
   sheet_bonus: { label: 'Add to one of a character’s numbers on their sheet', on: ['sheet'], params: { stat: 'one of SHEET_STATS', amount: 'number', reason: 'text' } },
   script: { label: 'Run a short script that returns more actions (not at sheet)', on: null, params: { code: 'javascript' } },
 };
@@ -262,6 +281,10 @@ function checkAction(a, where, event, mod, problems) {
         if (!CONDITIONS.includes(c)) problems.push(`${where}.condition: one of ${CONDITIONS.join(', ')}.`);
         return { [kind]: { who: who(p.who, defaultWho), condition: c } };
       }
+      case 'set_initiative':
+        return { set_initiative: { who: who(p.who, defaultWho), amount: diceOrNumber(p.amount, `${where}.amount`), add: !!p.add } };
+      case 'start_fight':
+        return { start_fight: { reason: text(p.reason, 120) } };
       case 'change_hp':
         return { change_hp: { who: who(p.who, defaultWho), amount: diceOrNumber(p.amount, `${where}.amount`), heal: !!p.heal } };
       case 'script':

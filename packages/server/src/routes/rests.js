@@ -7,12 +7,13 @@ import { AuthError } from '../auth.js';
 import { BadRequestError } from '../store.js';
 import { HIT_DIE_SIZES } from '@dndapp/shared/sheet.js';
 import { ROLL_MODES } from '@dndapp/shared/dice.js';
+import { scrollSpellName } from '@dndapp/shared/gear.js';
 import { ROLL_VISIBILITY } from '../table/rolls.js';
 import { REST_KINDS } from '../sheets/rests.js';
 import { characterFacts, spellFacts } from '../modules/facts.js';
 
 export function registerRests(app, r) {
-  const { access, modules, rests, sheets, store } = r;
+  const { access, modules, rests, sheets, spells, store } = r;
 
   /** Campaign modules hear a rest once for each character in it (hero points back on a long rest, slow healing…). */
   const restModules = (cid, kind, userIds, { by, byDm }) => {
@@ -90,17 +91,19 @@ export function registerRests(app, r) {
   });
 
   /**
-   * Cast a cantrip from your sheet: { id }. It spends nothing; campaign modules hear it (spell.cast). 400 for a
-   * spell of 1st level or higher (that's /sheet/spells/cast). Returns { level: 0 }.
+   * Cast a cantrip, or a ritual spell as a ritual, from your sheet: { id, ritual? }. It spends nothing; campaign
+   * modules hear it (spell.cast). 400 for a spell of 1st level or higher unless `ritual` is true and the spell is
+   * marked a ritual (otherwise that's /sheet/spells/cast). Returns { level, ritual }.
    */
   app.post('/campaigns/:cid/sheet/spells/cantrip', async (request) => {
     const { cid } = player(request);
-    const { id } = z.object({ id: z.string().min(1).max(64) }).parse(request.body);
+    const { id, ritual } = z.object({ id: z.string().min(1).max(64), ritual: z.boolean().default(false) }).parse(request.body);
     const spell = (sheets.get(cid, request.user.id).sheet.spells ?? []).find((s) => s.id === id);
     if (!spell) throw new BadRequestError("That spell isn't on your sheet any more.");
-    if (Number(spell.level) >= 1) throw new BadRequestError(`${spell.name} isn't a cantrip: cast it with a slot.`);
-    if (modules) modules.emit(cid, 'spell.cast', { creature: characterFacts({ sheets, store }, cid, request.user.id), spell: spellFacts(spell, 0, 'sheet'), map: null }, { by: request.user.id });
-    return { level: 0 };
+    const level = Number(spell.level) || 0;
+    if (level >= 1 && !(ritual && spell.ritual)) throw new BadRequestError(ritual ? `${spell.name} isn't a ritual: cast it with a slot.` : `${spell.name} isn't a cantrip: cast it with a slot.`);
+    if (modules) modules.emit(cid, 'spell.cast', { creature: characterFacts({ sheets, store }, cid, request.user.id), spell: spellFacts(spell, level, 'sheet'), map: null }, { by: request.user.id });
+    return { level, ritual: level >= 1 };
   });
 
   /**
@@ -112,6 +115,26 @@ export function registerRests(app, r) {
     const { cid } = player(request);
     const { id, visibility } = z.object({ id: z.string().min(1).max(64), visibility: z.enum(ROLL_VISIBILITY).default('party') }).parse(request.body);
     return rests.drink(cid, request.user.id, id, { visibility });
+  });
+
+  /**
+   * Read a spell scroll from your inventory: { id (the inventory line), visibility? }. The spell is read from
+   * the line's name ("Spell Scroll (Fireball)") and looked up; above what you can cast, the server rolls the
+   * ability check. The scroll is used up. Returns { spell, cast, check, dc, attack, sheet, version, updated_at };
+   * the page rolls the spell with the scroll's DC and attack bonus.
+   */
+  app.post('/campaigns/:cid/sheet/gear/scroll', async (request) => {
+    const { cid } = player(request);
+    const { id, visibility } = z.object({ id: z.string().min(1).max(64), visibility: z.enum(ROLL_VISIBILITY).default('party') }).parse(request.body);
+    const line = (sheets.get(cid, request.user.id).sheet.inventory ?? []).find((g) => g.id === id);
+    if (!line) throw new BadRequestError("That item isn't in your inventory any more.");
+    const name = scrollSpellName(line.name);
+    if (!name) throw new BadRequestError(`Name the spell in the scroll's name, like "Spell Scroll (Fireball)".`);
+    const spell = spells ? await spells.lookup(name, { campaignId: cid, userId: request.user.id }).catch(() => null) : null;
+    if (!spell) throw new BadRequestError(`Couldn't find the spell ${name}. Check the scroll's name.`);
+    const out = await rests.readScroll(cid, request.user.id, id, spell, { visibility });
+    if (modules && out.cast) modules.emit(cid, 'spell.cast', { creature: characterFacts({ sheets, store }, cid, request.user.id), spell: spellFacts(spell, spell.level, 'sheet'), map: null }, { by: request.user.id });
+    return out;
   });
 
   /** Take a short rest on your own sheet (Pact Magic slots come back). Returns { sheet, version, updated_at }. */
