@@ -187,6 +187,9 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 - Still open: followers trailing a dragged leader, a companion's checks, nothing tried with the real AI.
 - Tests: server test/modules.test.js (fights, watched moments, items and coins).
 
+### 2026-12-01: Sheer raised areas
+- Gaps list, Maps (DM tools) 5 (last part): a raised area ticked **Sheer** can only be walked on or off by stairs or a ladder (or by climbers and flyers): `sheerBlocked` in map-height.js, in `moveBlocked`. Tests: shared sheer-edges.test.js, server heights.test.js "sheer".
+
 ### 2026-12-01: Giving loot, coins and XP
 
 Gaps audit pick 2. A **Give** button in the top bar for everyone: the DM gives coins, XP and items (their Items or a typed name) to ticked players, each or split (`sheets/gifts.js`, `routes/gifts.js`, `POST /gifts`); a player hands coins and inventory lines to another player (`POST /sheet/give`). Sheets are saved with the reason (the archivist reads it); `gift` on the live stream shows a note. Design in docs/spec/table.md; tests in server/test/gifts.test.js and web/test/gifts.test.js. Not built: a loot pile token on the map, a party stash, the sheet saying a level is due from XP.
