@@ -183,6 +183,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Dying and death saves (gap pick 1)
+- 0 HP now means unconscious + prone, damage at 0 = failed death saves (crit 2), massive damage kills, the server rolls death saves and ticks the pips (POST /sheet/death-save), Stabilise, monsters at 0 skipped in the turn order. One rules file, `shared/src/dying.js`, used by the sheet header, map attacks (with Undo) and the roll. DM switches in settings `dying`. Design: docs/spec/map-combat.md **Dying**. Tests: shared dying.test.js, server attacks/rests, web sheet.
+
 ### 2026-12-01: Once-a-turn riders (map combat gaps)
 - Sneak Attack and other `once` riders land once a turn in a fight (`markOnce`/`onceUsed` in attack-riders.js, `once` on fight entries, routes/attacks.js; the picker says "used this turn"). Regression test in server attacks.test.js.
 

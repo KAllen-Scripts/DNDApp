@@ -68,6 +68,8 @@ export const GUIDE = [
     spec: ['sheets.md'],
     items: [
       { name: 'The header', what: 'Hit points with Damage, Heal and Temp, AC, speed, conditions, exhaustion, concentration and Rest, always at the top.', example: 'Damage → 7 takes 7 off your temporary hit points first.' },
+      { name: 'Dying', what: 'At 0 HP you\'re unconscious and prone. Damage at 0 ticks a failed death save (a crit, two); massive damage kills.', example: 'Roll a death save: the server rolls and ticks the box. A 20 puts you back up on 1 HP.' },
+      { name: 'Stabilise', what: 'Someone made the Medicine check or cast Spare the Dying: three successes, no more death saves.' },
       { name: 'Play and Edit', what: 'Play shows the numbers to roll; ✎ Edit lets you change them. It saves a moment after you stop typing.' },
       { name: 'Worked-out values', what: 'Modifiers, saves, skills, AC, HP, spell DC and slots come from the rules. Type over one and it stays yours until ↺.', example: 'Type 17 in AC for a homebrew ring; ↺ puts the worked-out 15 back.' },
       { name: 'Tabs', what: 'Actions (with a Spend list), Spells, Inventory, Features, Companions and About.' },
@@ -185,7 +187,7 @@ export const GUIDE = [
     intro: 'Initiative, whose turn it is, and what you can do with it.',
     spec: [],
     items: [
-      { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is.' },
+      { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is; monsters at 0 HP are skipped.' },
       { name: 'Group, delay and ready', what: 'Group identical creatures shares one roll. On your turn, Delay waits (Act to jump back in) and Ready… notes your trigger.', example: 'Delay until the goblins move, then press Act.' },
       { name: 'Start and end of turn', what: 'Saves again, ongoing damage and "until your next turn" effects happen on the right turn. + Effect puts one on.', example: 'Held Thorin saves at the end of his turn; Dodge ends as his next turn starts.' },
       { name: 'Surprise', what: 'With surprise… starts a fight with some caught off guard: no first turn (2014) or initiative at disadvantage (2024).', example: 'Tick the sleeping goblins; their turns are passed over in round 1.' },
@@ -503,6 +505,7 @@ export const GUIDE = [
       { name: 'Calendar', what: 'Simple, Harptos, Gregorian-like, Exandria or your own.', example: 'Harptos: "3 Mirtul 1492 DR".' },
       { name: 'Your own backgrounds', what: 'Make your own; every player\'s sheet then suggests them.' },
       { name: 'Levelling up', what: 'Players level when ready, or you give levels to one or everyone.' },
+      { name: 'Dying at 0 hit points', what: 'Switch off failed saves from damage, massive damage, or skipping downed monsters.', example: 'Untick massive damage for a kinder table.' },
       { name: 'AI usage', what: '⚙ → AI usage: how much of the Claude plan is used, and what the campaign\'s AI did this month.' },
     ],
   },
