@@ -417,7 +417,7 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
       const seen = sight.forPlayer(map, userId);
       // In their tokens' sight, and with raised areas, over them to the top of its head (the tokens carry their heights).
       const withHeights = { ...map, tokens: out.tokens };
-      const tokens = out.tokens.filter((t) => ownToken(t, userId) || (!t.hidden && canSeeToken(withHeights, userId, seen.polygons, t)));
+      const tokens = out.tokens.filter((t) => ownToken(t, userId) || (!t.hidden && !t.hidden_from?.includes(userId) && canSeeToken(withHeights, userId, seen.polygons, t)));
       const visible = new Set(tokens.map((t) => t.id));
       // Areas of effect: their own, and ones whose point of origin they can see.
       const areas = map.templates.filter((t) => t.user_id === userId || canSee(map, seen.polygons, t.x, t.y));
@@ -428,14 +428,14 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
         reading: { status: map.reading.status, error: '', notes: '' },
         // What blocks sight and movement, so their page works out the fog itself (owner, 2026-10-14: what a
         // determined player could dig out of their browser doesn't matter). A secret door is plain wall to them.
-        walls: blockingWalls(map).map(({ x1, y1, x2, y2, kind }) => ({ x1, y1, x2, y2, kind })),
+        walls: blockingWalls(map).map(({ x1, y1, x2, y2, kind, one_way }) => ({ x1, y1, x2, y2, kind, ...(one_way && { one_way }) })),
         // Placed lights, and lights carried by tokens they don't get (the ones they get carry their own).
         lights: [
           ...map.lights.map(({ x, y, bright, dim }) => ({ x, y, bright, dim })),
           ...map.tokens.filter((t) => t.light && !visible.has(t.id)).map((t) => ({ x: t.x, y: t.y, ...t.light })),
         ],
         // Raised areas (roofs, wall-walks, cliffs), so their page works out where it can't see over them.
-        raised: map.raised.map(({ points, height, bridge }) => ({ points, height, ...(bridge && { bridge }) })),
+        raised: map.raised.map(({ points, height, bridge, sheer }) => ({ points, height, ...(bridge && { bridge }), ...(sheer && { sheer }) })),
         // Roofs, so their page can say where a flyer can't go over the walls.
         roofs: map.roofs.map(({ points, height, material }) => ({ points, height, ...(material && { material }) })),
         // Stairs and ladders, so their page can say what a move costs while it's dragged.
@@ -463,7 +463,8 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
         },
         // The party's own (characters, companions and summons) show their hit points; a companion's stat block
         // goes to the player who controls it, so they can roll for it. Anyone else's hit points only as how hurt they look.
-        tokens: tokens.map((t) => ({ ...t, follows: visible.has(t.follows) ? t.follows : null, journey: t.journey && !ownToken(t, userId) ? { ...t.journey, to_name: '' } : t.journey })).map((t) => {
+        // (Never who else a token is hidden from.)
+        tokens: tokens.map((t) => ({ ...t, hidden_from: [], follows: visible.has(t.follows) ? t.follows : null, journey: t.journey && !ownToken(t, userId) ? { ...t.journey, to_name: '' } : t.journey })).map((t) => {
           if (t.kind === 'pc') return { ...t, stats: null, record: null, page: null };
           if (t.kind === 'companion') return { ...t, stats: t.user_id === userId ? t.stats : null, spent: t.user_id === userId ? t.spent : null, record: null, page: null };
           // What a creature has used (legendary resistance left, its breath recharging) is the DM's.
