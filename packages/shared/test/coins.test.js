@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { payCoins, totalCp, formatPrice, parsePrice, splitPrice } from '../src/coins.js';
+import { addCoins, payCoins, totalCp, formatPrice, parsePrice, splitPrice } from '../src/coins.js';
+import { listPrice, gearValue, offerFor } from '../src/prices.js';
 
 const purse = (c) => ({ cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, ...c });
 
@@ -31,4 +32,23 @@ test('payCoins: big coins first, breaking a coin with change when needed; null w
   assert.deepEqual(payCoins(purse({ pp: 1 }), 250), purse({ gp: 7, sp: 5 }));
   assert.equal(payCoins(purse({ sp: 5 }), 100), null);
   assert.deepEqual(payCoins(purse({ gp: 1 }), 0), purse({ gp: 1 }), 'free');
+});
+
+test('addCoins: a merchant pays out in gold, silver and copper', () => {
+  assert.deepEqual(addCoins(purse({ gp: 1, pp: 2 }), 755), purse({ gp: 8, sp: 5, cp: 5, pp: 2 }));
+  assert.deepEqual(addCoins(purse({}), 0), purse({}));
+});
+
+test('prices: what gear is worth (PHB by name, a magic item by rarity), and a merchant\'s offer at its rate', () => {
+  assert.equal(listPrice('Longsword'), 1500);
+  assert.equal(listPrice('Arrows (20)'), 5);
+  assert.equal(listPrice('2 Daggers'), 200);
+  assert.equal(listPrice('Lucky pebble'), null);
+  assert.equal(gearValue({ name: 'Chain mail' }), 7500);
+  assert.equal(gearValue({ name: 'Ring of Swimming', rarity: 'uncommon' }), 50000);
+  assert.equal(gearValue({ name: 'Vorpal Sword', rarity: 'legendary' }), null, 'priceless');
+  assert.equal(offerFor(1500, 50), 750);
+  assert.equal(offerFor(1, 50), 1, 'never nothing for something worth something');
+  assert.equal(offerFor(null, 50), null);
+  assert.equal(offerFor(1500, 0), 0);
 });

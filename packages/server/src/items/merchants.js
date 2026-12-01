@@ -51,6 +51,8 @@ export function normalizeMerchant(m = {}) {
     art: normalizeArt(m.art),
     // Players can buy (the DM can close the shop without taking the token away).
     open: m.open !== false,
+    // What it pays players for their things, as a percent of what they're worth (half by default); null: it doesn't buy.
+    buy_rate: m.buy_rate === null ? null : whole(m.buy_rate, { max: 200, fallback: 50 }),
     stock: (Array.isArray(m.stock) ? m.stock : []).map(normalizeLine).filter((l) => l.item).slice(0, MAX_STOCK),
     // Restock every `every` long rests (null: only when the DM says); `rests` counted since the last one.
     restock: {
@@ -62,9 +64,9 @@ export function normalizeMerchant(m = {}) {
       days: whole(m.restock?.days, { min: 1, max: 3650 }),
       clock: whole(m.restock?.clock, { max: 1e9 }),
     },
-    // The latest sales, newest last: { at, user_id, who, item, name, qty, paid (copper) }.
+    // The latest sales, newest last: { at, user_id, who, item, name, qty, paid (copper), sold }; sold: a player sold it to the merchant (paid is what they got).
     sales: (Array.isArray(m.sales) ? m.sales : []).slice(-MAX_SALES).map((s) => ({
-      at: str(s.at, 40), user_id: whole(s.user_id, { min: 1 }), who: str(s.who, 100), item: str(s.item, 10), name: str(s.name, 80), qty: whole(s.qty, { min: 1, fallback: 1 }), paid: whole(s.paid, { fallback: 0 }),
+      at: str(s.at, 40), user_id: whole(s.user_id, { min: 1 }), who: str(s.who, 100), item: str(s.item, 10), name: str(s.name, 80), qty: whole(s.qty, { min: 1, fallback: 1 }), paid: whole(s.paid, { fallback: 0 }), ...(s.sold && { sold: true }),
     })),
     created_by: m.created_by ?? null,
     created_at: String(m.created_at ?? ''),
