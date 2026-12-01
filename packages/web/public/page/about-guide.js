@@ -128,6 +128,7 @@ export const GUIDE = [
       { name: 'Tracking', what: 'Weight carried, charges, attunement, and magic items\' effects on the sheet.', example: 'Equip a Ring of Protection and your AC and saves go up by 1.' },
       { name: 'Shopping', what: 'Pick a merchant\'s token on the map and press Shop. The coins come off your sheet, with change.', example: 'Buy a Potion of Healing for 50 gp and it lands in your Inventory.' },
       { name: 'Selling', what: 'In a shop, open Sell to see what the merchant pays for each of your things (half their worth unless the DM says).', example: 'Sell a Longsword (15 gp) for 7 gp 5 sp.' },
+      { name: 'Identify', what: 'A magic item you got unidentified shows as "Unknown ring" until you press Identify or attune to it.', example: 'Cast Identify, press Identify: it was a Ring of Protection.' },
     ],
   },
   {
@@ -180,6 +181,7 @@ export const GUIDE = [
       { name: 'Your token is your sheet', what: 'Damage on the map changes your sheet, and healing on the sheet changes your token.' },
       { name: 'Companions and summons', what: 'Companion on the map toolbar adds yours: move, heal, dismiss, and Roll its attacks from its stat block.', example: 'Find Familiar: add your owl and see what it sees.' },
       { name: 'Flying', what: 'A fly speed (from the sheet, a stat block or the Fly box) lets a token rise over walls, but not under a roof or ceiling.', example: 'Winged Boots: fly 30 ft and hop the courtyard wall.' },
+      { name: 'Falling', what: 'Fall on a token up in the air drops it to the ground: 1d6 bludgeoning per 10 ft, prone if hurt, on a card.', example: 'A prone harpy 30 ft up shows falls!; Fall rolls 3d6.' },
       { name: 'Height', what: 'Roofs, wall-walks and cliffs are raised. You see over an edge only where your eyes clear it.' },
       { name: 'Stat block (AI)', what: 'The DM fills in an enemy\'s stat block: from their own creatures, the books (with the page), or the AI.' },
       { name: 'Hidden tokens', what: 'The DM can hide a token so players don\'t see it at all.' },
@@ -378,6 +380,7 @@ export const GUIDE = [
       { name: 'Items', what: 'Make one, Look up one by name, or Find online.' },
       { name: 'Merchants', what: 'Items with prices and stock. Restock every so many long rests, or Restock now.', example: 'The chandler: 10 torches, back to 10 every 2 long rests.' },
       { name: 'On the map', what: 'Place on map puts the merchant down as a token with a gold badge.' },
+      { name: 'Unidentified items', what: 'Tick "Players get it unidentified" on an item: players see only its guise until they identify it.', example: 'A Cloak of Elvenkind sold as "A grey hooded cloak".' },
       { name: 'Buying from players', what: 'Each merchant pays a share of what things are worth (50% by default), or buys nothing. Edit sets it.', example: 'A fence who pays 30%.' },
       { name: 'Sales', what: 'Who bought and sold what.' },
       { name: 'What players carry', what: 'Items shows each player\'s equipped gear, AC, weight and attunements.' },
