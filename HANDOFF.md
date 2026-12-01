@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Undo for map editing
+- Gaps list, Maps (DM tools) 2: the DM's **Undo** (map bar, or Ctrl+Z) takes back their last change to a map's set-up or a token they added or removed, from the archived change lines (`maps/undo.js`, `POST .../maps/:mid/undo`; design in docs/spec/maps.md). Tests: server map-undo.test.js, web map-undo.test.js.
+
 ### 2026-12-01: Sheet gaps 3: costly components
 - `costlyMaterial` / `materialLine` (shared/gear.js): casting asks when the Inventory lacks the priced component; a consumed one is used up by `rests.castSpell`. Tests: web sheet-spells.
 
