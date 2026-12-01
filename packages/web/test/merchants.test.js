@@ -90,7 +90,7 @@ test('items and merchants: the DM makes rope, sets up a shop that also sells a l
   });
 });
 
-test('items and merchants: a player opens the shop from the token and buys; the sheet shows it', async () => {
+test('items and merchants: a player opens the shop from the token, buys and sells; the sheet shows it', async () => {
   await withPage({
     before: async (t) => {
       const map = await importMap(t, { patch: { shown: true } });
@@ -126,12 +126,21 @@ test('items and merchants: a player opens the shop from the token and buys; the 
     assert.ok(page.dialogs.some((d) => /Buy Potion of Healing for 50 gp/.test(d.message ?? d)), 'asked first');
     assert.equal(page.$('#shop-dialog .shop-item button.primary').disabled, true, "can't afford another");
 
+    // Selling: the backpack (2 gp in the PHB) goes for half.
+    assert.match(page.text('#shop-dialog .shop-sell'), /Sell to Mira.*pays 50%/);
+    assert.match(page.text('#shop-dialog [data-offer]'), /Backpack.*1 gp/);
+    page.click(button(page, '#shop-dialog [data-offer]', 'Sell'));
+    await page.waitFor(() => page.text('#shop-dialog').includes('You sold'));
+    assert.ok(page.dialogs.some((d) => /Sell Backpack to Mira for 1 gp/.test(d.message ?? d)), 'asked first');
+    assert.match(page.text('#shop-dialog'), /You have 21 gp/);
+    assert.ok(page.$('#shop-dialog .shop-sell').open, 'the sell list stays open');
+
     const { sheet } = t.sheets.get(t.campaign.id, t.sam.id);
-    assert.equal(sheet.coins.gp, 20);
-    assert.deepEqual(sheet.inventory.map((g) => g.name), ['Backpack', 'Potion of Healing']);
+    assert.equal(sheet.coins.gp, 21);
+    assert.deepEqual(sheet.inventory.map((g) => g.name), ['Potion of Healing']);
     page.click('[data-tab=sheet]');
     await page.settle();
-    assert.equal(page.$('#sheet [aria-label="Gold pieces"]').value, '20', 'the sheet on screen shows it');
+    assert.equal(page.$('#sheet [aria-label="Gold pieces"]').value, '21', 'the sheet on screen shows it');
   });
 });
 
