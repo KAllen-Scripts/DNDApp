@@ -78,6 +78,7 @@ export const GUIDE = [
       { name: 'Costly components', what: 'Casting a spell that needs a priced component checks your Inventory, asks if it\'s missing, and uses it up if the spell consumes it.', example: 'Revivify takes the Diamond (300 gp) line away.' },
       { name: 'Tools & languages', what: 'Tools you know roll a check (ability + proficiency, double with Expertise); languages as chips. Names in your notes are offered to add.', example: "Thieves' tools: +7 with expertise, click to roll." },
       { name: 'History', what: '⋯ More → History lists earlier versions of your character; Restore puts one back (saved as a new version, so it can be undone).', example: 'Undo a bad level up from last week.' },
+      { name: 'Darts, rays and beams', what: 'Magic Missile rolls all its darts; Scorching Ray and Eldritch Blast roll each ray or beam to hit in turn, counting down.', example: 'Scorching Ray at 3rd: four rays, the slot spent once.' },
       { name: 'Upload a sheet', what: 'A PDF, a photo or a text file. The AI copies it in, keeping numbers that differ from the rules.', example: 'Upload a photo of your paper sheet from last campaign.' },
       { name: 'Review sheet', what: 'Has the AI check the sheet against the books and say what looks off.' },
       { name: 'Several characters', what: 'Characters lists yours: New character, Make active, Rename, Delete. The active one is your token and the one the DM sees.' },
@@ -130,6 +131,7 @@ export const GUIDE = [
       { name: 'Shopping', what: 'Pick a merchant\'s token on the map and press Shop. The coins come off your sheet, with change.', example: 'Buy a Potion of Healing for 50 gp and it lands in your Inventory.' },
       { name: 'Selling', what: 'In a shop, open Sell to see what the merchant pays for each of your things (half their worth unless the DM says).', example: 'Sell a Longsword (15 gp) for 7 gp 5 sp.' },
       { name: 'Identify', what: 'A magic item you got unidentified shows as "Unknown ring" until you press Identify or attune to it.', example: 'Cast Identify, press Identify: it was a Ring of Protection.' },
+      { name: 'Give', what: 'The Give button in the top bar hands coins or things from your inventory to another player.', example: 'Give Lyra 10 gp and a rope; it leaves your sheet and lands on hers.' },
     ],
   },
   {
@@ -401,6 +403,7 @@ export const GUIDE = [
       { name: 'Unidentified items', what: 'Tick "Players get it unidentified" on an item: players see only its guise until they identify it.', example: 'A Cloak of Elvenkind sold as "A grey hooded cloak".' },
       { name: 'Buying from players', what: 'Each merchant pays a share of what things are worth (50% by default), or buys nothing. Edit sets it.', example: 'A fence who pays 30%.' },
       { name: 'Sales', what: 'Who bought and sold what.' },
+      { name: 'Give loot and XP', what: 'Give in the top bar: coins, XP and items to ticked players, each or split between them. Saved on their sheets.', example: '300 gp and 900 XP split across three: 100 gp and 300 XP each.' },
       { name: 'What players carry', what: 'Items shows each player\'s equipped gear, AC, weight and attunements.' },
     ],
   },
