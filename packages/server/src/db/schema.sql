@@ -224,6 +224,16 @@ CREATE TABLE IF NOT EXISTS merchants (
 );
 CREATE INDEX IF NOT EXISTS merchants_campaign ON merchants(campaign_id);
 
+-- The party stash (items/stash.js): one per campaign. A new table schema.sql makes, so no new version.
+CREATE TABLE IF NOT EXISTS stashes (
+  id           TEXT PRIMARY KEY,  -- random, also the archive folder name
+  campaign_id  INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  data         TEXT NOT NULL,     -- JSON; see normalizeStash in src/items/stash.js
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS stashes_campaign ON stashes(campaign_id);
+
 -- The DM's own assets for the map creator (pictures placed on maps made in
 -- the app). Archived as map_assets/<id>/changes.jsonl (the whole asset each
 -- time) plus its picture. Schema v16.

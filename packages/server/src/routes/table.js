@@ -41,7 +41,7 @@ export function checkBefore(res, mode) {
 }
 
 export function registerTable(app, r) {
-  const { access, auth, chat, db, editions, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rests, store } = r;
+  const { access, auth, chat, db, editions, handouts, maps, merchants, modules, stashes, sheets, openLiveStream, rolls, rests, store } = r;
 
   // ---------- dice ----------
 
@@ -222,7 +222,8 @@ export function registerTable(app, r) {
    * when one is taken back or no longer for you; rest {rest} when the DM calls
    * a short or long rest that includes you (the DM hears every one); merchant
    * {id} when a merchant's stock, prices or shop changed (the page looks again
-   * if it has that shop open; the shop itself checks who may see it);
+   * if it has that shop open; the shop itself checks who may see it); stash
+   * {} when the party stash changed;
    * settings {settings} when the DM changes the campaign's settings; sheet
    * {version} to a player when their own sheet is saved (from the map's hit
    * points, a purchase, a rest, another window), so the page can load it;
@@ -272,6 +273,11 @@ export function registerTable(app, r) {
       if (!current()) return sse.end();
       sse.send('merchant', { id: merchant.id });
     };
+    const onStash = ({ campaign_id }) => {
+      if (campaign_id !== cid) return;
+      if (!current()) return sse.end();
+      sse.send('stash', {});
+    };
     const onSettings = ({ campaign_id, settings }) => {
       if (campaign_id !== cid) return;
       if (!current()) return sse.end();
@@ -316,6 +322,7 @@ export function registerTable(app, r) {
     handouts.events.on('update', onHandout);
     rests.events.on('rest', onRest);
     merchants.events.on('update', onMerchant);
+    stashes?.events.on('update', onStash);
     sse.onClose(() => {
       chat.events.off('message', onChat);
       modules?.events.off('message', onModuleMessage);
@@ -323,6 +330,7 @@ export function registerTable(app, r) {
       rolls.events.off('roll', onRoll);
       handouts.events.off('update', onHandout);
       merchants.events.off('update', onMerchant);
+      stashes?.events.off('update', onStash);
       rests.events.off('rest', onRest);
       store.events.off('settings', onSettings);
       sheets.events?.off('save', onSheet);
