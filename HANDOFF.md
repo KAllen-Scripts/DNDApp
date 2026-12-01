@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Encounter builder
+- Gaps list, Maps (DM tools) 3: **Encounter** on the Bestiary bar rates a fight for the party by the campaign's DMG (2014 thresholds and multipliers, 2024 budgets; `shared/encounter.js`), party levels from sheets (`GET .../encounter/party`), creatures from the bestiary or the map, then places them all. Tests: shared encounter.test.js, server creatures.test.js "encounter builder", web encounter.test.js.
+
 ### 2026-12-01: Undo for map editing
 - Gaps list, Maps (DM tools) 2: the DM's **Undo** (map bar, or Ctrl+Z) takes back their last change to a map's set-up or a token they added or removed, from the archived change lines (`maps/undo.js`, `POST .../maps/:mid/undo`; design in docs/spec/maps.md). Tests: server map-undo.test.js, web map-undo.test.js.
 

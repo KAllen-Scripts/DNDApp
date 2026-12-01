@@ -93,7 +93,7 @@ DNDApp/
                   class-traits.js and subclass-traits.js (every class and subclass feature with a summary and how the sheet handles it),
                   feats.js (feats that change the sheet's numbers or rolls), flight.js (what gives a character a flying speed: wings, items, the Fly spell), attack-extras.js (what class features add to an attack
                            or spell: Weapon Mastery, Sneak Attack, Smite, Rage...), item-names.js (names the Inventory suggests),
-                  bestiary.js (the DM's creatures: a kind of creature or a person, type and challenge),
+                  bestiary.js (the DM's creatures: a kind of creature or a person, type and challenge), encounter.js (how hard a fight is, DMG 2014 and 2024),
                   attacks.js (attacks and area spells from the map: a sheet's and a stat block's actions and spells, the DM's own (custom), defenses, advantage, rolling, the log players get) with attack-riders.js (extra damage on a hit, like Sneak Attack) and spell-effects.js (what a spell does besides damage: conditions, how long it lasts, difficult terrain, targets; spells in play on a map and how they end),
                   wiki.js (wiki text: `:::for` / `:::dm` blocks, [[links]], who a part is available to), wiki-time.js (in-game times
                            read and written), wiki-templates.js (the starter templates)
@@ -184,7 +184,7 @@ DNDApp/
                               (options that open when asked)
                   items/      items.js (the DM's Items, shown in the wiki's space), merchants.js (the DM's Merchants and the shop players buy
                               from), item-card.js (an item's card)
-                  creatures/  creatures.js (the DM's Bestiary tab), creatures/stat-block.js (the stat block dialog)
+                  creatures/  creatures.js (the DM's Bestiary tab), creatures/encounter.js (the encounter builder), creatures/stat-block.js (the stat block dialog)
                   dice/       dice.js (tray, rolls) with deluxe.js, physics.js, shapes.js (the Deluxe roller) and effects.js
                   map/        map.js (Map tab: loading, drawing, tokens, selection, panning and zooming) with state.js (shared state),
                               fog.js (fog of war and the DM's fog tools), walls.js (walls, doors, terrain, raised areas, roofs, stairs, lights,
