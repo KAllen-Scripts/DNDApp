@@ -205,7 +205,9 @@ export function registerTable(app, r) {
    * if it has that shop open; the shop itself checks who may see it);
    * settings {settings} when the DM changes the campaign's settings; sheet
    * {version} to a player when their own sheet is saved (from the map's hit
-   * points, a purchase, a rest, another window), so the page can load it.
+   * points, a purchase, a rest, another window), so the page can load it;
+   * gift {from, text, reason} to a player when the DM or another player gives
+   * them something (their sheet event follows).
    */
   app.get('/campaigns/:cid/live', async (request, reply) => {
     const { cid } = access(request);
@@ -244,6 +246,11 @@ export function registerTable(app, r) {
       if (!current()) return sse.end();
       sse.send('sheet', { version, number });
     };
+    const onGift = ({ campaign_id, user_id, from, text, reason }) => {
+      if (campaign_id !== cid || user_id !== request.user.id) return;
+      if (!current()) return sse.end();
+      sse.send('gift', { from, text, reason });
+    };
     // Campaign modules: what one says (to everyone, the DM, or a creature's player and the DM), and its fields changing.
     const onModuleMessage = (msg) => {
       if (msg.campaign_id !== cid) return;
@@ -261,6 +268,7 @@ export function registerTable(app, r) {
     rolls.events.on('roll', onRoll);
     store.events.on('settings', onSettings);
     sheets.events?.on('save', onSheet);
+    r.gifts?.events.on('gift', onGift);
     handouts.events.on('update', onHandout);
     rests.events.on('rest', onRest);
     merchants.events.on('update', onMerchant);
@@ -273,6 +281,7 @@ export function registerTable(app, r) {
       rests.events.off('rest', onRest);
       store.events.off('settings', onSettings);
       sheets.events?.off('save', onSheet);
+      r.gifts?.events.off('gift', onGift);
     });
   });
 }

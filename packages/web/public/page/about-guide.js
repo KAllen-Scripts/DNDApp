@@ -131,6 +131,7 @@ export const GUIDE = [
       { name: 'Shopping', what: 'Pick a merchant\'s token on the map and press Shop. The coins come off your sheet, with change.', example: 'Buy a Potion of Healing for 50 gp and it lands in your Inventory.' },
       { name: 'Selling', what: 'In a shop, open Sell to see what the merchant pays for each of your things (half their worth unless the DM says).', example: 'Sell a Longsword (15 gp) for 7 gp 5 sp.' },
       { name: 'Identify', what: 'A magic item you got unidentified shows as "Unknown ring" until you press Identify or attune to it.', example: 'Cast Identify, press Identify: it was a Ring of Protection.' },
+      { name: 'Give', what: 'The Give button in the top bar hands coins or things from your inventory to another player.', example: 'Give Lyra 10 gp and a rope; it leaves your sheet and lands on hers.' },
     ],
   },
   {
@@ -401,6 +402,7 @@ export const GUIDE = [
       { name: 'Unidentified items', what: 'Tick "Players get it unidentified" on an item: players see only its guise until they identify it.', example: 'A Cloak of Elvenkind sold as "A grey hooded cloak".' },
       { name: 'Buying from players', what: 'Each merchant pays a share of what things are worth (50% by default), or buys nothing. Edit sets it.', example: 'A fence who pays 30%.' },
       { name: 'Sales', what: 'Who bought and sold what.' },
+      { name: 'Give loot and XP', what: 'Give in the top bar: coins, XP and items to ticked players, each or split between them. Saved on their sheets.', example: '300 gp and 900 XP split across three: 100 gp and 300 XP each.' },
       { name: 'What players carry', what: 'Items shows each player\'s equipped gear, AC, weight and attunements.' },
     ],
   },
