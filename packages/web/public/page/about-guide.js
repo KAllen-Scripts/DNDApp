@@ -77,6 +77,7 @@ export const GUIDE = [
       { name: 'Spell scrolls', what: 'A scroll in your Inventory has Read: it casts the spell with the scroll\'s DC and is used up. Too high a level? A check comes first.', example: 'Spell Scroll (Fireball): DC 15 Dex save, 8d6 fire.' },
       { name: 'Costly components', what: 'Casting a spell that needs a priced component checks your Inventory, asks if it\'s missing, and uses it up if the spell consumes it.', example: 'Revivify takes the Diamond (300 gp) line away.' },
       { name: 'Tools & languages', what: 'Tools you know roll a check (ability + proficiency, double with Expertise); languages as chips. Names in your notes are offered to add.', example: "Thieves' tools: +7 with expertise, click to roll." },
+      { name: 'History', what: '⋯ More → History lists earlier versions of your character; Restore puts one back (saved as a new version, so it can be undone).', example: 'Undo a bad level up from last week.' },
       { name: 'Upload a sheet', what: 'A PDF, a photo or a text file. The AI copies it in, keeping numbers that differ from the rules.', example: 'Upload a photo of your paper sheet from last campaign.' },
       { name: 'Review sheet', what: 'Has the AI check the sheet against the books and say what looks off.' },
       { name: 'Several characters', what: 'Characters lists yours: New character, Make active, Rename, Delete. The active one is your token and the one the DM sees.' },
@@ -176,6 +177,7 @@ export const GUIDE = [
     spec: ['map-combat.md'],
     items: [
       { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is.' },
+      { name: 'Surprise', what: 'With surprise… starts a fight with some caught off guard: no first turn (2014) or initiative at disadvantage (2024).', example: 'Tick the sleeping goblins; their turns are passed over in round 1.' },
       { name: 'Attacks', what: 'Pick an enemy and attack, or cast an area spell. The server rolls, applies damage and saves, and shows a card.', example: 'Longsword vs the bandit: 17 hits, 9 slashing.' },
       { name: 'Hit points and conditions', what: 'Type -7, +5 or 12 in the token bar. Players see enemies only as unhurt, hurt, bloodied or down.' },
       { name: 'Your token is your sheet', what: 'Damage on the map changes your sheet, and healing on the sheet changes your token.' },
@@ -279,6 +281,19 @@ export const GUIDE = [
       { name: 'Journeys', what: 'On a world or region map, Travel… picks where and the pace. Roads are faster than rough ground.', example: '60 miles at a normal pace: 1 day 10 hours.' },
       { name: 'The in-game clock', what: 'Shown everywhere in the campaign\'s calendar. Moving it on lets journeys arrive.', example: '3 Mirtul 1492 DR, 18:30 · Full moon.' },
       { name: 'Random encounters', what: 'The DM gives a map or area a chance and a table; the clock rolls them on the road.', example: '"1d6+2 wolves" → 5 wolves.' },
+    ],
+  },
+  {
+    id: 'compendium',
+    icon: '📖',
+    title: 'Compendium',
+    who: 'Everyone',
+    intro: '⚙ → Compendium: the free rules (SRD 5.1) to look things up without asking.',
+    spec: [],
+    items: [
+      { name: 'Six parts', what: 'Spells, monsters, magic items, equipment, conditions and rules, each with a count.' },
+      { name: 'Search', what: 'Type part of a name; tick "In the text too" to look inside entries.', example: '"fire" finds Fireball and Fire Bolt.' },
+      { name: 'Dice roll', what: 'A monster\'s to-hit and damage, a weapon\'s damage: click to roll.', example: 'Goblin → Scimitar +4 to hit.' },
     ],
   },
   {

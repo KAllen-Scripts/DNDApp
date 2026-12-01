@@ -246,3 +246,53 @@ test('movement: paths with waypoints, walls checked on every leg, speed used per
     await t.cleanup();
   }
 });
+
+test('surprise: 2014 passes over a surprised creature in round 1; 2024 rolls its initiative with disadvantage', async () => {
+  const t = await setup({ llm: createFakeLLM({ structured: async () => readOut }) });
+  try {
+    const { base, add } = await shownMap(t);
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 122.5, y: 52.5, stats: { text: GOBLIN } });
+    const wolf = await add({ kind: 'enemy', name: 'Wolf', x: 192.5, y: 52.5 });
+    const fight = async (body, as) => (await t.request('POST', `${base}/combat`, { body, as })).json();
+
+    // 2014: the goblin's caught napping.
+    let res = await fight({ action: 'start', surprised: [goblin.id] });
+    assert.equal(res.map.combat.entries.find((e) => e.id === goblin.id).surprised, true);
+    assert.equal(res.map.combat.entries.find((e) => e.id === wolf.id).surprised, undefined);
+    // Fix the order: goblin 20, Thorin 15, wolf 10.
+    await fight({ action: 'set', id: goblin.id, init: 20 });
+    await fight({ action: 'set', id: thorin.id, init: 15 });
+    await fight({ action: 'set', id: wolf.id, init: 10 });
+    res = await fight({ action: 'next' });
+    assert.equal(res.map.combat.turn, thorin.id, "the goblin's first turn is passed over");
+    assert.match(res.notes.join(' '), /Surprised, so no turn this round: Goblin/);
+    assert.equal(res.map.combat.entries.find((e) => e.id === goblin.id).surprised, undefined, 'its surprise is over');
+    await fight({ action: 'next' });
+    res = await fight({ action: 'next' });
+    assert.deepEqual([res.map.combat.round, res.map.combat.turn], [2, goblin.id], 'round 2: the goblin acts');
+    await fight({ action: 'end' });
+
+    // The DM marks one surprised after starting (only in round 1).
+    res = await fight({ action: 'start' });
+    res = await fight({ action: 'surprise', id: wolf.id, surprised: true });
+    assert.equal(res.map.combat.entries.find((e) => e.id === wolf.id).surprised, true);
+    res = await fight({ action: 'surprise', id: wolf.id, surprised: false });
+    assert.equal(res.map.combat.entries.find((e) => e.id === wolf.id).surprised, undefined);
+    assert.equal((await t.request('POST', `${base}/combat`, { body: { action: 'surprise', id: wolf.id, surprised: true }, as: t.sam.token })).statusCode, 403);
+    await fight({ action: 'end' });
+
+    // 2024: surprised creatures still take their turns, but roll initiative with disadvantage (players too).
+    await t.request('PATCH', `/campaigns/${t.campaign.id}/settings`, { body: { edition: '2024' } });
+    res = await fight({ action: 'start', surprised: [goblin.id, thorin.id] });
+    assert.equal(res.rolls.find((r) => r.id === goblin.id).surprised, true);
+    assert.equal(res.rolls.find((r) => r.id === wolf.id).surprised, undefined);
+    const own = (await t.request('POST', `/campaigns/${t.campaign.id}/roll`, { as: t.sam.token, body: { initiative: true, notation: '1d20+1' } })).json();
+    assert.equal(own.mode, 'disadvantage');
+    await fight({ action: 'set', id: goblin.id, init: 20 });
+    res = await fight({ action: 'next' });
+    assert.equal(res.map.combat.turn, goblin.id, '2024: no turn is passed over');
+  } finally {
+    await t.cleanup();
+  }
+});
