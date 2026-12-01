@@ -445,7 +445,8 @@ export const MAX_MAP_SPELLS = 40;
  * shared/spell-effects.js ends them): { id, name, caster (token id), caster_name, user_id (who cast it),
  * action (the caster's action id), slot, concentration, rounds, ends: { round, turn } | null (in a fight),
  * template (its area's id) | null, save, dc, check (the ability a creature uses to break free, or ''),
- * affected: [{ id, conditions }], attack (the card's id), at, custom? }. caster is null for the DM's own effect
+ * affected: [{ id, conditions }], attack (the card's id), at, custom?, entered? (token ids that came into its
+ * area since it was rolled) }. caster is null for the DM's own effect
  * from no token (a trap: caster_name is its name). A spell whose caster is gone stays until
  * someone ends it; tokens no longer on the map drop out of `affected`.
  */
@@ -477,6 +478,8 @@ export function normalizeMapSpells(list, map) {
         .map((a) => ({ id: a.id, conditions: [...new Set((Array.isArray(a.conditions) ? a.conditions : []).filter((c) => CONDITIONS.includes(c)))] })),
       attack: typeof sp.attack === 'string' && isTokenId(sp.attack) ? sp.attack : null,
       at: str(sp.at, 40),
+      // Who came into its area since it was last rolled (a token walked in, or the aura moved onto them).
+      ...(Array.isArray(sp.entered) && sp.entered.some((x) => ids.has(x)) && { entered: [...new Set(sp.entered.filter((x) => ids.has(x)))].slice(0, 30) }),
       // The DM's own effect (action 'custom'): what they filled in, to roll it again (the server checks it then).
       ...(sp.custom && typeof sp.custom === 'object' && { custom: smallJson(sp.custom) }),
     });
@@ -848,6 +851,8 @@ export function normalizeTemplates(list, image = {}) {
       user_id: Number.isInteger(Number(t.user_id)) && Number(t.user_id) > 0 ? Number(t.user_id) : null,
       // A lasting spell's area (spells in play, `spell` its id): Entangle's is difficult terrain while it lasts.
       ...(typeof t.spell === 'string' && isTokenId(t.spell) && { spell: String(t.spell), ...(t.difficult === true && { difficult: true }) }),
+      // An aura's area (Spirit Guardians) is centred on this token and moves with it.
+      ...(typeof t.follows === 'string' && isTokenId(t.follows) && { follows: String(t.follows) }),
     });
   }
   return out;

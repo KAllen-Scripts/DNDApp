@@ -11,6 +11,9 @@ import { ROLL_VISIBILITY, canSeeRoll } from '../table/rolls.js';
 import { canHearRest } from '../sheets/rests.js';
 import { sheetInitiative } from './combat.js';
 import { characterFacts } from '../modules/facts.js';
+import { characterBuffs } from '../maps/buffs.js';
+import { buffRoll, combineModes } from '@dndapp/shared/buffs.js';
+import { endMapSpell } from '@dndapp/shared/spell-effects.js';
 
 /**
  * What modules said before a check: { mode, add: [amounts for the notation], notes }. Advantage and disadvantage
@@ -37,7 +40,7 @@ export function checkBefore(res, mode) {
 }
 
 export function registerTable(app, r) {
-  const { access, auth, db, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rests, store } = r;
+  const { access, auth, db, editions, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rests, store } = r;
 
   // ---------- dice ----------
 
@@ -87,6 +90,8 @@ export function registerTable(app, r) {
         initiative: z.boolean().default(false),
         // A check, skill check or save from the sheet: campaign modules hear it (check.before, check.made).
         test: z.object({ kind: z.enum(['check', 'save', 'skill']), ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(), skill: z.string().max(40).optional() }).optional(),
+        // An attack roll from the sheet: spells in play on the character (Bless) add to it.
+        attack: z.boolean().default(false),
       })
       .parse(request.body);
     const { initiative, visibility, test } = body;
@@ -104,6 +109,20 @@ export function registerTable(app, r) {
       mode = before.mode;
       for (const x of before.add) notation = `${notation}${String(x).startsWith('-') ? '' : '+'}${x}`;
       notes.push(...before.notes);
+    }
+    // Spells in play on the player's character (Bless, Bane, Guidance, a paladin's aura): their dice and advantage join the roll.
+    const kind = body.attack ? 'attack' : test ? (test.kind === 'save' ? 'save' : 'check') : null;
+    const on = kind && a.role === 'player' ? characterBuffs({ maps, sheets, store }, a.cid, request.user.id, await editions.of(a.cid)) : null;
+    if (on?.buffs.list.length) {
+      const b = buffRoll(on.buffs, kind, test?.ability ?? null);
+      notation = `${notation}${b.add}`;
+      if (b.mode) mode = combineModes(mode, b.mode);
+      notes.push(...b.notes);
+      // A cantrip used up by the roll (2014 Guidance, Resistance) ends.
+      if (b.once.length) {
+        maps.change(a.cid, on.map.id, (m) => { for (const id of b.once) endMapSpell(m, id); }, { by: request.user.id, reason: `${on.token.name} used ${on.buffs.list.filter((x) => b.once.includes(x.spell)).map((x) => x.name).join(' and ')}` });
+        notes.push(`${on.buffs.list.filter((x) => b.once.includes(x.spell)).map((x) => x.name).join(' and ')} used up`);
+      }
     }
     const result = rolls.roll(a.cid, request.user.id, { notation, mode, label, visibility });
     // Only a plain d20 roll counts as initiative (the modifier is what's added to the die).

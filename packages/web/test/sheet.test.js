@@ -196,8 +196,8 @@ test('sheet: clicking a save, skill, ability or initiative rolls it (advantage f
       page.click(byLabel(page, 'Roll this attack'), { shiftKey: true });
       await page.settle();
       const rolls = () => page.requests.filter((r) => r.path.endsWith('/roll')).map(({ body: { label: _l, visibility: _v, ...b } }) => b);
-      assert.deepEqual(rolls().at(-1), { notation: '1d20+5', mode: 'advantage' });
-      assert.deepEqual(page.requests.filter((r) => r.path.endsWith('/roll')).at(-1).body, { notation: '1d20+5', mode: 'advantage', label: 'Shortsword: to hit', visibility: 'party' });
+      assert.deepEqual(rolls().at(-1), { notation: '1d20+5', mode: 'advantage', attack: true });
+      assert.deepEqual(page.requests.filter((r) => r.path.endsWith('/roll')).at(-1).body, { notation: '1d20+5', mode: 'advantage', label: 'Shortsword: to hit', visibility: 'party', attack: true });
       assert.equal(page.text('#dice-result .dr-label'), 'Shortsword: to hit');
       const buttons = page.$$('#dice-result .dr-actions button').map((b) => b.textContent);
       assert.deepEqual(buttons, ['Damage (1d6+3)', 'Critical damage (2d6+3)']);
@@ -954,7 +954,7 @@ test('inventory: items looked up and added, weapons equipped (two daggers), one 
       page.click(byLabel(page, 'Roll Longsword to hit'));
       await page.settle();
       const rolls = () => page.requests.filter((r) => r.path.endsWith('/roll')).map((r) => r.body);
-      assert.deepEqual(rolls().at(-1), { notation: '1d20+3', mode: 'normal', label: 'Longsword: to hit', visibility: 'party' });
+      assert.deepEqual(rolls().at(-1), { notation: '1d20+3', mode: 'normal', label: 'Longsword: to hit', visibility: 'party', attack: true });
       page.click(byLabel(page, 'Roll Longsword damage with both hands'));
       await page.settle();
       assert.equal(rolls().at(-1).notation, '1d10+1');

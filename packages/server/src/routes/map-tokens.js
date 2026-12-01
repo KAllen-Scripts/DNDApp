@@ -3,7 +3,7 @@
  * and removes tokens and their pictures and stat blocks; players move their own token, add companions and
  * summons of their own, and keep private pins.
  */
-import { endConcentration } from '@dndapp/shared/spell-effects.js';
+import { afterTokensMoved, endConcentration, spellAreaOccupants } from '@dndapp/shared/spell-effects.js';
 import crypto from 'node:crypto';
 import { CONDITIONS, MAX_COMPANIONS, MAX_PINS, characterMap, followLoop, trailFollowers, MAX_HEIGHT_FT, MAX_TOKENS, PLAYER_KINDS, TOKEN_KINDS, TOKEN_SIZES, canSee, ownToken, pathCost, snapToken, spotBeside, stepTurn, walkLevels, moveBlocked, isFlying, highestElevation, flyingElevation, feetToUnit } from '@dndapp/shared/map.js';
 import { z } from 'zod';
@@ -219,6 +219,8 @@ export function registerMapTokens(app, r) {
         const t = m.tokens.find((x) => x.id === token.id);
         if (!t) return;
         const wasConcentrating = t.conditions.includes('concentrating');
+        // Who's in each spell's area before the move (Spirit Guardians: someone walking in, or it moving onto them).
+        const inAreas = moves ? spellAreaOccupants(m) : null;
         Object.assign(t, body);
         // Taking off Concentrating ends the spell it held (its area and the conditions it gave go too).
         if (wasConcentrating && body.conditions && !t.conditions.includes('concentrating')) endConcentration(m, t.id);
@@ -238,6 +240,8 @@ export function registerMapTokens(app, r) {
           t.journey = null;
           if (!m.combat) trailFollowers(m, t.id, [...route.slice(0, -1), { x: t.x, y: t.y }]);
         }
+        // Auras follow their caster; whoever is newly in a spell's area is noted on it, to roll for them.
+        if (moves) afterTokensMoved(m, inAreas);
       }, { by: request.user.id, reason: moving ? 'token moved' : 'token changed' })
       : null;
     // Campaign modules hear a creature going down by hand (creature.down) and a creature moving (token.moved).

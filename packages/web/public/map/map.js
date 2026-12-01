@@ -133,6 +133,8 @@ export function onMap(map) {
   }
   followPlayersMap();
   followMyCharacter();
+  // The character sheet asks again what spells in play do to the character (sheet/sheet.js refreshInPlay).
+  document.dispatchEvent(new CustomEvent('dndapp:map-changed', { detail: { id: map.id } }));
 }
 
 export function onGone(id) {

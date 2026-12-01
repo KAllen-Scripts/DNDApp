@@ -138,6 +138,12 @@ export function sheetActions(sheet, calc, { slots = {}, edition = '2014' } = {})
 }
 
 /**
+ * Aura spells: range Self with a radius (Spirit Guardians, Holy Aura, Aura of Vitality, Crusader's Mantle). Their
+ * area is centred on the caster and moves with them (the template's `follows`; buffs.js, SPEC §6.6).
+ */
+export const isAuraSpell = (spell) => /^\s*self\s*\(\s*\d+[- ](?:foot|feet|ft\.?)[- ]radius/i.test(String(spell?.range ?? '').replace(/[‐‑–]/g, '-'));
+
+/**
  * One spell as an action on the map (a sheet's, or one a stat block's Spellcasting lists), cast with a slot of
  * `slot`. calc: computeSheet's result, or for a creature { values: { spell_attack, spell_dc }, level }.
  */
@@ -152,6 +158,7 @@ function spellAction(sp, calc, { id, slot, d20 = () => '' }) {
     damage: r.damage ? [{ dice: r.damage, type: heal ? 'healing' : damageType(r.type) }] : [], damage2: null,
     ranged: /ranged spell attack/i.test(sp.description), finesse: false, magical: true, area,
     conditions: fx.conditions, lasting: fx.lasting, difficult: !!area && fx.difficult, targets_max: area ? null : fx.targets.max, self: !area && fx.targets.self,
+    aura: !!area && area.shape === 'circle' && isAuraSpell(sp),
     check: breakFree(sp.description), duration: sp.duration,
     half: kind === 'save' ? halvesOnSave(sp.description, { cantrip: sp.level === 0 }) : false,
     level: sp.level, slot, upcast: sp.level >= 1 && !!sp.higher_damage.trim(), prepared: sp.prepared, ability: calc.values.spell_ability ?? '', text: '',
@@ -401,9 +408,11 @@ const CANT_SEE = ['blinded'];
  * reasons: ["Goblin is prone"], autoCrit } with `chosen` (the player's own
  * advantage or disadvantage) added in. gap: how far apart, in feet.
  */
-export function attackSituation({ attacker, target, ranged = false, gap = 5, chosen = 'normal' }) {
+export function attackSituation({ attacker, target, ranged = false, gap = 5, chosen = 'normal', more = [] }) {
   const adv = [];
   const dis = [];
+  // Spells in play (buffs.js): Faerie Fire on the target, Blur, the attacker's Foresight: [{ mode, why }].
+  for (const m of more) (m.mode === 'advantage' ? adv : dis).push(m.why);
   const A = new Set(attacker?.conditions ?? []);
   const T = new Set(target?.conditions ?? []);
   if (chosen === 'advantage') adv.push('chosen');
@@ -420,8 +429,8 @@ export function attackSituation({ attacker, target, ranged = false, gap = 5, cho
   return { mode, reasons: [...adv, ...dis].filter((r) => r !== 'chosen'), autoCrit };
 }
 
-/** What conditions do to a saving throw: { autoFail, mode, reasons }. */
-export function saveSituation(target, ability, { sheetWhy = '' } = {}) {
+/** What conditions do to a saving throw: { autoFail, mode, reasons }. advWhy: why it has advantage (Haste on a Dexterity save). */
+export function saveSituation(target, ability, { sheetWhy = '', advWhy = '' } = {}) {
   const T = new Set(target?.conditions ?? []);
   const out = { autoFail: false, mode: 'normal', reasons: [] };
   if ((ability === 'str' || ability === 'dex') && ['paralyzed', 'petrified', 'stunned', 'unconscious'].some((c) => T.has(c))) {
@@ -434,6 +443,10 @@ export function saveSituation(target, ability, { sheetWhy = '' } = {}) {
   if (sheetWhy && !out.autoFail) {
     out.mode = 'disadvantage';
     out.reasons.push(sheetWhy);
+  }
+  if (advWhy && !out.autoFail) {
+    out.mode = out.mode === 'disadvantage' ? 'normal' : 'advantage';
+    out.reasons.push(advWhy);
   }
   return out;
 }
@@ -499,16 +512,17 @@ function masteryOnTarget(action, entry, t, { hit, ownType, land, rolls, random }
 /**
  * Work an attack out. action: from sheetActions / creatureActions. targets:
  * [{ id, name, ac, saves, resist, immune, vulnerable, conditions, gap,
- * sheetSave?(ability) → why it has disadvantage }]. mode: the attacker's
+ * sheetSave?(ability) → why it has disadvantage, attacked?: [{ mode, why }] (spells on it: Faerie Fire),
+ * saveBuff?(ability) → buffRoll's { add, mode, notes } (Bless, an Aura of Protection) }]. mode: the attacker's
  * chosen advantage or disadvantage. riders: extra damage on a hit
  * ([{ id, name, dice, type }]). twoHands: a versatile weapon's bigger die.
- * random(sides) → 1..sides.
+ * random(sides) → 1..sides. hitBuff: the attacker's own buffs on attack rolls (buffs.js buffRoll: Bless's d4).
  * Returns { kind, targets: [{ id, name, ac, attack?, save?, hit, crit,
  * rolled: [{ notation, type, total }], amount, notes }], damage (rolled once
  * for everyone, for saves and spells that just hit), rolls: [{ label, result }]
  * (to show the dice), reasons }.
  */
-export function resolveAttack({ action, attacker = null, targets, mode = 'normal', riders = [], twoHands = false, random }) {
+export function resolveAttack({ action, attacker = null, targets, mode = 'normal', riders = [], twoHands = false, random, hitBuff = null }) {
   const rolls = [];
   const damageList = twoHands && action.damage2 ? action.damage2 : action.damage;
   // A rider with no type of its own (Sneak Attack, Rage) deals the weapon's.
@@ -533,10 +547,11 @@ export function resolveAttack({ action, attacker = null, targets, mode = 'normal
 
   if (action.kind === 'attack') {
     for (const t of targets) {
-      const sit = attackSituation({ attacker, target: t, ranged: action.ranged, gap: t.gap ?? 5, chosen: mode });
-      // Riders that change the roll to hit (Great Weapon Master's −5); the d20's own rules (a halfling's Luck, Elven Accuracy).
+      const more = [...(t.attacked ?? []), ...(hitBuff?.mode ? [{ mode: hitBuff.mode, why: `${attacker?.name ?? 'the attacker'}: ${hitBuff.notes.find((n) => n.startsWith('advantage')) ?? 'advantage'}` }] : [])];
+      const sit = attackSituation({ attacker, target: t, ranged: action.ranged, gap: t.gap ?? 5, chosen: mode, more });
+      // Riders that change the roll to hit (Great Weapon Master's −5); the d20's own rules (a halfling's Luck, Elven Accuracy); Bless's d4.
       const bonus = (action.bonus ?? 0) + riders.reduce((n, x) => n + (x.hit || 0), 0);
-      const d20 = rollDice(parseRoll(`1d20${action.d20 ?? ''}${bonus ? signed(bonus) : ''}`), { mode: sit.mode, random });
+      const d20 = rollDice(parseRoll(`1d20${action.d20 ?? ''}${bonus ? signed(bonus) : ''}${hitBuff?.add ?? ''}`), { mode: sit.mode, random });
       rolls.push({ label: `${action.name} vs ${t.name}: to hit`, result: d20 });
       const natural = d20.natural;
       const critOn = action.crit_on ?? 20;
@@ -545,7 +560,7 @@ export function resolveAttack({ action, attacker = null, targets, mode = 'normal
       const entry = {
         id: t.id, name: t.name, ac: t.ac ?? null,
         attack: { d20: d20.terms.find((x) => x.sides === 20).dice.map((d) => d.value), natural, bonus, total: d20.total, mode: d20.mode },
-        hit, crit, rolled: [], amount: 0, notes: [...sit.reasons],
+        hit, crit, rolled: [], amount: 0, notes: [...sit.reasons, ...(hitBuff?.add ? hitBuff.notes.filter((n) => !n.startsWith('advantage')) : []), ...(t.acNote ? [t.acNote] : [])],
       };
       if (hit !== false && damageList.length) {
         entry.rolled = rollDamage(crit, `${action.name}: damage${crit ? ' (critical)' : ''}`, hit === true ? riders : []);
@@ -576,13 +591,14 @@ export function resolveAttack({ action, attacker = null, targets, mode = 'normal
       Object.assign(entry, land(rolled, t));
       if (action.source === 'custom' && action.conditions?.length) Object.assign(entry, { conditions: [...action.conditions], effect: true });
     } else {
-      const sit = saveSituation(t, action.save, { sheetWhy: t.sheetSave?.(action.save) ?? '' });
+      const buff = t.saveBuff?.(action.save) ?? null;
+      const sit = saveSituation(t, action.save, { sheetWhy: t.sheetSave?.(action.save) ?? '', advWhy: buff?.mode ? buff.notes.find((n) => n.startsWith('advantage')) : '' });
       const bonus = t.saves?.[action.save] ?? 0;
-      const d20 = rollDice(parseRoll(`1d20${bonus ? signed(bonus) : ''}`), { mode: sit.mode, random });
+      const d20 = rollDice(parseRoll(`1d20${bonus ? signed(bonus) : ''}${buff?.add ?? ''}`), { mode: sit.mode, random });
       rolls.push({ label: `${t.name}: ${ABILITY_NAMES[action.save] ?? ''} save`, result: d20 });
       const success = !sit.autoFail && d20.total >= action.dc;
       entry.save = { ability: action.save, d20: d20.terms.find((x) => x.sides === 20).dice.map((d) => d.value), bonus, total: d20.total, dc: action.dc, success, auto_fail: sit.autoFail, mode: d20.mode };
-      entry.notes.push(...sit.reasons);
+      entry.notes.push(...sit.reasons, ...(buff?.add ? buff.notes.filter((n) => !n.startsWith('advantage')) : []));
       // What a failed save does besides damage (Entangle restrains, Hold Person paralyzes).
       if (!success && action.conditions?.length) entry.conditions = [...action.conditions];
       if (!success) Object.assign(entry, (({ amount, notes }) => ({ amount, notes: [...entry.notes, ...notes] }))(land(rolled, t)));
@@ -602,8 +618,9 @@ export function resolveAttack({ action, attacker = null, targets, mode = 'normal
 export function rollToEnd({ target, ability, check = '', dc, random }) {
   const by = check || ability;
   const bonus = check ? target.mods?.[check] ?? 0 : target.saves?.[ability] ?? 0;
-  const sit = check ? { autoFail: false, mode: 'normal' } : saveSituation(target, ability, { sheetWhy: target.sheetSave?.(ability) ?? '' });
-  const result = rollDice(parseRoll(`1d20${bonus ? signed(bonus) : ''}`), { mode: sit.mode, random });
+  const buff = check ? null : target.saveBuff?.(ability) ?? null;
+  const sit = check ? { autoFail: false, mode: 'normal' } : saveSituation(target, ability, { sheetWhy: target.sheetSave?.(ability) ?? '', advWhy: buff?.mode ? buff.notes.find((n) => n.startsWith('advantage')) : '' });
+  const result = rollDice(parseRoll(`1d20${bonus ? signed(bonus) : ''}${buff?.add ?? ''}`), { mode: sit.mode, random });
   const success = !sit.autoFail && result.total >= dc;
   return { kind: check ? 'check' : 'save', ability: by, d20: result.terms.find((x) => x.sides === 20).dice.map((d) => d.value), bonus, total: result.total, dc, success, auto_fail: sit.autoFail, result };
 }

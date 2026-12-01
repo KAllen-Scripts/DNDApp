@@ -168,6 +168,8 @@ export const GUIDE = [
     items: [
       { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is.' },
       { name: 'Attacks', what: 'Pick an enemy and attack, or cast an area spell. The server rolls, applies damage and saves, and shows a card.', example: 'Longsword vs the bandit: 17 hits, 9 slashing.' },
+      { name: 'Buffs change the numbers', what: 'Bless, Bane, Shield, Shield of Faith, Haste and more add to rolls and AC by themselves while they last, on the map and the sheet.', example: 'Blessed: your rapier rolls d20 + 6 + d4.' },
+      { name: 'Auras', what: 'Spirit Guardians goes on its caster and moves with them. A paladin\'s Aura of Protection adds to nearby friends\' saves.', example: 'Walk into a goblin: "Came into it: Goblin", Roll for them.' },
       { name: 'Hit points and conditions', what: 'Type -7, +5 or 12 in the token bar. Players see enemies only as unhurt, hurt, bloodied or down.' },
       { name: 'Your token is your sheet', what: 'Damage on the map changes your sheet, and healing on the sheet changes your token.' },
       { name: 'Companions and summons', what: 'Companion on the map toolbar adds yours: move, heal, dismiss, and Roll its attacks from its stat block.', example: 'Find Familiar: add your owl and see what it sees.' },

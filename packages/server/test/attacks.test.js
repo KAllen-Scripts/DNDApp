@@ -410,3 +410,67 @@ test('the DM\'s own attack from an NPC: rolled against AC on several targets, it
     await t.cleanup();
   }
 });
+
+const CLERIC_SPELLS = [
+  { name: 'Bless', level: 1, school: 'Enchantment', range: '30 feet', concentration: true, duration: 'Concentration, up to 1 minute', description: 'You bless up to three creatures of your choice within range. Whenever a target makes an attack roll or a saving throw before the spell ends, the target can roll a d4 and add the number rolled to the attack roll or saving throw.' },
+  { name: 'Shield of Faith', level: 1, school: 'Abjuration', range: '60 feet', concentration: true, duration: 'Concentration, up to 10 minutes', description: 'A shimmering field appears and surrounds a creature of your choice within range, granting it a +2 bonus to AC for the duration.' },
+  { name: 'Spirit Guardians', level: 3, school: 'Conjuration', range: 'Self (15-foot radius)', concentration: true, duration: 'Concentration, up to 10 minutes', attack: 'save', save: 'wis', damage: '3d8 radiant', description: 'You call forth spirits to protect you. They flit around you to a distance of 15 feet for the duration. An affected creature must make a Wisdom saving throw. On a failed save, the creature takes 3d8 radiant damage. On a successful save, the creature takes half as much damage.' },
+];
+
+test('buffs change the numbers: Bless adds a d4 on the map and on the sheet, Shield of Faith adds AC, Spirit Guardians follows its cleric', async () => {
+  const { t, dice, base, add, sheet, attack } = await table();
+  try {
+    await sheet(t.sam, { classes: [{ name: 'Rogue', subclass: '', level: 5 }], abilities: { str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 10 }, inventory: [RAPIER] });
+    await sheet(t.alex, { classes: [{ name: 'Cleric', subclass: '', level: 5 }], abilities: { str: 10, dex: 10, con: 14, int: 10, wis: 16, cha: 10 }, spells: CLERIC_SPELLS });
+    const sq = (col, row) => ({ x: col * 35 + 17.5, y: row * 35 + 17.5 });
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, ...sq(1, 1) });
+    const lyra = await add({ kind: 'pc', name: 'Lyra', user_id: t.alex.id, ...sq(1, 2) });
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', ...sq(2, 1), hp: { current: 40, max: 40 }, stats: { text: GOBLIN } });
+    const spells = (await t.request('GET', `${base}/tokens/${lyra.id}/actions`, { as: t.alex.token })).json().actions;
+    const spell = (n) => spells.find((x) => x.name === n);
+    assert.equal(spell('Spirit Guardians').aura, true);
+
+    // Lyra blesses Thorin; his rapier attack is d20 10 + 6 + d4 4 = 20.
+    const blessed = await attack({ attacker: lyra.id, action: spell('Bless').id, targets: [thorin.id] }, t.alex.token);
+    assert.equal(blessed.statusCode, 200, blessed.body);
+    const rapier = (await t.request('GET', `${base}/tokens/${thorin.id}/actions`, { as: t.sam.token })).json().actions.find((x) => x.name === 'Rapier');
+    dice.next(10, 4, 5);
+    const hit = (await attack({ attacker: thorin.id, action: rapier.id, target: goblin.id }, t.sam.token)).json().attack;
+    assert.equal(hit.targets[0].attack.total, 20);
+    assert.ok(hit.targets[0].notes.includes('Bless +1d4'), hit.targets[0].notes.join('; '));
+
+    // His sheet knows, and a save rolled from it gets the d4 too.
+    const got = (await t.request('GET', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token })).json();
+    assert.deepEqual(got.in_play.list.map((x) => x.name), ['Bless']);
+    const save = (await t.request('POST', `/campaigns/${t.campaign.id}/roll`, { as: t.sam.token, body: { notation: '1d20+0', label: 'Wisdom save', test: { kind: 'save', ability: 'wis' } } })).json();
+    assert.match(save.notation, /\+1d4$/);
+    assert.ok(save.modules.includes('Bless +1d4'));
+    // Not on a plain roll from the tray.
+    assert.equal((await t.request('POST', `/campaigns/${t.campaign.id}/roll`, { as: t.sam.token, body: { notation: '1d20' } })).json().notation, '1d20');
+
+    // Shield of Faith (it ends Bless: one concentration spell): the goblin needs 15 now, not 13.
+    await attack({ attacker: lyra.id, action: spell('Shield of Faith').id, targets: [thorin.id] }, t.alex.token);
+    dice.next(10, 3);
+    const scimitar = (await attack({ attacker: goblin.id, action: 'stat:0', target: thorin.id })).json().attack;
+    assert.equal(scimitar.targets[0].ac, 15);
+    assert.equal(scimitar.targets[0].hit, false, '10 + 4 misses AC 15 (13 without it)');
+    const inPlay = (await t.request('GET', `/campaigns/${t.campaign.id}/sheet/in-play`, { as: t.sam.token })).json();
+    assert.deepEqual([inPlay.list.map((x) => x.name), inPlay.effects.map((e) => [e.target, e.value])], [['Shield of Faith'], [['ac', 2]]]);
+
+    // Spirit Guardians, wherever Lyra taps: it goes on her, catches the goblin, not Thorin (her side) nor herself.
+    const tpl = (await t.request('POST', `${base}/templates`, { as: t.alex.token, body: { shape: 'circle', x: 500, y: 400, size: 15, label: 'Spirit Guardians' } })).json().template;
+    dice.next(5, 5, 5, 1);
+    const sg = await attack({ attacker: lyra.id, action: spell('Spirit Guardians').id, template: tpl.id }, t.alex.token);
+    assert.equal(sg.statusCode, 200, sg.body);
+    assert.deepEqual(sg.json().attack.targets.map((x) => x.name), ['Goblin']);
+    let map = t.maps.get(t.campaign.id, sg.json().map.id);
+    assert.deepEqual([map.templates[0].x, map.templates[0].y, map.templates[0].follows], [lyra.x, lyra.y, lyra.id]);
+    // She walks off: it goes with her.
+    const moved = await t.request('PATCH', `${base}/tokens/${lyra.id}`, { as: t.alex.token, body: sq(6, 6) });
+    assert.equal(moved.statusCode, 200, moved.body);
+    map = t.maps.get(t.campaign.id, sg.json().map.id);
+    assert.deepEqual([map.templates[0].x, map.templates[0].y], [sq(6, 6).x, sq(6, 6).y]);
+  } finally {
+    await t.cleanup();
+  }
+});

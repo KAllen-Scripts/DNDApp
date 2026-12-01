@@ -336,6 +336,8 @@ export function pickTarget(token) {
 function placeArea(attacker, action, opts) {
   const unit = state.current.scale?.unit ?? 'ft';
   const k = FOOT[unit] ?? 1;
+  // An aura (Spirit Guardians): its area goes on the caster straight away, and the server keeps it there as they move.
+  if (action.aura && attacker) return placeAura(attacker, action, opts, k);
   setTool({});
   Object.assign(state, { measuring: false, ruler: null, pinMode: false, pinging: false, drawing: false });
   state.templateDraft = {
@@ -350,6 +352,18 @@ function placeArea(attacker, action, opts) {
   renderMeasureTools();
   renderRuler();
   status(action.area.shape === 'circle' ? `Tap where ${action.name} centres.` : `Press where ${action.name} starts and drag to aim it.`);
+}
+
+async function placeAura(attacker, action, opts, k) {
+  const map = state.current;
+  const body = { shape: 'circle', x: attacker.x, y: attacker.y, angle: 0, size: Math.round(action.area.size * k * 100) / 100, width: null, label: action.name.slice(0, 80), color: '#e8743b' };
+  let res;
+  try {
+    res = await state.guarded(() => api('POST', `${base()}/${map.id}/templates`, body));
+  } catch (err) {
+    return report(err);
+  }
+  if (res) castAt({ attacker: attacker.id, action: action.id, ...opts }, res.template.id);
 }
 
 /** The template for an area spell was placed (map/spell-templates.js): cast it there. */
@@ -518,7 +532,7 @@ function spellTime(sp) {
 }
 
 /** Act on a spell in play: end it, roll it again for who's in its area, or roll for one under it to break free. */
-export async function spellAction(sp, what, target) {
+export async function spellAction(sp, what, target, extra = {}) {
   const map = state.current;
   if (!map) return;
   if (what === 'end') {
@@ -534,7 +548,7 @@ export async function spellAction(sp, what, target) {
     return;
   }
   $('#map-dialog').close?.();
-  await send({ do: what, ...(target && { target }) }, `spells/${sp.id}`);
+  await send({ do: what, ...(target && { target }), ...extra }, `spells/${sp.id}`);
 }
 
 /** One spell in play: who cast it, who's under it (with their conditions), time left, and its buttons. */
@@ -552,7 +566,10 @@ export function spellInPlay(sp, { compact = false } = {}) {
       h('strong', {}, sp.name), h('span', { class: 'muted small' }, ` · ${sp.caster_name}${sp.concentration ? ' (concentrating)' : ''}${spellTime(sp) ? ` · ${spellTime(sp)}` : ''}`),
     ),
     who.length ? h('ul', { class: 'small' }, who) : compact ? null : h('p', { class: 'muted small' }, sp.template ? 'Nobody is held by it right now.' : 'Nobody is under it.'),
+    // Someone walked into its area in the fight (or the aura moved onto them): roll it for them.
+    sp.entered?.length ? h('p', { class: 'small spell-entered', 'data-spell-entered': '' }, `Came into it: ${sp.entered.map(tokenName).join(', ')}`) : null,
     mine ? h('div', { class: 'spell-buttons' },
+      sp.entered?.length ? h('button', { type: 'button', class: 'small', 'data-spell-entered-roll': '', title: 'Roll it for whoever came into the area (no slot)', onclick: () => spellAction(sp, 'again', null, { entered: true }) }, `Roll for ${sp.entered.length === 1 ? tokenName(sp.entered[0]) : 'them'}`) : null,
       sp.template ? h('button', { type: 'button', class: 'ghost small', 'data-spell-again': '', title: 'Roll it for whoever is in the area now (someone walked in, or a new turn): no slot', onclick: () => spellAction(sp, 'again') }, 'Roll for who’s in it') : null,
       h('button', { type: 'button', class: 'ghost small danger', 'data-spell-end': '', title: 'End the spell: its area goes and the conditions it gave come off', onclick: () => spellAction(sp, 'end') }, 'End spell'),
     ) : null,

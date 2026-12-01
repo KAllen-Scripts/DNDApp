@@ -332,7 +332,7 @@ export function spellRollButtons(spell, { where = '' } = {}) {
         const mode = rollModeFromEvent(e);
         const r = rolls();
         if (!(await cast())) return;
-        roll(r.hit, { label: `${spell.name}: to hit${at()}`, mode, then: r.damage && { label: `${spell.name}: damage${at()}${withExtras(r)}`, notation: r.damage, crit: r.crit, notes: r.notes } });
+        roll(r.hit, { label: `${spell.name}: to hit${at()}`, mode, attack: true, then: r.damage && { label: `${spell.name}: damage${at()}${withExtras(r)}`, notation: r.damage, crit: r.crit, notes: r.notes } });
       });
       wrap.append(hit);
     } else if (spell.attack === 'save') {
