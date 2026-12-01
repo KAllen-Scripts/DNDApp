@@ -17,6 +17,7 @@ import { placeCreature, placeMerchant } from '../map/dm-tools.js';
 import { loadTable, stopTable, handoutsOpened } from '../campaign/table.js';
 import { setRestsCampaign, initRests } from '../campaign/rests.js';
 import { setGiftsCampaign, initGifts } from '../campaign/gifts.js';
+import { setNextSessionCampaign, initNextSession } from '../campaign/next-session.js';
 import { setSettingsCampaign, initSettings } from '../campaign/settings.js';
 import { loadArchivist, initArchivistActions } from '../campaign/archivist.js';
 import { loadSessions, initSessionActions } from '../campaign/sessions.js';
@@ -249,6 +250,7 @@ async function enterCampaign(campaign) {
   setRestsCampaign({ campaignId: campaign.id, guarded, isDm, userId: state.me.user.id });
   setGiftsCampaign({ campaignId: campaign.id, guarded, isDm });
   setSettingsCampaign({ campaignId: campaign.id, guarded, isDm, settings: campaign.settings });
+  setNextSessionCampaign({ campaignId: campaign.id, guarded, isDm, userId: state.me.user.id });
   setUsageCampaign({ campaignId: campaign.id, isDm, guarded });
   setModulesCampaign({ campaignId: campaign.id, isDm, guarded });
   setModulePages({ campaignId: campaign.id, userId: state.me.user.id, isDm, guarded });
@@ -894,6 +896,7 @@ phoneMenu($('#tab-items > .creatures-bar'), { label: 'More: look up, find online
 initDice();
 initRests();
 initGifts();
+initNextSession();
 initSettings();
 initUsage();
 initAbout();
