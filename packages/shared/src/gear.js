@@ -428,6 +428,37 @@ export function drinkPotion(sheet, lineId, total, hpMax = null) {
   return { sheet: { ...sheet, inventory, hp: { ...sheet.hp, current: after } }, healed: after - now, name: line.name };
 }
 
+// ---------- spell scrolls ----------
+
+/** The spell a scroll holds, from its name: "Spell Scroll (Fireball)", "Scroll of Fireball", "Spell scroll: Shield"; '' if none. */
+export function scrollSpellName(name) {
+  const n = String(name ?? '').trim();
+  const m = n.match(/scroll\s*\(([^)]+)\)/i) ?? n.match(/scroll\s+of\s+(.+)$/i) ?? n.match(/scroll\s*[:\-–]\s*(.+)$/i);
+  return m ? m[1].replace(/\s*\((?:\d|cantrip|level).*$/i, '').trim() : '';
+}
+
+/** A spell scroll's own save DC and attack bonus by spell level (DMG): cantrip and 1st 13/+5 … 9th 19/+11. */
+export const SCROLL_NUMBERS = [[13, 5], [13, 5], [13, 5], [15, 7], [15, 7], [17, 9], [17, 9], [18, 10], [18, 10], [19, 11]];
+
+/**
+ * Reading a spell scroll: the highest spell level the character can cast now (their slots and Pact Magic);
+ * a spell above it needs an ability check with the spellcasting ability, DC 10 + the spell's level.
+ * @returns {{ highest, check: { dc, ability } | null, dc, attack }}
+ */
+export function scrollReading(spellLevel, calc) {
+  const v = calc?.values ?? {};
+  const levels = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => Number(v[`slots.${n}`]) > 0);
+  const highest = Math.max(0, ...levels, Number(v.pact_slots) > 0 ? Number(v.pact_level) || 0 : 0);
+  const level = Math.max(0, Math.min(9, Number(spellLevel) || 0));
+  const [dc, attack] = SCROLL_NUMBERS[level];
+  return { highest, check: level > highest ? { dc: 10 + level, ability: v.spell_ability || '' } : null, dc, attack };
+}
+
+/** The sheet with one of an inventory line used up (the line goes at none). */
+export function useUpOne(sheet, lineId) {
+  return { ...sheet, inventory: (sheet.inventory ?? []).flatMap((g) => (g.id !== lineId ? [g] : g.qty > 1 ? [{ ...g, qty: g.qty - 1, equipped: Math.min(g.equipped, g.qty - 1) }] : [])) };
+}
+
 // ---------- attacks come from weapons the character has ----------
 
 const WEAPON_KEYS_LONGEST = Object.keys(WEAPONS).sort((a, b) => b.length - a.length);
