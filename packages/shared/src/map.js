@@ -780,6 +780,8 @@ export function normalizeCombat(c, tokens = []) {
       ...(e.surprised === true && { surprised: true }),
       // Holding its turn back (Delay) until it says it acts; what it readied (the Ready action), until its next turn.
       ...(e.delayed === true && { delayed: true }),
+      // Once-a-turn riders it landed this turn (attack-riders.js markOnce).
+      ...(e.once && typeof e.once.at === 'string' && Array.isArray(e.once.ids) && { once: { at: e.once.at.slice(0, 40), ids: e.once.ids.filter((x) => typeof x === 'string').map((x) => x.slice(0, 40)).slice(0, 20) } }),
       ...(typeof e.ready === 'string' && e.ready.trim() && { ready: e.ready.trim().slice(0, 120) }),
     });
   }

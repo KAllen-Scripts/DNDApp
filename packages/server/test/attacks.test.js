@@ -580,3 +580,40 @@ test('grapple and shove from the map: 2014 Athletics contest, a card, Undo, a pu
     await t.cleanup();
   }
 });
+
+test('regression: Sneak Attack (once a turn) can land only once in a turn; a new turn or Undo frees it', async () => {
+  const { t, dice, base, add, sheet, attack } = await table();
+  try {
+    await sheet(t.sam, { classes: [{ name: 'Rogue', subclass: '', level: 5 }], abilities: { str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 10 }, inventory: [RAPIER] });
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5, hp: { current: 99, max: 99 }, stats: { text: GOBLIN } });
+    const fight = (body) => t.request('POST', `${base}/combat`, { body });
+    await fight({ action: 'start' });
+    await fight({ action: 'set', id: thorin.id, init: 20 });
+    await fight({ action: 'set', id: goblin.id, init: 5 });
+    await fight({ action: 'next' });
+    const rapier = (await t.request('GET', `${base}/tokens/${thorin.id}/actions?target=${goblin.id}`, { as: t.sam.token })).json().actions.find((x) => x.name === 'Rapier');
+    const sneak = { attacker: thorin.id, action: rapier.id, target: goblin.id, riders: ['sneak_attack'] };
+
+    dice.next(15);
+    let res = await attack(sneak, t.sam.token);
+    assert.equal(res.statusCode, 200, res.body);
+    const first = res.json().attack;
+    // The picker now offers it unticked, saying so; a second one this turn is refused.
+    const offered = (await t.request('GET', `${base}/tokens/${thorin.id}/actions?target=${goblin.id}`, { as: t.sam.token })).json().riders[rapier.id][0];
+    assert.deepEqual([offered.checked, offered.used], [false, true]);
+    res = await attack(sneak, t.sam.token);
+    assert.equal(res.statusCode, 400);
+    assert.match(res.json().error, /once a turn/);
+    // Undo frees it for this turn.
+    await t.request('POST', `${base}/attacks/${first.id}`, { body: { do: 'undo' } });
+    dice.next(15);
+    assert.equal((await attack(sneak, t.sam.token)).statusCode, 200);
+    // The goblin's turn is a new turn (a reaction's Sneak Attack would count for it).
+    await fight({ action: 'next' });
+    dice.next(15);
+    assert.equal((await attack(sneak, t.sam.token)).statusCode, 200);
+  } finally {
+    await t.cleanup();
+  }
+});
