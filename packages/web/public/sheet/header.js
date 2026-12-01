@@ -92,14 +92,18 @@ export function sheetHeader(ctx) {
   const apply = (kind) => {
     const n = parseInt(amount.value, 10);
     if (!(n > 0)) { amount.focus(); return; }
-    const res = changeHp(state.sheet, state.calc.values.hp_max, { kind, amount: n });
-    state.sheet.hp = res.sheet.hp;
-    state.sheet.death_saves = res.sheet.death_saves;
+    const res = changeHp(state.sheet, state.calc.values.hp_max, { kind, amount: n }, { rules: state.settings?.dying });
+    for (const k of ['hp', 'death_saves', 'conditions', 'concentration']) state.sheet[k] = res.sheet[k];
     amount.value = '';
     changed();
     const hp = state.sheet.hp.current;
     if (kind === 'damage') {
-      ctx.status(`Took ${n} damage: ${hp} hit point${hp === 1 ? '' : 's'} left${res.down ? '. Down! Roll death saves at the start of your turns.' : '.'}`);
+      // What the dying rules made of it (shared/dying.js).
+      const then = res.massive ? '. Massive damage: dead!'
+        : res.dead ? `. ${res.failed === 2 ? 'Two failed death saves' : 'A failed death save'}: that's three. Dead!`
+          : res.failed ? `. ${res.failed === 2 ? 'Two failed death saves' : 'A failed death save'} (damage at 0 hit points).`
+            : res.down ? '. Down and unconscious! Roll death saves at the start of your turns.' : '.';
+      ctx.status(`Took ${n} damage: ${hp} hit point${hp === 1 ? '' : 's'} left${then}`);
       if (res.concentrationDC) concentrationCheck(res.concentrationDC);
     } else if (kind === 'heal') ctx.status(`Healed ${n}: ${hp} hit points.`);
     else ctx.status(`${state.sheet.hp.temp ?? 0} temporary hit points.`);

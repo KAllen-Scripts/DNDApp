@@ -101,7 +101,7 @@ export async function pickAction({ attacker = null, target = null }) {
     const riders = (res.riders?.[x.id] ?? []).map((rd) => {
       const box = h('input', { type: 'checkbox', checked: rd.checked, 'data-rider': rd.id });
       const what = rd.hit ? `${rd.hit} to hit, +${rd.dice}` : `+${rd.dice}`;
-      const label = h('label', { class: 'map-check small', title: rd.note }, box, ` ${rd.name} (${what})`);
+      const label = h('label', { class: `map-check small${rd.used ? ' attack-out' : ''}`, title: rd.note }, box, ` ${rd.name} (${what})${rd.used ? ' · used this turn' : ''}`);
       if (!rd.options?.length) return label;
       const pick = h('select', { 'aria-label': `${rd.name}: slot`, class: 'small' }, rd.options.map((o) => new Option(`${o.label}: ${o.dice}`, String(o.value), false, String(o.value) === String(rd.picked))));
       picks[rd.id] = pick;

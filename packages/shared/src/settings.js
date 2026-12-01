@@ -1,5 +1,6 @@
 import { normalizeCustomBackgrounds } from './backgrounds.js';
 import { dateText, moonText, normalizeCalendar } from './calendar.js';
+import { DEFAULT_DYING, normalizeDying } from './dying.js';
 
 /**
  * A campaign's settings, chosen by its DM and used by the server and the page.
@@ -20,6 +21,8 @@ import { dateText, moonText, normalizeCalendar } from './calendar.js';
  * calendar: what the in-game clock's days are called (calendar.js), or null for "Day 1, Day 2…" as before.
  *
  * wiki: the wiki space's settings (`normalizeWikiSettings`).
+ *
+ * dying: the dying rules' switches (dying.js `DYING_PARTS`): damage at 0, massive damage, monsters out of the turn order.
  */
 export const WEIGHT_RULES = { capacity: 'Carrying capacity (PHB)', variant: 'Variant encumbrance (PHB)', ignore: 'Ignore weight limits' };
 
@@ -101,7 +104,7 @@ export function normalizeNextSession(n) {
   return { at, where: text(n.where, 200), note: text(n.note, 500), replies };
 }
 
-export const DEFAULT_SETTINGS = Object.freeze({ weight: 'capacity', edition: null, level_up: 'player', clock: START_CLOCK, travel: DEFAULT_TRAVEL, attacks: DEFAULT_ATTACKS, backgrounds: Object.freeze([]), calendar: null, wiki: Object.freeze({ lanes: Object.freeze([]) }), discord: Object.freeze({ guild_id: null, channel_id: null }), next_session: null });
+export const DEFAULT_SETTINGS = Object.freeze({ weight: 'capacity', edition: null, level_up: 'player', clock: START_CLOCK, travel: DEFAULT_TRAVEL, attacks: DEFAULT_ATTACKS, dying: DEFAULT_DYING, backgrounds: Object.freeze([]), calendar: null, wiki: Object.freeze({ lanes: Object.freeze([]) }), discord: Object.freeze({ guild_id: null, channel_id: null }), next_session: null });
 /** The clock goes at most this far (about 27,000 years of days), so it stays a plain number. */
 export const MAX_CLOCK = 1440 * 10_000_000;
 
@@ -119,6 +122,7 @@ export function normalizeSettings(s = {}) {
     clock: Number.isInteger(s?.clock) && s.clock >= 0 && s.clock <= MAX_CLOCK ? s.clock : DEFAULT_SETTINGS.clock,
     travel: normalizeTravel(s?.travel),
     attacks: normalizeAttackSettings(s?.attacks),
+    dying: normalizeDying(s?.dying),
     backgrounds: normalizeCustomBackgrounds(s?.backgrounds),
     calendar: normalizeCalendar(s?.calendar),
     wiki: normalizeWikiSettings(s?.wiki),
