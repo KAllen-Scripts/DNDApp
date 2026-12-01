@@ -45,6 +45,9 @@ export const EVENTS = {
   'death_save.made': { label: 'A dying character makes a death save (a success or failure is ticked)', who: ['creature'], facts: ['creature', 'death_save'] },
   'concentration.ended': { label: 'A creature stops concentrating on a spell (a failed save, a new spell, by hand)', who: ['creature'], facts: ['creature', 'spell', 'map'] },
   'spell.ended': { label: 'A lasting spell on a map ends (its time is up, concentration lost, or ended by hand); creature is its caster', who: ['creature'], facts: ['creature', 'spell', 'map'] },
+  'item.used': { label: 'A character uses an item from their sheet (a charge, a potion, a wand)', who: ['creature'], facts: ['creature', 'item'] },
+  'item.bought': { label: 'A character buys something from a merchant', who: ['creature'], facts: ['creature', 'item'] },
+  'item.sold': { label: 'A character sells something to a merchant', who: ['creature'], facts: ['creature', 'item'] },
   'initiative.rolled': { label: 'A creature’s initiative is rolled or set, once for each creature', who: ['creature'], facts: ['creature', 'initiative', 'map'] },
   'rest.short': { label: 'A character takes a short rest, once for each character', who: ['creature'], facts: ['creature', 'rest'] },
   'rest.long': { label: 'A character takes a long rest, once for each character', who: ['creature'], facts: ['creature', 'rest'] },
@@ -74,6 +77,7 @@ export const FACTS = {
   condition: 'name (e.g. prone, poisoned, concentrating)',
   level_up: 'from, to (the character’s level), class (the class that went up, e.g. "fighter")',
   death_save: 'success, failure (this one), successes, failures (now), stable (3 successes), dead (3 failures)',
+  item: 'name, kind (weapon, armor, potion…), action (what it did, at item.used), charges_left (null without charges), qty, paid (copper pieces, at item.bought and item.sold), merchant (its name)',
   initiative: 'd20 (the die, null when set by hand), mod, total, by (roll or set)',
   rest: 'kind (short or long), by_dm (the DM called it)',
   roll: 'label, notation, total, natural (the d20 when there was one), d20 (it had one)',
@@ -112,6 +116,8 @@ export const ACTIONS = {
   change_hp: { label: 'Change hit points (damage, or healing with heal: true)', on: ['attack.after', 'turn.start', 'turn.end', 'token.moved', 'token.arrived', 'damage.taken', 'healed', 'condition.added', 'condition.removed', 'death_save.made', 'concentration.ended', 'spell.ended'], params: { who: 'who', amount: 'number or dice', heal: 'yes/no' } },
   set_initiative: { label: 'Set a creature’s initiative (or add to it with add: true)', on: ['initiative.rolled', 'turn.start', 'turn.end'], params: { who: 'who', amount: 'number or dice', add: 'yes/no' } },
   start_fight: { label: 'Start a fight on this map with every creature on it that isn’t hidden (nothing if one is on)', on: ['token.moved', 'token.arrived', 'map.brought'], params: { reason: 'text' } },
+  give_item: { label: 'Give a player’s character an item (the DM’s own item of that name, else a plain one)', on: null, params: { who: 'who', item: 'text', qty: 'number', text: 'text' } },
+  give_coins: { label: 'Give a player’s character coins (a negative amount takes them, if they have enough)', on: null, params: { who: 'who', amount: 'number or dice', coin: 'cp, sp, ep, gp or pp' } },
   sheet_bonus: { label: 'Add to one of a character’s numbers on their sheet', on: ['sheet'], params: { stat: 'one of SHEET_STATS', amount: 'number', reason: 'text' } },
   script: { label: 'Run a short script that returns more actions (not at sheet)', on: null, params: { code: 'javascript' } },
 };
@@ -283,6 +289,17 @@ function checkAction(a, where, event, mod, problems) {
       }
       case 'set_initiative':
         return { set_initiative: { who: who(p.who, defaultWho), amount: diceOrNumber(p.amount, `${where}.amount`), add: !!p.add } };
+      case 'give_item': {
+        if (!text(p.item)) problems.push(`${where}.item: the item's name.`);
+        const q = Math.round(Number(p.qty ?? 1));
+        if (!(q >= 1 && q <= 100)) problems.push(`${where}.qty: how many, 1 to 100.`);
+        return { give_item: { who: who(p.who, defaultWho), item: text(p.item, 80), qty: Math.max(1, Math.min(100, q || 1)), text: text(p.text, 500) } };
+      }
+      case 'give_coins': {
+        const coin = String(p.coin ?? 'gp');
+        if (!['cp', 'sp', 'ep', 'gp', 'pp'].includes(coin)) problems.push(`${where}.coin: one of cp, sp, ep, gp, pp.`);
+        return { give_coins: { who: who(p.who, defaultWho), amount: diceOrNumber(p.amount, `${where}.amount`), coin } };
+      }
       case 'start_fight':
         return { start_fight: { reason: text(p.reason, 120) } };
       case 'change_hp':

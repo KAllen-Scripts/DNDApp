@@ -38,6 +38,7 @@
  *     map_assets/<id>/<picture file>   one of the DM's own assets for the map creator, as uploaded
  *     map_assets/<id>/changes.jsonl    the whole asset after each change, append-only
  *     rests.jsonl                      short and long rests the DM called, append-only
+ *     chat.jsonl                       the table chat (table/chat.js), append-only
  *     module-messages.jsonl            what campaign modules said to the table or a player, append-only
  *     module-requests.jsonl            what the module builder couldn't do (for the owner), append-only
  *     wiki/<id>/changes.jsonl          the whole page of the DM's wiki after each save, append-only
@@ -317,6 +318,7 @@ export function createArchive(root) {
     /** Every line kept for one entry (its history: a module's versions). */
     libraryLines: (slug, folder, id) => readLines(path.join(campaignDir(slug), libraryDir(folder), mapDir(id), 'changes.jsonl')),
     appendRest: (slug, entry) => appendLine(path.join(campaignDir(slug), 'rests.jsonl'), entry),
+    appendChat: (slug, entry) => appendLine(path.join(campaignDir(slug), 'chat.jsonl'), entry),
     /** What campaign modules said to the table (or one player), for the archivist's map events. */
     appendModuleSaid: (slug, entry) => appendLine(path.join(campaignDir(slug), 'module-messages.jsonl'), entry),
     readModuleSaid: (slug) => readLines(path.join(campaignDir(slug), 'module-messages.jsonl')),
@@ -444,6 +446,7 @@ export function createArchive(root) {
           // The last line for each proposal is where it stands.
           wikiProposals: [...new Map(readLines(path.join(campaignDir(slug), 'wiki', 'proposals.jsonl')).map((p) => [p.id, p])).values()],
           rests: readLines(path.join(campaignDir(slug), 'rests.jsonl')),
+          chat: readLines(path.join(campaignDir(slug), 'chat.jsonl')),
         };
       }
     },

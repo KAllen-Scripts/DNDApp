@@ -5,7 +5,7 @@
 
 import fs from 'node:fs';
 import { MAX_CLOCK } from '@dndapp/shared/settings.js';
-import { MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_ROOFS, ROOF_MATERIALS, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
+import { WEATHER, MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_ROOFS, ROOF_MATERIALS, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
 import { expireAtDawn, passedDawn } from '@dndapp/shared/companions.js';
 import sharp from 'sharp';
 import { z } from 'zod';
@@ -655,7 +655,7 @@ export function registerMaps(app, r) {
     const a = access(request, { dm: true });
     const { map } = viewableMap(request);
     const body = z
-      .object({ encounters: ENCOUNTERS.nullable().optional(), name: z.string().trim().min(1).max(100).optional(), kind: z.enum(MAP_KINDS).optional(), shown: z.boolean().optional(), shown_to: WHO.optional(), grid: GRID.optional(), scale: SCALE.optional(), variant: z.string().nullable().optional(), wall_height: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), ceiling: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional() })
+      .object({ encounters: ENCOUNTERS.nullable().optional(), name: z.string().trim().min(1).max(100).optional(), kind: z.enum(MAP_KINDS).optional(), shown: z.boolean().optional(), shown_to: WHO.optional(), grid: GRID.optional(), scale: SCALE.optional(), variant: z.string().nullable().optional(), wall_height: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), ceiling: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), weather: z.enum(WEATHER).optional() })
       .parse(request.body ?? {});
     if (body.variant != null && !map.variants.some((v) => v.id === body.variant)) throw new NotFoundError('No such variant');
     checkPlayers(a.cid, body.shown_to);
@@ -674,6 +674,7 @@ export function registerMaps(app, r) {
       // How tall its walls are for flyers, and a ceiling over the whole map (null: open sky).
       if (body.wall_height !== undefined) m.wall_height = body.wall_height;
       if (body.ceiling !== undefined) m.ceiling = body.ceiling;
+      if (body.weather !== undefined) m.weather = body.weather;
     }, { by: request.user.id });
     return maps.view(saved, a);
   });
@@ -1127,7 +1128,7 @@ export function registerMaps(app, r) {
     const { map } = viewableMap(request);
     const body = z
       .object({
-        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200) }).optional(),
+        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200), water: z.boolean().optional() }).optional(),
         remove: z.string().max(20).optional(),
         clear: z.enum(['ai', 'all']).optional(),
       })
@@ -1138,7 +1139,7 @@ export function registerMaps(app, r) {
       if (body.clear === 'all') m.terrain = [];
       if (body.clear === 'ai') m.terrain = m.terrain.filter((t) => t.source !== 'ai');
       if (body.remove) m.terrain = m.terrain.filter((t) => t.id !== body.remove);
-      if (body.add) m.terrain.push({ id: newTokenId(), points: body.add.points, source: 'dm' });
+      if (body.add) m.terrain.push({ id: newTokenId(), points: body.add.points, ...(body.add.water && { water: true }), source: 'dm' });
     }, { by: request.user.id, reason: 'terrain' });
     return maps.view(saved, a);
   });
@@ -1155,8 +1156,8 @@ export function registerMaps(app, r) {
     const HEIGHT = z.number().min(-MAX_HEIGHT_FT).max(MAX_HEIGHT_FT);
     const body = z
       .object({
-        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200), height: HEIGHT, bridge: z.boolean().optional() }).optional(),
-        set: z.object({ id: z.string().max(20), height: HEIGHT.optional(), points: z.array(z.tuple([POINT, POINT])).min(3).max(200).optional(), bridge: z.boolean().optional() }).optional(),
+        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200), height: HEIGHT, bridge: z.boolean().optional(), sheer: z.boolean().optional() }).optional(),
+        set: z.object({ id: z.string().max(20), height: HEIGHT.optional(), points: z.array(z.tuple([POINT, POINT])).min(3).max(200).optional(), bridge: z.boolean().optional(), sheer: z.boolean().optional() }).optional(),
         accept: z.string().max(20).optional(),
         remove: z.string().max(20).optional(),
         clear: z.enum(['ai', 'all']).optional(),
@@ -1176,9 +1177,10 @@ export function registerMaps(app, r) {
         if (body.set.height !== undefined) r.height = body.set.height;
         if (body.set.points) r.points = body.set.points;
         if (body.set.bridge !== undefined) r.bridge = body.set.bridge;
+        if (body.set.sheer !== undefined) r.sheer = body.set.sheer;
         own(r);
       }
-      if (body.add) m.raised.push({ id: newTokenId(), points: body.add.points, height: body.add.height, bridge: !!body.add.bridge, source: 'dm' });
+      if (body.add) m.raised.push({ id: newTokenId(), points: body.add.points, height: body.add.height, bridge: !!body.add.bridge, sheer: !!body.add.sheer, source: 'dm' });
     }, { by: request.user.id, reason: 'raised areas' });
     return maps.view(saved, a);
   });

@@ -14,6 +14,7 @@ import { normalizePictures } from './sheets/pictures.js';
 import { normalizeHandout } from './table/handouts.js';
 import { normalizeWikiPage } from './wiki/store.js';
 import { normalizeRest } from './sheets/rests.js';
+import { normalizeChat } from './table/chat.js';
 import { normalizeCreature } from './creatures/store.js';
 import { normalizeItem } from './items/store.js';
 import { normalizeMerchant } from './items/merchants.js';
@@ -366,7 +367,7 @@ export function createStore({ db, archive, config }) {
           }
         }
         for (const entry of archive.readAll()) {
-          const { campaign, sessions, members, speakers, settings = null, ai = null, glossary, corrections, playerNotes, sheets = [], characterLists = [], maps = [], characters = [], handouts = [], creatures = [], rests = [], items = [], merchants = [], stashes = [], mapAssets = [], mapStamps = [], modules = [], moduleData = [], wiki = [], wikiProposals = [], wikiBoards = [] } = entry;
+          const { campaign, sessions, members, speakers, settings = null, ai = null, glossary, corrections, playerNotes, sheets = [], characterLists = [], maps = [], characters = [], handouts = [], creatures = [], rests = [], chat = [], items = [], merchants = [], stashes = [], mapAssets = [], mapStamps = [], modules = [], moduleData = [], wiki = [], wikiProposals = [], wikiBoards = [] } = entry;
           if (db.prepare('SELECT 1 FROM campaigns WHERE slug = ?').get(campaign.slug)) continue;
           const cid = Number(
             db
@@ -465,6 +466,8 @@ export function createStore({ db, archive, config }) {
           for (const x of wikiProposals.filter((p) => p?.id)) insProposal.run(String(x.id), cid, String(x.status ?? 'pending'), JSON.stringify(x), String(x.created_at ?? ''), String(x.updated_at ?? x.created_at ?? ''));
           const insRest = db.prepare('INSERT OR IGNORE INTO rests (id, campaign_id, kind, at, data) VALUES (?, ?, ?, ?, ?)');
           for (const r of rests.map(normalizeRest)) insRest.run(r.id, cid, r.kind, r.at, JSON.stringify(r));
+          const insChat = db.prepare('INSERT OR IGNORE INTO chat_messages (id, campaign_id, user_id, to_user_id, text, sent_at) VALUES (?, ?, ?, ?, ?, ?)');
+          for (const m of chat.map(normalizeChat)) insChat.run(m.id, cid, m.user_id, m.to, m.text, m.sent_at);
           restored.push(campaign.slug);
         }
       })();
