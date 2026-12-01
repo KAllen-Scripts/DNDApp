@@ -31,6 +31,8 @@ const MODULES = {
   'shared/attack-extras.js': '@dndapp/shared/attack-extras.js',
   'shared/spell-slots.js': '@dndapp/shared/spell-slots.js',
   'shared/spell-counts.js': '@dndapp/shared/spell-counts.js',
+  'shared/encounter.js': '@dndapp/shared/encounter.js',
+  'shared/tools.js': '@dndapp/shared/tools.js',
   'shared/class-traits.js': '@dndapp/shared/class-traits.js',
   'shared/subclass-traits.js': '@dndapp/shared/subclass-traits.js',
   'shared/feats.js': '@dndapp/shared/feats.js',

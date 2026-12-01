@@ -84,7 +84,24 @@ export const normalizeDiscordSettings = (d = {}) => {
   const guild_id = SNOWFLAKE.test(String(d?.guild_id ?? '')) ? String(d.guild_id) : null;
   return { guild_id, channel_id: guild_id && SNOWFLAKE.test(String(d?.channel_id ?? '')) ? String(d.channel_id) : null };
 };
-export const DEFAULT_SETTINGS = Object.freeze({ weight: 'capacity', edition: null, level_up: 'player', clock: START_CLOCK, travel: DEFAULT_TRAVEL, attacks: DEFAULT_ATTACKS, backgrounds: Object.freeze([]), calendar: null, wiki: Object.freeze({ lanes: Object.freeze([]) }), discord: Object.freeze({ guild_id: null, channel_id: null }) });
+/**
+ * next_session: when the group plays next (gaps list, 2026-11-30), or null. at: an ISO time (the DM's browser
+ * turns its local date and time into one; each page shows it in its own time zone); where: a place or a link
+ * ("Discord", "Sam's flat"); note: a line for the table; replies: { [user id]: 'yes' | 'maybe' | 'no' }, each
+ * player's own answer. A new date clears the replies (the server does that).
+ */
+export const NEXT_SESSION_REPLIES = { yes: 'Coming', maybe: 'Maybe', no: 'Can’t make it' };
+export function normalizeNextSession(n) {
+  if (!n || typeof n !== 'object') return null;
+  const at = typeof n.at === 'string' && !Number.isNaN(Date.parse(n.at)) ? new Date(n.at).toISOString() : null;
+  if (!at) return null;
+  const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const replies = Object.fromEntries(Object.entries(n.replies && typeof n.replies === 'object' ? n.replies : {})
+    .filter(([id, r]) => /^\d+$/.test(id) && r in NEXT_SESSION_REPLIES));
+  return { at, where: text(n.where, 200), note: text(n.note, 500), replies };
+}
+
+export const DEFAULT_SETTINGS = Object.freeze({ weight: 'capacity', edition: null, level_up: 'player', clock: START_CLOCK, travel: DEFAULT_TRAVEL, attacks: DEFAULT_ATTACKS, backgrounds: Object.freeze([]), calendar: null, wiki: Object.freeze({ lanes: Object.freeze([]) }), discord: Object.freeze({ guild_id: null, channel_id: null }), next_session: null });
 /** The clock goes at most this far (about 27,000 years of days), so it stays a plain number. */
 export const MAX_CLOCK = 1440 * 10_000_000;
 
@@ -106,6 +123,7 @@ export function normalizeSettings(s = {}) {
     calendar: normalizeCalendar(s?.calendar),
     wiki: normalizeWikiSettings(s?.wiki),
     discord: normalizeDiscordSettings(s?.discord),
+    next_session: normalizeNextSession(s?.next_session),
     // The switched-on modules' sheet rules (stage 5+): the server attaches them
     // when it reads the settings; they're never saved with them.
     ...(Array.isArray(s?.sheet_rules) ? { sheet_rules: s.sheet_rules } : {}),
