@@ -181,6 +181,7 @@ export const GUIDE = [
     spec: ['map-combat.md'],
     items: [
       { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is.' },
+      { name: 'Start and end of turn', what: 'Saves again, ongoing damage and "until your next turn" effects happen on the right turn. + Effect puts one on.', example: 'Held Thorin saves at the end of his turn; Dodge ends as his next turn starts.' },
       { name: 'Surprise', what: 'With surprise… starts a fight with some caught off guard: no first turn (2014) or initiative at disadvantage (2024).', example: 'Tick the sleeping goblins; their turns are passed over in round 1.' },
       { name: 'Attacks', what: 'Pick an enemy and attack, or cast an area spell. The server rolls, applies damage and saves, and shows a card.', example: 'Longsword vs the bandit: 17 hits, 9 slashing.' },
       { name: 'Hit points and conditions', what: 'Type -7, +5 or 12 in the token bar. Players see enemies only as unhurt, hurt, bloodied or down.' },
@@ -225,6 +226,8 @@ export const GUIDE = [
       { name: 'Markers', what: 'Walls, light rings and height outlines show only while editing. Tick Markers, or hold M, to see them in play.' },
       { name: 'Night and light', what: 'A blue night with warm, flickering torchlight; darkvision shows in grey.' },
       { name: 'Shadows', what: 'Raised places cast shadows, and flying tokens lift off theirs.' },
+      { name: 'Weather', what: 'The DM picks rain, snow or mist in Fog & sight; it drifts over the map for everyone.', example: 'Rain over the docks for the night-time chase.' },
+      { name: 'Water', what: 'Draw water in Edit map: difficult terrain that ripples in play. Light also spills softly past corners.' },
       { name: 'Roofs', what: 'Thatch, shingles, slate, clay tiles or stone. A roof lifts off when you walk in or look through the door.' },
       { name: 'Slow phone?', what: 'Look → Lights and shadows makes the lights still, or Plain turns it all off.' },
     ],
