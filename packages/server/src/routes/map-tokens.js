@@ -5,12 +5,13 @@
  */
 import { endConcentration } from '@dndapp/shared/spell-effects.js';
 import crypto from 'node:crypto';
-import { CONDITIONS, MAX_COMPANIONS, MAX_PINS, characterMap, followLoop, trailFollowers, MAX_HEIGHT_FT, MAX_TOKENS, PLAYER_KINDS, TOKEN_KINDS, TOKEN_SIZES, canSee, ownToken, pathCost, snapToken, spotBeside, stepTurn, walkLevels, moveBlocked, sheerBlocked, isFlying, highestElevation, flyingElevation, feetToUnit } from '@dndapp/shared/map.js';
+import { CONDITIONS, MAX_COMPANIONS, MAX_PINS, characterMap, followLoop, trailFollowers, MAX_HEIGHT_FT, MAX_TOKENS, PLAYER_KINDS, TOKEN_KINDS, TOKEN_SIZES, canSee, ownToken, pathCost, snapToken, spotBeside, stepTurn, walkLevels, moveBlocked, sheerBlocked, isFlying, MAX_LOOT_LINES, lootLeft, normalizeLoot, squarePx, highestElevation, flyingElevation, feetToUnit } from '@dndapp/shared/map.js';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { MAX_PICTURE_BYTES, createImageCache, inspectPicture } from '../images.js';
 import { newTokenId } from '../maps/store.js';
+import { itemForPlayers } from '../items/store.js';
 import { RADII } from './maps.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { mapFacts, tokenFacts } from '../modules/facts.js';
@@ -400,6 +401,83 @@ export function registerMapTokens(app, r) {
       m.tokens = m.tokens.filter((t) => t.id !== request.params.tid);
     }, { by: request.user.id, reason: a.role === 'dm' ? 'token removed' : 'companion dismissed' });
     return { map: maps.view(saved, a) };
+  });
+
+  // ---------- loot piles (gaps list, 2026-12-01) ----------
+
+  const COIN_FIELDS = z.object({ cp: z.number().int().min(0), sp: z.number().int().min(0), ep: z.number().int().min(0), gp: z.number().int().min(0), pp: z.number().int().min(0) }).partial();
+  const LOOT_LINE = z.object({ id: z.string().max(20).optional(), item: z.union([z.string(), z.number()]).nullable().optional(), name: z.string().trim().max(120).optional(), text: z.string().max(2000).optional(), qty: z.number().int().min(1).max(999).default(1) });
+
+  /**
+   * Put loot on a token (DM): { coins?, items?: [{ id?, item? (one of the DM's items), name?, text?, qty }] }, or null to
+   * empty it. A defeated creature's pockets, a chest: players whose character stands next to it can take from it.
+   * A line from the DM's items shows players what they'd see of it (its guise while unidentified).
+   */
+  app.put('/campaigns/:cid/maps/:mid/tokens/:tid/loot', async (request) => {
+    const a = access(request, { dm: true });
+    const { map } = viewableMap(request);
+    if (!map.tokens.some((t) => t.id === request.params.tid)) throw new NotFoundError('No such token');
+    const body = z.object({ coins: COIN_FIELDS.default({}), items: z.array(LOOT_LINE).max(MAX_LOOT_LINES).default([]) }).nullable().parse(request.body ?? null);
+    const loot = body && {
+      coins: body.coins,
+      items: body.items.map((l) => {
+        const line = { id: l.id && /^[a-z0-9]{6,16}$/.test(l.id) ? l.id : newTokenId(), item: null, name: l.name ?? '', text: l.text ?? '', qty: l.qty };
+        if (l.item == null) {
+          if (!line.name) throw new BadRequestError('Each thing in the pile needs a name.');
+          return line;
+        }
+        const x = itemForPlayers(r.items.get(a.cid, l.item));
+        return { ...line, item: String(l.item), name: x.name, text: x.text ?? '' };
+      }),
+    };
+    const saved = maps.change(a.cid, map.id, (m) => {
+      m.tokens.find((t) => t.id === request.params.tid).loot = loot && lootLeft(normalizeLoot(loot)) ? loot : null;
+    }, { by: request.user.id, reason: 'loot' });
+    return { map: maps.view(saved, a) };
+  });
+
+  /**
+   * Take from a loot pile (a player): { items?: [{ id, qty }], coins?, all? }. Their character's token must be on this
+   * map within two squares of it. What they take goes into their inventory and purse (gifts.dmGive, so the sheet's
+   * history says where it came from and the archivist hears it), and comes off the pile.
+   */
+  app.post('/campaigns/:cid/maps/:mid/tokens/:tid/loot/take', async (request) => {
+    const a = access(request);
+    const { map, view } = viewableMap(request);
+    if (a.role === 'dm') throw new BadRequestError('Players take loot; you can hand things out with Give.');
+    const pile = view.tokens.find((t) => t.id === request.params.tid);
+    if (!pile?.loot) throw new NotFoundError("There's nothing to take there.");
+    const me = view.tokens.find((t) => t.kind === 'pc' && t.user_id === a.userId);
+    if (!me || Math.hypot(me.x - pile.x, me.y - pile.y) > squarePx(map) * 2.5) throw new BadRequestError(`Go up to ${pile.name} first.`);
+    const body = z.object({ items: z.array(z.object({ id: z.string().max(20), qty: z.number().int().min(1).max(999) })).max(MAX_LOOT_LINES).default([]), coins: COIN_FIELDS.default({}), all: z.boolean().optional() }).parse(request.body ?? {});
+    const real = map.tokens.find((t) => t.id === pile.id).loot;
+    const wanted = body.all ? real.items.map((l) => ({ id: l.id, qty: l.qty })) : body.items;
+    const coins = body.all ? { ...real.coins } : Object.fromEntries(Object.entries(body.coins).map(([c, n]) => [c, Math.min(n, real.coins[c] ?? 0)]));
+    const lines = wanted.map((w) => {
+      const l = real.items.find((x) => x.id === w.id);
+      if (!l) throw new NotFoundError("That isn't in the pile any more.");
+      return { line: l, qty: Math.min(w.qty, l.qty) };
+    });
+    if (!lines.length && !Object.values(coins).some((n) => n > 0)) throw new BadRequestError('Pick something to take.');
+    const given = await r.gifts.dmGive(a.cid, {
+      to: [a.userId],
+      coins,
+      items: lines.map(({ line, qty }) => (line.item ? { item: line.item, qty } : { name: line.name, text: line.text, qty })),
+      reason: `taken from ${pile.name} on ${map.name}`,
+      by: a.userId,
+    });
+    const saved = maps.change(a.cid, map.id, (m) => {
+      const t = m.tokens.find((x) => x.id === pile.id);
+      if (!t?.loot) return;
+      for (const c of Object.keys(coins)) t.loot.coins[c] = Math.max(0, (t.loot.coins[c] ?? 0) - coins[c]);
+      for (const { line, qty } of lines) {
+        const l = t.loot.items.find((x) => x.id === line.id);
+        if (l) l.qty -= qty;
+      }
+      t.loot.items = t.loot.items.filter((l) => l.qty > 0);
+      if (!lootLeft(normalizeLoot(t.loot))) t.loot = null;
+    }, { by: a.userId, reason: 'loot taken' });
+    return { map: maps.view(saved, a), given: given.given };
   });
 
   Object.assign(r, { tokenArt });
