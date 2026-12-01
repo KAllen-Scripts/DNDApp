@@ -77,6 +77,7 @@ export const GUIDE = [
       { name: 'Spell scrolls', what: 'A scroll in your Inventory has Read: it casts the spell with the scroll\'s DC and is used up. Too high a level? A check comes first.', example: 'Spell Scroll (Fireball): DC 15 Dex save, 8d6 fire.' },
       { name: 'Costly components', what: 'Casting a spell that needs a priced component checks your Inventory, asks if it\'s missing, and uses it up if the spell consumes it.', example: 'Revivify takes the Diamond (300 gp) line away.' },
       { name: 'Tools & languages', what: 'Tools you know roll a check (ability + proficiency, double with Expertise); languages as chips. Names in your notes are offered to add.', example: "Thieves' tools: +7 with expertise, click to roll." },
+      { name: 'History', what: '⋯ More → History lists earlier versions of your character; Restore puts one back (saved as a new version, so it can be undone).', example: 'Undo a bad level up from last week.' },
       { name: 'Upload a sheet', what: 'A PDF, a photo or a text file. The AI copies it in, keeping numbers that differ from the rules.', example: 'Upload a photo of your paper sheet from last campaign.' },
       { name: 'Review sheet', what: 'Has the AI check the sheet against the books and say what looks off.' },
       { name: 'Several characters', what: 'Characters lists yours: New character, Make active, Rename, Delete. The active one is your token and the one the DM sees.' },
@@ -128,6 +129,7 @@ export const GUIDE = [
       { name: 'Tracking', what: 'Weight carried, charges, attunement, and magic items\' effects on the sheet.', example: 'Equip a Ring of Protection and your AC and saves go up by 1.' },
       { name: 'Shopping', what: 'Pick a merchant\'s token on the map and press Shop. The coins come off your sheet, with change.', example: 'Buy a Potion of Healing for 50 gp and it lands in your Inventory.' },
       { name: 'Selling', what: 'In a shop, open Sell to see what the merchant pays for each of your things (half their worth unless the DM says).', example: 'Sell a Longsword (15 gp) for 7 gp 5 sp.' },
+      { name: 'Identify', what: 'A magic item you got unidentified shows as "Unknown ring" until you press Identify or attune to it.', example: 'Cast Identify, press Identify: it was a Ring of Protection.' },
     ],
   },
   {
@@ -280,6 +282,19 @@ export const GUIDE = [
     ],
   },
   {
+    id: 'compendium',
+    icon: '📖',
+    title: 'Compendium',
+    who: 'Everyone',
+    intro: '⚙ → Compendium: the free rules (SRD 5.1) to look things up without asking.',
+    spec: [],
+    items: [
+      { name: 'Six parts', what: 'Spells, monsters, magic items, equipment, conditions and rules, each with a count.' },
+      { name: 'Search', what: 'Type part of a name; tick "In the text too" to look inside entries.', example: '"fire" finds Fireball and Fire Bolt.' },
+      { name: 'Dice roll', what: 'A monster\'s to-hit and damage, a weapon\'s damage: click to roll.', example: 'Goblin → Scimitar +4 to hit.' },
+    ],
+  },
+  {
     id: 'handouts',
     icon: '✉',
     title: 'Handouts',
@@ -366,6 +381,7 @@ export const GUIDE = [
       { name: 'Find online', what: 'The AI searches the web for a creature and brings back its stat block, a link and a picture.' },
       { name: 'Roll from a stat block', what: 'Stat block shows buttons to roll its attacks, damage, saves, checks and skills, no map needed.', example: 'Bugbear → Stat block → To hit +4, then its 2d8+2 damage.' },
       { name: 'Save to creatures', what: 'Keep a token from a map as a creature.' },
+      { name: 'Encounter', what: 'Pick creatures and how many: it says how hard the fight is for the party by the DMG (easy to deadly, or 2024 low to high), then places them all.', example: '4 goblins vs four level 1s: Hard. Place on map puts all four down.' },
     ],
   },
   {
@@ -379,6 +395,7 @@ export const GUIDE = [
       { name: 'Items', what: 'Make one, Look up one by name, or Find online.' },
       { name: 'Merchants', what: 'Items with prices and stock. Restock every so many long rests, or Restock now.', example: 'The chandler: 10 torches, back to 10 every 2 long rests.' },
       { name: 'On the map', what: 'Place on map puts the merchant down as a token with a gold badge.' },
+      { name: 'Unidentified items', what: 'Tick "Players get it unidentified" on an item: players see only its guise until they identify it.', example: 'A Cloak of Elvenkind sold as "A grey hooded cloak".' },
       { name: 'Buying from players', what: 'Each merchant pays a share of what things are worth (50% by default), or buys nothing. Edit sets it.', example: 'A fence who pays 30%.' },
       { name: 'Sales', what: 'Who bought and sold what.' },
       { name: 'What players carry', what: 'Items shows each player\'s equipped gear, AC, weight and attunements.' },

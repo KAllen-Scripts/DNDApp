@@ -306,6 +306,48 @@ test('merchants: a player sells at the merchant\'s rate; coins onto the sheet, t
   }
 });
 
+test('items: an unidentified magic item shows as its guise in the shop and the inventory until identified', async () => {
+  const t = await setup({ llm: llm() });
+  try {
+    const items = `/campaigns/${t.campaign.id}/items`;
+    const ring = (await t.request('POST', items, { body: { name: 'Ring of Protection', kind: 'magic', rarity: 'rare', attunement: true, price: 350_000, text: 'You gain a +1 bonus to AC and saving throws while wearing this ring.', unidentified: true } })).json();
+    assert.equal(ring.unidentified, true);
+    const cloak = (await t.request('POST', items, { body: { name: 'Cloak of Elvenkind', kind: 'magic', price: 10_000, unidentified: true, guise: 'A grey hooded cloak' } })).json();
+    const base = `/campaigns/${t.campaign.id}/merchants`;
+    let m = (await t.request('POST', base, { body: { name: 'Fence' } })).json();
+    m = (await t.request('POST', `${base}/${m.id}/stock`, { body: { item: ring.id } })).json();
+    m = (await t.request('POST', `${base}/${m.id}/stock`, { body: { item: cloak.id } })).json();
+    const map = await importMap(t);
+    await t.request('POST', `${map.base}/merchants/${m.id}`, { body: {} });
+    giveCoins(t, t.sam, { pp: 400 });
+
+    const view = (await t.request('GET', `${base}/${m.id}/shop`, { as: t.sam.token })).json();
+    assert.deepEqual(view.stock.map((l) => l.item.name), ['Unknown ring', 'A grey hooded cloak']);
+    assert.doesNotMatch(JSON.stringify(view), /Protection|Elvenkind|saving throws|rare/, 'nothing of what it really is');
+
+    const bought = await t.request('POST', `${base}/${m.id}/buy`, { as: t.sam.token, body: { line: m.stock[0].id } });
+    assert.equal(bought.json().bought.name, 'Unknown ring');
+    let line = t.sheets.get(t.campaign.id, t.sam.id).sheet.inventory[0];
+    assert.equal(line.name, 'Unknown ring');
+    assert.equal(line.unidentified, true);
+    assert.deepEqual([line.rarity, line.effects.length, line.item_id, line.attunement], ['', 0, ring.id, true]);
+
+    const identify = (body, as = t.sam.token) => t.request('POST', `/campaigns/${t.campaign.id}/sheet/gear/identify`, { as, body });
+    assert.equal((await identify({ id: line.id }, t.dmToken)).statusCode, 403);
+    const res = await identify({ id: line.id, how: 'attune' });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.deepEqual([res.json().was, res.json().name], ['Unknown ring', 'Ring of Protection']);
+    line = t.sheets.get(t.campaign.id, t.sam.id).sheet.inventory[0];
+    assert.deepEqual([line.name, line.rarity, line.unidentified, line.attuned, line.id], ['Ring of Protection', 'rare', false, true, res.json().sheet.inventory[0].id]);
+    assert.ok(line.effects.length, 'its effects now count');
+    assert.equal((await identify({ id: line.id })).statusCode, 400, 'already known');
+    const archived = fs.readFileSync(path.join(t.archive.root, t.campaign.slug, 'character-sheets', `${t.sam.id}.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.match(archived.at(-1).reason, /identified Unknown ring by attuning to it: Ring of Protection/);
+  } finally {
+    await t.cleanup();
+  }
+});
+
 test("items: a bought item's picture shows in the buyer's inventory (only theirs) and in the DM's equipped list", async () => {
   const t = await setup({ llm: llm() });
   try {

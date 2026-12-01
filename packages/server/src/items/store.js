@@ -9,7 +9,7 @@
  * DM's notes. Archived like creatures (library.js).
  */
 import { createLibrary, normalizeArt } from '../library.js';
-import { normalizeItemStats } from '@dndapp/shared/gear.js';
+import { addToInventory, normalizeItemStats } from '@dndapp/shared/gear.js';
 import { normalizeActions } from '@dndapp/shared/item-actions.js';
 
 export const ITEM_KINDS = ['weapon', 'armor', 'gear', 'tool', 'potion', 'scroll', 'magic', 'other'];
@@ -45,6 +45,10 @@ export function normalizeItem(x = {}) {
     actions: Array.isArray(x.actions) && x.actions.length ? normalizeActions(x.actions) : null,
     // Its charges as the AI read them on lookup ({ max, recharge, when }), for a buyer's inventory when the description's wording doesn't say.
     uses: x.uses && Number(x.uses.max) > 0 ? { max: Math.min(999, Math.trunc(Number(x.uses.max))), recharge: str(x.uses.recharge, 20), when: str(x.uses.when, 30) } : null,
+    // Players get it unidentified: they see `guise` ("Unknown ring"; worked out from its name when empty)
+    // until someone identifies it (the Identify button on their inventory line).
+    unidentified: !!x.unidentified,
+    guise: str(x.guise, 80).trim(),
     // Only the DM sees these.
     notes: str(x.notes, MAX_ITEM_NOTES),
     art: normalizeArt(x.art),
@@ -67,8 +71,46 @@ export function normalizeItem(x = {}) {
   };
 }
 
-/** The bits of an item a player sees at a merchant (no notes, no file names). */
-export const itemForPlayers = (x) => ({ id: x.id, name: x.name, kind: x.kind, rarity: x.rarity, attunement: x.attunement, weight: x.weight, text: x.text, picture: x.art ? x.art.file.replace(/\.[^.]*$/, '') : null });
+/** What an unidentified item says about itself. */
+export const UNIDENTIFIED_TEXT = "A magic item nobody has identified yet. Cast *Identify* on it, spend a short rest handling it, or attune to it to learn what it is.";
+
+const GUISES = ['ring', 'amulet', 'necklace', 'cloak', 'boots', 'gloves', 'gauntlets', 'bracers', 'belt', 'helm', 'circlet', 'wand', 'staff', 'rod', 'orb', 'cape', 'robe', 'bag', 'stone', 'figurine', 'horn', 'brooch', 'mantle', 'goggles', 'lantern', 'shield', 'potion', 'scroll', 'oil', 'dust', 'ammunition', 'arrow', 'bolt', 'dagger', 'sword', 'longsword', 'shortsword', 'greatsword', 'scimitar', 'rapier', 'axe', 'battleaxe', 'mace', 'hammer', 'warhammer', 'bow', 'longbow', 'shortbow', 'crossbow', 'spear', 'trident', 'whip', 'armor', 'armour', 'plate', 'mail'];
+const KIND_GUISE = { weapon: 'weapon', armor: 'armour', potion: 'potion', scroll: 'scroll', tool: 'tool', gear: 'item', magic: 'item', other: 'item' };
+
+/** What players call an unidentified item: the DM's guise, else "Unknown ring" from its name, else from its kind. */
+export function guiseName(x) {
+  if (x.guise) return x.guise;
+  const words = x.name.toLowerCase().match(/[a-z]+/g) ?? [];
+  const thing = words.find((w) => GUISES.includes(w));
+  return `Unknown ${thing ?? KIND_GUISE[x.kind] ?? 'item'}`;
+}
+
+/** The bits of an item a player sees at a merchant (no notes, no file names); an unidentified one only as its guise. */
+export const itemForPlayers = (x) => (x.unidentified
+  ? { id: x.id, name: guiseName(x), kind: x.kind, rarity: '', attunement: x.attunement, weight: x.weight, text: UNIDENTIFIED_TEXT, picture: x.art ? x.art.file.replace(/\.[^.]*$/, '') : null, unidentified: true }
+  : { id: x.id, name: x.name, kind: x.kind, rarity: x.rarity, attunement: x.attunement, weight: x.weight, text: x.text, picture: x.art ? x.art.file.replace(/\.[^.]*$/, '') : null });
+
+/** An inventory line for `qty` of the DM's item `x`, as it really is (addToInventory's options). */
+export const gearLine = (x, qty, opts) => addToInventory([], x, qty, opts)[0];
+
+/**
+ * Add the DM's item to an inventory the way a player gets it: as it is, or (unidentified) as its guise with
+ * what it does hidden: its weapon or armour numbers stay (it's still a sword), but no magic bonus, effects,
+ * actions, charges, healing or rarity, and the description says to identify it. More of one already there
+ * (the same item) just counts up.
+ */
+export function giveItem(inventory, x, qty, opts) {
+  if (!x.unidentified || (inventory ?? []).some((g) => g.item_id === x.id)) return addToInventory(inventory, x, qty, opts);
+  const real = gearLine(x, qty, opts);
+  const hidden = { ...real, name: guiseName(x), text: UNIDENTIFIED_TEXT, rarity: '', magic: 0, effects: [], actions: [], charges: null, heal: '', unidentified: true };
+  return [...(inventory ?? []), hidden];
+}
+
+/** An unidentified line made whole: the DM's item as it is, keeping the line's id, count and what's equipped or attuned. */
+export function identified(line, x, opts) {
+  const real = gearLine(x, line.qty, opts);
+  return { ...real, id: line.id, qty: line.qty, equipped: line.equipped, attuned: line.attuned, proficient: line.proficient, unidentified: false };
+}
 
 export function createItems({ db, archive, store }) {
   const lib = createLibrary({ db, archive, store, folder: 'items', normalize: normalizeItem, noun: 'item', max: MAX_ITEMS });

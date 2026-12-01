@@ -11,7 +11,7 @@ import { MAX_PICTURE_BYTES } from '../images.js';
 import { isMapId, newTokenId } from '../maps/store.js';
 
 export function registerCreatures(app, r) {
-  const { access, archive, creatureFinder, creatures, linkRecord, mapAiAllowed, maps, statBlocks, tokenArt, viewableMap } = r;
+  const { access, archive, creatureFinder, creatures, editions, linkRecord, mapAiAllowed, maps, sheets, statBlocks, store, tokenArt, viewableMap } = r;
 
   // ---------- the DM's creatures (saved enemies and NPCs, placed on maps as tokens) ----------
 
@@ -37,6 +37,21 @@ export function registerCreatures(app, r) {
     if (body.stats === undefined) return;
     body.stats = body.stats?.text.trim() ? { ...body.stats, source: 'dm' } : null;
   };
+
+  /**
+   * The party for the encounter builder (DM): each player with the level of the character they play now
+   * (from their sheet; null without one), and the edition the campaign plays by (which difficulty rules).
+   */
+  app.get('/campaigns/:cid/encounter/party', async (request) => {
+    const a = access(request, { dm: true });
+    const party = store.roster(a.cid).filter((m) => m.role === 'player').map((m) => {
+      const found = sheets?.get(a.cid, m.user_id);
+      const sheet = found?.version ? found.sheet : null;
+      const level = sheet ? Math.min(20, Math.max(1, (sheet.classes ?? []).reduce((n, c) => n + (Number(c.level) || 0), 0) || 1)) : null;
+      return { user_id: m.user_id, name: m.name, character: sheet?.name?.trim() || m.character_name || '', level };
+    });
+    return { edition: await editions.of(a.cid), party };
+  });
 
   /** The DM's creatures, by name. Players never get them. */
   app.get('/campaigns/:cid/creatures', async (request) => {
