@@ -10,6 +10,8 @@ import { scrollSpellName } from '@dndapp/shared/gear.js';
 import { ROLL_VISIBILITY } from '../table/rolls.js';
 import { REST_KINDS } from '../sheets/rests.js';
 import { characterFacts, spellFacts } from '../modules/facts.js';
+import { spendDays, normalizeDowntime, MAX_DOWNTIME_DAYS } from '@dndapp/shared/downtime.js';
+import { payCoins, formatPrice } from '@dndapp/shared/coins.js';
 
 export function registerRests(app, r) {
   const { access, modules, rests, sheets, spells, store } = r;
@@ -155,5 +157,55 @@ export function registerRests(app, r) {
     const moved = clock ? r.moveClock(a.cid, r.store.getSettings(a.cid).clock + (kind === 'long' ? 8 * 60 : 60), request.user.id) : null;
     reply.status(201);
     return { ...rests.view(rest, a), ...(moved && { clock: moved.clock, notes: moved.notes }) };
+  });
+
+  // ---------- downtime (shared/downtime.js) ----------
+
+  /**
+   * Spend banked downtime days on one of your projects: { project (its id), days, pay?: true }. With pay, the
+   * project's gold for those days comes out of your coins (400 if you can't pay). Returns { days, cost_gp,
+   * paid, sheet, version, updated_at }.
+   */
+  app.post('/campaigns/:cid/sheet/downtime/spend', async (request) => {
+    const { cid } = player(request);
+    const { project, days, pay } = z.object({ project: z.string().min(1).max(16), days: z.number().int().min(1).max(MAX_DOWNTIME_DAYS), pay: z.boolean().default(true) }).strict().parse(request.body);
+    const current = sheets.get(cid, request.user.id);
+    const res = spendDays(current.sheet.downtime, project, days);
+    if (res.error) throw new BadRequestError(res.error);
+    let coins = current.sheet.coins;
+    if (pay && res.cost_gp) {
+      coins = payCoins(coins, res.cost_gp * 100);
+      if (!coins) throw new BadRequestError(`That costs ${formatPrice(res.cost_gp * 100)}, more than you have. Untick paying from your coins to pay another way.`);
+    }
+    const name = res.downtime.projects.find((x) => x.id === project).name;
+    const saved = sheets.save(cid, request.user.id, { ...current.sheet, downtime: res.downtime, coins }, { reason: `downtime: ${res.days} day${res.days === 1 ? '' : 's'} on ${name}${pay && res.cost_gp ? ` (paid ${res.cost_gp} gp)` : ''}` });
+    return { days: res.days, cost_gp: res.cost_gp, paid: pay && res.cost_gp > 0, ...saved };
+  });
+
+  /**
+   * The DM gives downtime days: { days, to?: "everyone" | [player ids], reason? }. Each player's sheet banks them
+   * (saved with the reason); players with no sheet yet are skipped. Returns { given: [user ids], skipped }.
+   */
+  app.post('/campaigns/:cid/downtime', async (request) => {
+    const a = access(request, { dm: true });
+    const { days, to, reason } = z.object({
+      days: z.number().int().min(1).max(3650),
+      to: z.union([z.literal('everyone'), z.array(z.number().int()).min(1).max(100)]).default('everyone'),
+      reason: z.string().max(200).default(''),
+    }).strict().parse(request.body);
+    const players = store.roster(a.cid).filter((m) => m.role === 'player').map((m) => m.user_id);
+    const ids = to === 'everyone' ? players : [...new Set(to)];
+    for (const id of ids) if (!players.includes(id)) throw new BadRequestError(`User ${id} isn't a player in this campaign.`);
+    const given = [];
+    const skipped = [];
+    for (const uid of ids) {
+      const current = sheets.get(a.cid, uid);
+      if (!current.version) { skipped.push(uid); continue; }
+      const downtime = normalizeDowntime(current.sheet.downtime);
+      downtime.days = Math.min(MAX_DOWNTIME_DAYS, downtime.days + days);
+      sheets.save(a.cid, uid, { ...current.sheet, downtime }, { by: request.user.id, reason: `${days} downtime day${days === 1 ? '' : 's'} from the DM${reason.trim() ? `: ${reason.trim()}` : ''}` });
+      given.push(uid);
+    }
+    return { days, given, skipped };
   });
 }
