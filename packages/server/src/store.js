@@ -197,6 +197,11 @@ export function createStore({ db, archive, config }) {
       const c = getCampaign(campaignId);
       const { checksum, alreadyArchived } = archive.saveTranscript(c.slug, { number, title, played_on }, transcriptBuf);
       const existing = db.prepare('SELECT * FROM sessions WHERE campaign_id = ? AND number = ?').get(campaignId, number);
+      // A session built from notes gets its transcript: read again with it.
+      if (existing && !existing.checksum) {
+        db.prepare('UPDATE sessions SET checksum = ?, title = COALESCE(?, title) WHERE id = ?').run(checksum, title ?? null, existing.id);
+        return { session: db.prepare('SELECT * FROM sessions WHERE id = ?').get(existing.id), alreadyArchived: false, hadNotesOnly: true };
+      }
       if (existing) return { session: existing, alreadyArchived: true };
       const { lastInsertRowid } = db
         .prepare('INSERT INTO sessions (campaign_id, number, title, played_on, checksum) VALUES (?, ?, ?, ?, ?)')
@@ -205,6 +210,20 @@ export function createStore({ db, archive, config }) {
         session: db.prepare('SELECT * FROM sessions WHERE id = ?').get(lastInsertRowid),
         alreadyArchived,
       };
+    },
+
+    /**
+     * A session built from players' notes (docs/notes/notes-only-sessions.md): the session already played on that
+     * date, else a new one numbered after the last. No transcript: checksum ''.
+     */
+    addNotesSession(campaignId, { played_on, title = null }) {
+      if (!DATE_RE.test(played_on ?? '')) throw new BadRequestError('played_on must be a date like 2026-10-03');
+      const same = db.prepare('SELECT * FROM sessions WHERE campaign_id = ? AND played_on = ? ORDER BY number LIMIT 1').get(campaignId, played_on);
+      if (same) return { session: same, created: false };
+      const number = (db.prepare('SELECT MAX(number) AS n FROM sessions WHERE campaign_id = ?').get(campaignId).n ?? 0) + 1;
+      archive.saveNotesSession(getCampaign(campaignId).slug, { number, title, played_on });
+      const { lastInsertRowid } = db.prepare("INSERT INTO sessions (campaign_id, number, title, played_on, checksum) VALUES (?, ?, ?, ?, '')").run(campaignId, number, title, played_on);
+      return { session: db.prepare('SELECT * FROM sessions WHERE id = ?').get(lastInsertRowid), created: true };
     },
 
     getSession(campaignId, number) {
@@ -385,7 +404,7 @@ export function createStore({ db, archive, config }) {
             }
           }
           const insS = db.prepare('INSERT INTO sessions (campaign_id, number, title, played_on, checksum) VALUES (?, ?, ?, ?, ?)');
-          for (const s of sessions) insS.run(cid, s.number, s.title, s.played_on, s.sha256);
+          for (const s of sessions) insS.run(cid, s.number, s.title, s.played_on, s.sha256 ?? '');
           if (settings) {
             const { updated_at, ...rest } = settings;
             db.prepare('INSERT INTO campaign_settings (campaign_id, settings, updated_at) VALUES (?, ?, ?)').run(cid, json.str(normalizeSettings(rest)), updated_at ?? new Date().toISOString());

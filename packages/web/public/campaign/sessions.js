@@ -118,7 +118,7 @@ function renderList() {
       h('tbody', {}, v.sessions.map((s) => h('tr', {},
         h('td', {}, h('strong', {}, `#${s.number}`)),
         h('td', {}, longDate(s.played_on)),
-        h('td', {}, s.title || h('span', { class: 'muted' }, '—')),
+        h('td', {}, s.title || h('span', { class: 'muted' }, '—'), s.from_notes ? h('div', { class: 'small muted' }, 'From notes (no transcript)') : null),
         h('td', { class: 'small' }, notesText(s.notes, s.note_authors) ?? h('span', { class: 'muted' }, 'none')),
         h('td', { class: 'small' }, s.status === 'ready' ? plural(s.attendees, 'account') : h('span', { class: 'muted' }, '—')),
         h('td', { class: 'status-cell' }, statusOf(s)),
@@ -128,7 +128,12 @@ function renderList() {
   if (v.notes_waiting.length) {
     out.push(h('div', { class: 'notice' },
       h('strong', {}, 'Player notes waiting for a transcript'),
-      h('ul', {}, v.notes_waiting.map((w) => h('li', {}, `${longDate(w.date)}: ${notesText(w.notes, w.authors)}`))),
+      h('ul', {}, v.notes_waiting.map((w) => h('li', {}, `${longDate(w.date)}: ${notesText(w.notes, w.authors)} `,
+        h('button', {
+          class: 'ghost',
+          title: 'Nobody recorded it? The archivist reads that day\'s notes and map events instead. A transcript uploaded later reads it again.',
+          onclick: () => run(() => api('POST', `${base()}/sessions/from-notes`, { played_on: w.date }), `The archivist is building ${longDate(w.date)} from the players' notes.`),
+        }, 'Build from notes')))),
     ));
   }
   return out;
