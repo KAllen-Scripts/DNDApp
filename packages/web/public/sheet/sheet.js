@@ -47,6 +47,7 @@ import { actionSpells, spells } from './spells.js';
 import { applyMode, sheetHeader, sheetMode } from './header.js';
 import { spendBox } from './spend.js';
 import { houseRulesBox } from './modules.js';
+import { downtimeBox } from './downtime.js';
 import { toolsBox } from './tools.js';
 import { showHistory } from './history.js';
 
@@ -1300,7 +1301,7 @@ function sheetBody() {
     actions: () => [actionsList()],
     spells: () => [spells()],
     inventory: () => [inventoryPanel, equipment()],
-    features: () => [features(), houseRulesBox({ campaignId: state.campaignId, userId: state.userId, guarded: state.guarded }), box('Additional features & traits', 'd-additional', markdownField('additional_features', { label: 'Additional features & traits', rows: 5 }))],
+    features: () => [features(), houseRulesBox({ campaignId: state.campaignId, userId: state.userId, guarded: state.guarded }), downtimeBox({ state, changed, flush, useSheet }), box('Additional features & traits', 'd-additional', markdownField('additional_features', { label: 'Additional features & traits', rows: 5 }))],
     companions: () => [companions()],
     about: () => [infoBox(), traits(), details()],
   };
