@@ -13,6 +13,7 @@ import { TOKEN_SIZES, TOKEN_SIZE_NAMES, TOKEN_COLORS } from '/shared/map.js';
 import { CREATURE_TYPES, creatureType, challengeValue, challengeLabel } from '/shared/bestiary.js';
 import { nav } from '../wiki/data.js';
 import { $, cap, h, note, readBase64 } from '../page/dom.js';
+import { encounterDialog } from './encounter.js';
 
 const KIND_NAMES = { enemy: 'Hostile', npc: 'Friendly' };
 const GROUP_NAMES = { creature: 'Bestiary', person: 'People' };
@@ -461,8 +462,15 @@ async function remove(c) {
 }
 
 /** Wire the tab's buttons once. place(creature) puts one on the map (map.js). */
-export function initCreatureActions({ place }) {
+export function initCreatureActions({ place, placeMany = null, enemiesOnMap = () => null }) {
   state.place = place;
+  $('#creature-encounter')?.addEventListener('click', () => encounterDialog({
+    campaignId: state.campaignId,
+    creatures: () => state.list,
+    place: async (lines) => { document.querySelector('[data-tab=map]')?.click(); return placeMany ? placeMany(lines) : ''; },
+    fromMap: enemiesOnMap,
+    guarded: state.guarded,
+  }).catch(report));
   $('#creature-new').addEventListener('click', () => editDialog());
   $('#creature-find').addEventListener('click', () => findDialog());
   $('#creatures-filter').addEventListener('input', (e) => {

@@ -367,6 +367,7 @@ export const GUIDE = [
       { name: 'Find online', what: 'The AI searches the web for a creature and brings back its stat block, a link and a picture.' },
       { name: 'Roll from a stat block', what: 'Stat block shows buttons to roll its attacks, damage, saves, checks and skills, no map needed.', example: 'Bugbear → Stat block → To hit +4, then its 2d8+2 damage.' },
       { name: 'Save to creatures', what: 'Keep a token from a map as a creature.' },
+      { name: 'Encounter', what: 'Pick creatures and how many: it says how hard the fight is for the party by the DMG (easy to deadly, or 2024 low to high), then places them all.', example: '4 goblins vs four level 1s: Hard. Place on map puts all four down.' },
     ],
   },
   {
