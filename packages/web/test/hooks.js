@@ -74,6 +74,7 @@ const MODULES = {
   'shared/bestiary.js': '@dndapp/shared/bestiary.js',
   'shared/modules.js': '@dndapp/shared/modules.js',
   'shared/roll-calls.js': '@dndapp/shared/roll-calls.js',
+  'shared/turn-effects.js': '@dndapp/shared/turn-effects.js',
   'vendor/marked.js': 'marked',
   'vendor/purify.js': 'dompurify',
 };

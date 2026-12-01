@@ -93,6 +93,7 @@ export const GUIDE = [
     intro: 'Step-by-step character making, backgrounds, and levelling up.',
     spec: [],
     items: [
+      { name: 'Class picks', what: 'Invocations, manoeuvres and Metamagic, picked in Features & traits or at level up, counted by class level.', example: 'Battle Master 3: Trip, Riposte and Parry.' },
       { name: 'Level up picks', what: 'The Level up dialog asks for Expertise, a fighting style (or other pick) and a new class\'s multiclass skill when the level gives them.', example: 'Rogue 6: pick two skills to double.' },
       { name: 'The character builder', what: 'Class, Race, Background, Ability scores, Skills, Equipment, Spells, Details, one step at a time. Nothing is required.', example: 'Point buy, the standard array, or roll 4d6 (rolled on the server).' },
       { name: 'Undo and Start over', what: 'Undo takes back one change at a time; Start over puts the sheet back as it was. ⚒ Build reopens it.' },
@@ -128,6 +129,7 @@ export const GUIDE = [
     items: [
       { name: 'Adding items', what: 'Look one up by name (weapon and armour tables, the books, or the AI) or add it by hand.', example: 'Type "Longsword", Look up, then Add.' },
       { name: 'Equipping', what: 'Equipped weapons show in Attacks with to-hit and damage; armour and a shield set your AC.' },
+      { name: 'Ammunition', what: 'A bow takes its arrows (a crossbow its bolts) from your Inventory, one a shot; none left asks first. Pick up half after a fight.', example: 'Arrows (20): 14 left after the fight, Pick up 3.' },
       { name: 'Tracking', what: 'Weight carried, charges, attunement, and magic items\' effects on the sheet.', example: 'Equip a Ring of Protection and your AC and saves go up by 1.' },
       { name: 'Shopping', what: 'Pick a merchant\'s token on the map and press Shop. The coins come off your sheet, with change.', example: 'Buy a Potion of Healing for 50 gp and it lands in your Inventory.' },
       { name: 'Selling', what: 'In a shop, open Sell to see what the merchant pays for each of your things (half their worth unless the DM says).', example: 'Sell a Longsword (15 gp) for 7 gp 5 sp.' },
@@ -182,8 +184,13 @@ export const GUIDE = [
     spec: ['map-combat.md'],
     items: [
       { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is.' },
+      { name: 'Group, delay and ready', what: 'Group identical creatures shares one roll. On your turn, Delay waits (Act to jump back in) and Ready… notes your trigger.', example: 'Delay until the goblins move, then press Act.' },
+      { name: 'Start and end of turn', what: 'Saves again, ongoing damage and "until your next turn" effects happen on the right turn. + Effect puts one on.', example: 'Held Thorin saves at the end of his turn; Dodge ends as his next turn starts.' },
       { name: 'Surprise', what: 'With surprise… starts a fight with some caught off guard: no first turn (2014) or initiative at disadvantage (2024).', example: 'Tick the sleeping goblins; their turns are passed over in round 1.' },
       { name: 'Attacks', what: 'Pick an enemy and attack, or cast an area spell. The server rolls, applies damage and saves, and shows a card.', example: 'Longsword vs the bandit: 17 hits, 9 slashing.' },
+      { name: 'Your turn', what: 'The turn order and token bar show Action, Bonus and Reaction left, and the feet you can still move. Tap one to tick it; attacks tick their own.', example: 'Shoot on your turn: Action crossed out, Reaction still there.' },
+      { name: 'Cover', what: 'Walls and creatures in the way give half (+2 AC) or three-quarters (+5) cover, and Dex saves too. Change it in the attack picker.', example: 'Goblin behind a crate: half cover (an obstacle), 15 misses AC 17.' },
+      { name: 'Darts and beams', what: 'Magic Missile\'s darts, Scorching Ray\'s rays and Eldritch Blast\'s beams: tap who each one goes to, the same one twice for two.', example: 'Three darts: two at the mage, one at the wolf.' },
       { name: 'Hit points and conditions', what: 'Type -7, +5 or 12 in the token bar. Players see enemies only as unhurt, hurt, bloodied or down.' },
       { name: 'Your token is your sheet', what: 'Damage on the map changes your sheet, and healing on the sheet changes your token.' },
       { name: 'Companions and summons', what: 'Companion on the map toolbar adds yours: move, heal, dismiss, and Roll its attacks from its stat block.', example: 'Find Familiar: add your owl and see what it sees.' },

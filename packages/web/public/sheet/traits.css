@@ -7,3 +7,7 @@
 .auto-choices { display: grid; gap: 0.25rem; margin: 0.3rem 0; }
 .auto-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; }
 .auto-choice select { width: auto; height: auto; min-height: 0; padding: 0.1rem 0.3rem; }
+
+/* Long pick lists (invocations, manoeuvres, Metamagic): picked ones listed, the rest folded */
+.auto-choice .picked { margin: 0.2rem 0 0.2rem 1rem; padding: 0; }
+.auto-choice .choice-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.1rem 0.6rem; margin-top: 0.25rem; }
