@@ -77,17 +77,19 @@ export function registerRests(app, r) {
   });
 
   /**
-   * Cast a cantrip from your sheet: { id }. It spends nothing; campaign modules hear it (spell.cast). 400 for a
-   * spell of 1st level or higher (that's /sheet/spells/cast). Returns { level: 0 }.
+   * Cast a cantrip, or a ritual spell as a ritual, from your sheet: { id, ritual? }. It spends nothing; campaign
+   * modules hear it (spell.cast). 400 for a spell of 1st level or higher unless `ritual` is true and the spell is
+   * marked a ritual (otherwise that's /sheet/spells/cast). Returns { level, ritual }.
    */
   app.post('/campaigns/:cid/sheet/spells/cantrip', async (request) => {
     const { cid } = player(request);
-    const { id } = z.object({ id: z.string().min(1).max(64) }).parse(request.body);
+    const { id, ritual } = z.object({ id: z.string().min(1).max(64), ritual: z.boolean().default(false) }).parse(request.body);
     const spell = (sheets.get(cid, request.user.id).sheet.spells ?? []).find((s) => s.id === id);
     if (!spell) throw new BadRequestError("That spell isn't on your sheet any more.");
-    if (Number(spell.level) >= 1) throw new BadRequestError(`${spell.name} isn't a cantrip: cast it with a slot.`);
-    if (modules) modules.emit(cid, 'spell.cast', { creature: characterFacts({ sheets, store }, cid, request.user.id), spell: spellFacts(spell, 0, 'sheet'), map: null }, { by: request.user.id });
-    return { level: 0 };
+    const level = Number(spell.level) || 0;
+    if (level >= 1 && !(ritual && spell.ritual)) throw new BadRequestError(ritual ? `${spell.name} isn't a ritual: cast it with a slot.` : `${spell.name} isn't a cantrip: cast it with a slot.`);
+    if (modules) modules.emit(cid, 'spell.cast', { creature: characterFacts({ sheets, store }, cid, request.user.id), spell: spellFacts(spell, level, 'sheet'), map: null }, { by: request.user.id });
+    return { level, ritual: level >= 1 };
   });
 
   /**

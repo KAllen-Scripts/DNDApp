@@ -1,0 +1,61 @@
+/**
+ * The Sheet's spells beyond rolling (sheet/spells.js): how many the class allows, rituals cast
+ * without a slot.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { withPage } from './helpers.js';
+
+const NO_3D = { 'dndapp.dice': JSON.stringify({ threeD: false, sound: false }) };
+const byLabel = (page, label) => page.el(`#sheet [aria-label="${label}"]`);
+const sheetPage = (opts = {}) => ({ ...opts, page: (t) => ({ as: t.sam, storage: { ...NO_3D, ...opts.storage } }) });
+const add = async (page, name) => {
+  page.type('#sheet .add-spell input', name);
+  page.submit('#sheet .add-spell');
+  return page.waitFor(() => page.$$('#sheet .spell').find((c) => c.querySelector('strong').textContent === name && c.querySelector('.source-srd')), { what: name });
+};
+
+test('sheet spells: the count of cantrips and prepared spells against the class limit, with a warning when over', async () => {
+  await withPage(sheetPage(), async (page) => {
+    page.click('[data-tab=sheet]');
+    page.type(byLabel(page, 'Intelligence score'), '12');
+    page.type(byLabel(page, 'Class'), 'Wizard');
+    // Wizard 1, Int +1: two prepared spells, three cantrips.
+    assert.match(page.text('#sheet .spell-counts'), /Cantrips 0 of 3 · Prepared 0 of 2/);
+    for (const name of ['Shield', 'Sleep', 'Magic Missile']) {
+      const card = await add(page, name);
+      page.type(card.querySelector(`[aria-label="${name} prepared"]`), true);
+    }
+    assert.match(page.text('#sheet .spell-counts'), /Prepared 3 of 2/);
+    assert.ok(page.el('#sheet .spell-counts').classList.contains('over'));
+    assert.match(page.text('#sheet .spell-counts .spell-over'), /Over the limit/);
+  });
+});
+
+test('sheet spells: a ritual is cast as a ritual without spending a slot, and offered as one when the slots run out', async () => {
+  await withPage(sheetPage(), async (page) => {
+    page.click('[data-tab=sheet]');
+    page.type(byLabel(page, 'Intelligence score'), '16');
+    page.type(byLabel(page, 'Class'), 'Wizard');
+    const card = await add(page, 'Detect Magic');
+    const pick = card.querySelector('[aria-label="Detect Magic slot level"]');
+    assert.ok([...pick.options].some((o) => o.value === 'ritual'));
+    page.type(pick, 'ritual');
+    page.click(card.querySelector('[aria-label="Cast Detect Magic"]'));
+    await page.settle();
+    const sent = page.requests.filter((r) => r.path.endsWith('/sheet/spells/cantrip')).at(-1);
+    assert.equal(sent.body.ritual, true);
+    assert.equal(page.requests.filter((r) => r.path.endsWith('/sheet/spells/cast')).length, 0);
+
+    // Slots all used: casting with one asks first whether to cast it as a ritual.
+    page.type(byLabel(page, '1st level slot used 1'), true);
+    page.type(byLabel(page, '1st level slot used 2'), true);
+    page.type(pick, '1');
+    page.answers.confirm = [true];
+    const before = page.requests.filter((r) => r.path.endsWith('/sheet/spells/cantrip')).length;
+    page.click(card.querySelector('[aria-label="Cast Detect Magic"]'));
+    await page.settle();
+    assert.match(page.dialogs.at(-1).message, /cast it as a ritual instead/);
+    assert.equal(page.requests.filter((r) => r.path.endsWith('/sheet/spells/cantrip')).length, before + 1);
+  });
+});

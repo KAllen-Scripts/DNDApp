@@ -104,7 +104,7 @@ Log in with `POST /login`; send the token it returns as `Authorization: Bearer <
 | GET / PATCH / DELETE | `/campaigns/:cid/modules/:id` | One module (DM) / change it `{module?, enabled?, order?, settings?: {name: value}, note?, source?}` (a new module is a new version; setting values carry over) / take it out (archive kept) |
 | GET / POST | `/campaigns/:cid/modules/:id/history`, `/revert` | Its versions, newest first (DM) `{versions: [{version, updated_at, updated_by, name, made_by, asked, lines}]}` / go back `{version}` (a new version) |
 | GET | `/campaigns/:cid/modules/:id/export` | The module's JSON as a file (DM) |
-| POST | `/campaigns/:cid/sheet/spells/cantrip` | Cast a cantrip from your sheet `{id}`: spends nothing; campaign modules hear it (spell.cast) → `{level: 0}`. 400 for a levelled spell |
+| POST | `/campaigns/:cid/sheet/spells/cantrip` | Cast a cantrip, or a ritual spell as a ritual, from your sheet `{id, ritual?}`: spends nothing; campaign modules hear it (spell.cast) → `{level, ritual}`. 400 for a levelled spell unless `ritual` and the spell is marked a ritual |
 | GET | `/campaigns/:cid/module-pages` | The switched-on modules' page parts you run (their `page.who`): `{modules: [{id, key, name, version, settings, css, script}]}` |
 | POST | `/campaigns/:cid/modules/:id/page-error` | A module's page script failed in your browser `{message, stack?, version}` → `{kept}` (the first a version; the DM is told) |
 | GET | `/campaigns/:cid/maps/:mid/badges` | Badges on the map's tokens (module fields marked `badge`) as you may see them: `{badges: {<token id>: [{module, field, label, text}]}}`; only tokens you can see; the DM every badge, a player the party ones and owner ones on their own tokens |

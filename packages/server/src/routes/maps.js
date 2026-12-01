@@ -20,6 +20,7 @@ import { onTheWay, planJourney } from '../maps/travel.js';
 import { taskSetting } from '../llm/settings.js';
 import { characterFacts, mapFacts, sheetsFor, tokenFacts } from '../modules/facts.js';
 import { applyToMap } from '../modules/apply.js';
+import { moduleStartFight } from '../maps/fight.js';
 
 /** The clock as campaign modules see it (time.passed, day.started): before and after, in minutes since day 1 began. */
 export function clockFacts(before, after) {
@@ -55,6 +56,7 @@ export function registerMaps(app, r) {
       const fx = { creature: tokenFacts(now, tok, { sheetOf }), arrival, map: mapFacts(now) };
       const res = modules.emit(cid, 'token.arrived', fx, { by });
       applyToMap({ maps, cid, mapId, actions: res.actions, fx, by });
+      moduleStartFight({ maps, sheets, store, modules }, cid, mapId, res.actions, by);
     }
     return true;
   }
@@ -686,8 +688,11 @@ export function registerMaps(app, r) {
       m.shown = true;
       m.brought_at = new Date().toISOString();
     }, { by: request.user.id, reason: 'players brought here' });
-    if (modules) modules.emit(a.cid, 'map.brought', { map: mapFacts(saved) }, { by: request.user.id });
-    return maps.view(saved, a);
+    if (!modules) return maps.view(saved, a);
+    const res = modules.emit(a.cid, 'map.brought', { map: mapFacts(saved) }, { by: request.user.id });
+    // A module may start a fight as they arrive (an ambush).
+    moduleStartFight({ maps, sheets, store, modules }, a.cid, map.id, res.actions, request.user.id);
+    return maps.view(maps.get(a.cid, map.id), a);
   });
 
   /**

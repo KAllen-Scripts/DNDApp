@@ -15,7 +15,10 @@
  * the players all three allow.
  */
 
-export const LINK_RE = /\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g;
+// Dice in double brackets ([[2d6+3]], [[1d20+5|Longsword]]) are an inline roll (page/markdown.js), not a link.
+const DIE = String.raw`(?:\d*\s*[dD]\s*(?:\d+|%)(?:\s*(?:min|ro)\s*\d+)*|\d+)`;
+const ONLY_DICE = String.raw`(?=[^\]|\n]*[dD])\s*[+-]?\s*${DIE}(?:\s*[+-]\s*${DIE})*\s*(?:\||\]\])`;
+export const LINK_RE = new RegExp(String.raw`\[\[(?!${ONLY_DICE})([^\]|\n]+)(?:\|([^\]\n]+))?\]\]`, 'g');
 
 /**
  * `[[!Clue title]]` puts a page's text (a clue, stage 7a) where it's written. Who sees it is the clue page's own
