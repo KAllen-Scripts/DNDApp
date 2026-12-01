@@ -20,12 +20,13 @@ import { computeSheet } from '@dndapp/shared/sheet.js';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { mapOfCharacter, placeCompanion } from './companions.js';
+import { characterFacts } from '../modules/facts.js';
 
 const ABILITY_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const diceOf = (s) => /^\s*(\d{1,2}d\d{1,3}(?:\s*[+-]\s*\d{1,3})?|\d{1,3})\b/i.exec(String(s ?? ''))?.[1].replace(/\s+/g, '') ?? '';
 
 export function registerItemActions(app, r) {
-  const { access, editions, forms, maps, rolls, sheets } = r;
+  const { access, editions, forms, maps, modules, rolls, sheets, store } = r;
 
   function player(request) {
     const a = access(request);
@@ -178,6 +179,12 @@ export function registerItemActions(app, r) {
       if (out.placed) out.message += ` ${is} in your Companions tab, and on ${map.name} next to your character.`;
       else if (!map) out.message += ` ${is} in your Companions tab. Your character isn't on a map yet, so ${it.toLowerCase()} can't go on one: use Put on the map there once the DM puts you on a map.`;
       else out.message += ` ${is} in your Companions tab.`;
+    }
+    // Campaign modules hear it (item.used).
+    if (modules?.listens(a.cid, 'item.used')) {
+      const now = sheets.get(a.cid, a.userId).sheet.inventory.find((g) => g.id === line.id);
+      const item = { name: line.name, kind: line.kind ?? 'other', action: act.name, charges_left: now?.charges ? now.charges.max - now.charges.used : null, qty: now?.qty ?? 0, paid: null, merchant: '' };
+      modules.emit(a.cid, 'item.used', { creature: characterFacts({ sheets, store }, a.cid, a.userId), item }, { by: a.userId });
     }
     const latest = sheets.get(a.cid, a.userId);
     return { ...(main ?? {}), ...out, rolls: all.map((x) => ({ notation: x.notation, total: x.total, label: x.roll?.label ?? '' })), used: { item: line.name, action: act.name }, sheet: latest.sheet, version: latest.version ?? saved.version };

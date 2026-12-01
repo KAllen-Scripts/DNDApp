@@ -3,6 +3,7 @@
  */
 import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, TURN_USES, nextTurnPastSurprise, ownToken, stepTurn, surpriseOver } from '@dndapp/shared/map.js';
 import { endMapSpell, expireMapSpells } from '@dndapp/shared/spell-effects.js';
+import { endAllTimed } from '@dndapp/shared/turn-effects.js';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
@@ -116,6 +117,8 @@ export function registerCombat(app, r) {
       if (body.action === 'start') {
         rolls.push(...beginFight(sheets, a.cid, m, body.ids ?? null, { surprised: Array.isArray(body.surprised) ? body.surprised : [], edition }));
       } else if (body.action === 'end') {
+        // Timed effects last only as long as the fight (their conditions come off with them).
+        endAllTimed(m);
         m.combat = null;
       } else if (body.action === 'next' || body.action === 'prev') {
         if (body.action === 'prev') Object.assign(m.combat, stepTurn(m.combat, -1));
@@ -160,12 +163,17 @@ export function registerCombat(app, r) {
     // Campaign modules: the turn that ended, a new round, then the new turn's creature (regeneration, ongoing
     // damage, morale…); a fight starting or ending, and initiative rolled or set.
     const notes = [];
+    // First the end of the last turn and the start of the new one: saves again, ongoing damage, timed effects
+    // running out (routes/turns.js).
+    if (body.action === 'next' && r.turnMoments) {
+      notes.push(...await r.turnMoments({ a, mapId: map.id, from: combat.turn ?? null, to: saved.combat?.turn ?? null, roundUp: (saved.combat?.round ?? 0) > combat.round, by: request.user.id }));
+    }
     if (modules) {
-      if (body.action === 'next') notes.push(...turnModules(a, saved, combat.round, combat.turn ?? null, request.user.id));
+      if (body.action === 'next') notes.push(...turnModules(a, maps.get(a.cid, map.id), combat.round, combat.turn ?? null, request.user.id));
       const heard = { started: body.action === 'start', ended: body.action === 'end' ? { round: combat.round, turn: null, count: combat.entries.length } : null, rolls: [...rolls.map((x) => ({ ...x, by: 'roll' })), ...(setOne ? [setOne] : [])] };
       if (heard.started || heard.ended || heard.rolls.length) notes.push(...fightModules({ maps, sheets, store, modules }, a.cid, map.id, heard, request.user.id));
     }
-    const latest = notes.length ? maps.get(a.cid, map.id) : saved;
+    const latest = notes.length || body.action === 'next' ? maps.get(a.cid, map.id) : saved;
     // Passed over for surprise (2014): said in words, by the names this viewer sees.
     const view2 = maps.view(latest, a);
     const skippedNames = skipped.map((id) => view2.tokens.find((t) => t.id === id)?.name).filter(Boolean);

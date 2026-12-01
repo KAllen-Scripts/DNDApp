@@ -1,0 +1,20 @@
+/* The table chat (table-chat.js): the top bar button's count and the panel (it borrows .dice-panel's frame). */
+.talk-open { position: relative; }
+.talk-unread {
+  position: absolute; top: -0.3rem; right: -0.3rem; min-width: 1.2rem; padding: 0 0.3rem; border-radius: 999px;
+  background: var(--accent); color: var(--accent-text); font-size: 0.7rem; line-height: 1.2rem; text-align: center;
+}
+.talk-panel { grid-template-rows: auto minmax(0, 1fr) auto auto; height: min(36rem, calc(100vh - 5rem)); }
+.talk-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; align-content: start; gap: 0.45rem; min-height: 0; }
+.talk-msg { padding: 0.35rem 0.55rem; border-radius: 10px; background: var(--surface-2); max-width: 92%; }
+.talk-msg.mine { justify-self: end; background: var(--cite); }
+.talk-msg.whisper { border: 1px dashed var(--accent); }
+.talk-msg.from-dm .talk-meta strong { color: var(--accent); }
+.talk-tag { color: var(--accent); font-style: italic; }
+.talk-text { overflow-wrap: anywhere; }
+.talk-text > :first-child { margin-top: 0; }
+.talk-text > :last-child { margin-bottom: 0; }
+.talk-form { display: grid; gap: 0.4rem; }
+.talk-form textarea { width: 100%; resize: vertical; }
+.talk-send { display: flex; gap: 0.4rem; }
+.talk-send select { flex: 1; min-width: 0; }

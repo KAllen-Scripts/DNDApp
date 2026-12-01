@@ -122,7 +122,46 @@ export function spellEffects(spell, slot = null) {
     lasting: spellLasting(spell),
     difficult: makesDifficult(spell?.description),
     targets: spellTargets(spell, slot),
+    turns: spellTurns(spell?.description),
   };
+}
+
+const ABILITY_WORD = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
+const DAMAGE_WORDS = 'acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder';
+
+/**
+ * What a spell does on the turns of the creatures under it, read from its text:
+ * - repeat: the save again on each of their turns, ending it for them on a success ("At the end of each of its
+ *   turns, the target can make another Wisdom saving throw": Hold Person, Hideous Laughter, Blindness/Deafness):
+ *   { at: 'start' | 'end', ability: 'wis' | '' (the spell's own save) } or null.
+ * - ongoing: damage on each of their turns ("At the start of each of the target's turns … must succeed on a
+ *   Wisdom saving throw or take 4d10 psychic damage": Phantasmal Killer), or once at the end of its next turn
+ *   (Acid Arrow): { at, dice, type, save: an ability to avoid it ('' none), once } or null.
+ */
+export function spellTurns(text) {
+  const s = String(text ?? '').replace(/\s+/g, ' ');
+  const sentences = s.split(/(?<=\.)\s+/);
+  let repeat = null;
+  let ongoing = null;
+  for (const [i, line] of sentences.entries()) {
+    const at = line.match(/\b(start|end) of (?:each of )?(?:its|their|the target's|the target’s|that creature's|the creature's) (?:turns?|next turn)\b/i);
+    const atTurn = at ? at[1].toLowerCase() : null;
+    const save = line.match(/\b(strength|dexterity|constitution|intelligence|wisdom|charisma) saving throw/i);
+    // The damage it does then: the sentence starts with the turn ("At the start of each of its turns … takes
+    // 2d6"), or the damage comes right before it ("and 2d4 acid damage at the end of its next turn").
+    const dice = `(\\d+d\\d+(?:\\s*\\+\\s*\\d+)?) (${DAMAGE_WORDS}) damage`;
+    const dmg = line.match(new RegExp(`${dice} at the (?:start|end) of (?:each of )?(?:its|their|the target's|the target’s) (?:turns?|next turn)`, 'i'))
+      ?? (/^\W*at the (?:start|end)\b/i.test(line) ? line.match(new RegExp(dice, 'i')) : null);
+    if (!atTurn) continue;
+    if (dmg && !ongoing) {
+      ongoing = { at: atTurn, dice: dmg[1].replace(/\s+/g, ''), type: dmg[2].toLowerCase(), save: save && /\bor take\b/i.test(line) ? ABILITY_WORD[save[1].toLowerCase()] : '', once: /\bnext turn\b/i.test(at[0]) };
+    } else if (save && !dmg && !repeat && (/\beach of\b/i.test(at[0]) || /\banother\b/i.test(line))
+      // A save that ends it: "another", "can make", or a success that ends it in the next sentence (not Bestow Curse's lost action).
+      && (/\b(?:another|can make)\b/i.test(line) || /\bsuccess[^.]*\bends?\b/i.test(sentences[i + 1] ?? ''))) {
+      repeat = { at: atTurn, ability: ABILITY_WORD[save[1].toLowerCase()] ?? '' };
+    }
+  }
+  return { repeat, ongoing };
 }
 
 // ---------- spells in play on a map ----------
@@ -148,6 +187,22 @@ export function endMapSpell(m, id) {
     if (caster && !m.spells.some((x) => x.caster === sp.caster && x.concentration)) caster.conditions = caster.conditions.filter((c) => c !== 'concentrating');
   }
   return sp;
+}
+
+/**
+ * One creature is free of a spell in play (a save made at the end of its turn): it leaves `affected`, the
+ * conditions it gave come off (unless another spell gives the same), and a spell with no area and nobody left
+ * under it ends. Returns the spell's name when it ended, else null.
+ */
+export function leaveMapSpell(m, id, tokenId) {
+  const s = (m.spells ?? []).find((x) => x.id === id);
+  if (!s) return null;
+  const gone = s.affected.find((x) => x.id === tokenId);
+  s.affected = s.affected.filter((x) => x.id !== tokenId);
+  const t = m.tokens.find((x) => x.id === tokenId);
+  const still = new Set(m.spells.flatMap((x) => x.affected.filter((y) => y.id === tokenId).flatMap((y) => y.conditions)));
+  if (t && gone) t.conditions = t.conditions.filter((c) => !gone.conditions.includes(c) || still.has(c));
+  return !s.affected.length && !s.template ? endMapSpell(m, s.id)?.name ?? null : null;
 }
 
 /** The caster's concentration ended (a failed save, a new concentration spell): end the spell(s) it held. */

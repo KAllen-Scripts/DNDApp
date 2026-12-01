@@ -20,6 +20,7 @@ import {
 } from '@dndapp/shared/attacks.js';
 import { ABILITY_NAMES } from '@dndapp/shared/sheet.js';
 import { SPELL_CONDITIONS, endConcentration, endMapSpell } from '@dndapp/shared/spell-effects.js';
+import { TIMED_PRESETS, addTimed, untilLeft } from '@dndapp/shared/turn-effects.js';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
@@ -516,6 +517,26 @@ export function registerAttacks(app, r) {
           token.conditions = [...token.conditions, res.condition];
           t.condition_added = res.condition;
         }
+        // In a fight, a weapon's mastery that lasts to a turn (Vex, Sap, Slow) and a spell's damage at the end of
+        // its next turn (Acid Arrow) become timed effects, ended on the right turn (shared/turn-effects.js).
+        if (token && m.combat) {
+          const dealt = res.amount > 0;
+          const mastery = attacker && res.hit === true && (res.mastery === 'sap' || ((res.mastery === 'vex' || res.mastery === 'slow') && dealt)) ? TIMED_PRESETS[res.mastery] : null;
+          if (mastery) {
+            addTimed(m, {
+              id: newTokenId(), name: mastery.name, note: mastery.note, on: token.id, by: attacker.id, user_id: a.userId, condition: '',
+              until: { at: mastery.until, of: attacker.id, left: untilLeft({ at: mastery.until, of: attacker.id }, m.combat) }, save: null, damage: null, spell: null,
+            });
+          }
+          const later1 = action.turns?.ongoing?.once ? action.turns.ongoing : null;
+          if (later1 && (res.hit === true || res.save?.success === false || (action.kind !== 'attack' && action.kind !== 'save'))) {
+            addTimed(m, {
+              id: newTokenId(), name: action.name, note: `${later1.dice} ${later1.type} damage at the ${later1.at} of its next turn.`, on: token.id, by: token.id, user_id: a.userId, condition: '',
+              until: { at: later1.at, of: token.id, left: untilLeft({ at: later1.at, of: token.id }, m.combat) }, save: null,
+              damage: { ...later1, dc: action.dc ?? null }, spell: null,
+            });
+          }
+        }
         // A spell's conditions (Entangle's restrained on a failed save, Invisibility's invisible): on straight away too.
         if (token && res.conditions?.length) {
           t.conditions_added = res.conditions.filter((c) => !token.conditions.includes(c));
@@ -554,6 +575,8 @@ export function registerAttacks(app, r) {
           ...(action.source === 'custom' && { custom: body.custom }),
           template: template?.id ?? null, save: action.save || '', dc: action.dc ?? null, check: action.check ?? '',
           affected: under, attack: id, at: entry.at,
+          // On the turns of whoever is under it: the save again (Hold Person), damage (Phantasmal Killer).
+          repeat: action.turns?.repeat ?? null, ongoing: action.turns?.ongoing && !action.turns.ongoing.once ? action.turns.ongoing : null,
         });
         const area = template && m.templates.find((t) => t.id === template.id);
         if (area) Object.assign(area, { spell: spellId, ...(action.difficult && { difficult: true }) });
@@ -826,6 +849,9 @@ export function registerAttacks(app, r) {
     const out = maps.view(fresh, a);
     return { map: out, attack: out.attacks.find((x) => x.id === entry.id) ?? null };
   });
+
+  // For the start and end of turns (routes/turns.js): the same hit points, sheets and saves as an attack's.
+  r.attackHelpers = { sheetOf, defensesOf, applyHp, saveSheets, concentration };
 }
 
 const ordinal = (n) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
