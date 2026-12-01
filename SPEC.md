@@ -157,7 +157,7 @@ DNDApp/
         maps/             store.js (maps and pins, archived; who sees what), assets.js and stamps.js (the DM's own pictures and stamps for the map creator), read.js (the AI's reading, measuring the grid, drafting and tidying walls),
                           design.js (drawing a map made in the creator into its picture) with design-draw.js (the drawing, in a worker thread), design-draft.js (the AI's draft of a map from a description or sketch),
                           fonts.js (the label fonts),
-                          uvtt.js (walls from Universal VTT files, and maps as one), sight.js (players' line of sight and explored areas),
+                          uvtt.js (walls from Universal VTT files, and maps as one), undo.js (the DM's map Undo), sight.js (players' line of sight and explored areas),
                           stats.js (AI stat blocks), pdf.js (drawing a PDF page), events.js (what happened on the maps, for the archivist)
         cli/              admin.js (init, set-password, list), rebuild.js
         example/          seed.js (the example campaign put in through the API, no AI), startup.js (seeding an empty example folder at start), region-map.js (its region map, painted)

@@ -185,6 +185,21 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 ### 2026-12-01: Unidentified magic items
 - Gaps list, Items 2: the DM ticks "Players get it unidentified" on an item (optional guise); players see "Unknown ring" in shops and their Inventory until Identify (or attuning) fills in the real item on the server (`POST /sheet/gear/identify`, `giveItem`/`identified` in `items/store.js`). docs/spec/creatures-items.md. Tests: server merchants, web sheet.
 
+### 2026-11-30: Next session date and who's coming
+- From the gaps list (Table and DM): the DM's 📅 **Next session** in the top bar sets a date, place and note; players see it there and answer Coming / Maybe / Can't make it (`campaign/next-session.js`; settings `next_session`; `GET …/next-session`, `PUT …/next-session/reply`; docs/spec/table.md).
+- Tests: server test/next-session.test.js, web test/next-session.test.js.
+### 2026-12-01: Sheet gaps 4: tools and languages
+- `tools` and `languages` lists on the sheet (`shared/src/tools.js`, `sheet/tools.js`): tool checks roll with proficiency/expertise; names in the proficiencies text offered as chips. Tests: web sheet-tools.
+
+### 2026-12-01: About the app fills the window
+- The guide was a ~500px strip on a 2560px PC (`.map-dialog`'s width won). Now nearly full window, a 14rem index, and features as cards (name, text, example under it); regression test in `web/test/about.test.js`.
+
+### 2026-12-01: Undo for map editing
+- Gaps list, Maps (DM tools) 2: the DM's **Undo** (map bar, or Ctrl+Z) takes back their last change to a map's set-up or a token they added or removed, from the archived change lines (`maps/undo.js`, `POST .../maps/:mid/undo`; design in docs/spec/maps.md). Tests: server map-undo.test.js, web map-undo.test.js.
+
+### 2026-12-01: Sheet gaps 3: costly components
+- `costlyMaterial` / `materialLine` (shared/gear.js): casting asks when the Inventory lacks the priced component; a consumed one is used up by `rests.castSpell`. Tests: web sheet-spells.
+
 ### 2026-11-30: Selling to merchants
 - Players sell their things in a merchant's shop (Sell to <name>): the merchant pays its buy rate (50% by default, the DM's per merchant, or doesn't buy) of the merchant's price, the DM's item price, the PHB price or a magic item's rarity price (`shared/src/prices.js`); coins onto the sheet, line down, the merchant's stock up, a "sold" line in Sales. `POST …/merchants/:mid/sell`; docs/spec/creatures-items.md. Tests: merchants (server, web), coins.
 

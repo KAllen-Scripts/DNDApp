@@ -86,3 +86,30 @@ test('sheet spells: a spell scroll is read from the Inventory: cast with its own
     assert.ok(!sheet.inventory.some((g) => /Fireball/.test(g.name)));
   });
 });
+
+test('sheet spells: a costly component is checked in the Inventory (asked when missing) and used up when the spell consumes it', async () => {
+  await withPage(sheetPage({
+    before: async (t) => {
+      t.sheets.save(t.campaign.id, t.sam.id, {
+        ...emptySheet({ name: 'Brother Aldo' }), classes: [{ name: 'Cleric', level: 5 }], abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 16, cha: 10 },
+        inventory: [{ name: 'Diamond (300 gp)', kind: 'gear', qty: 1 }],
+        spells: [{ id: 'rv', name: 'Revivify', level: 3, prepared: true, material: 'Diamonds worth 300gp, which the spell consumes.', attack: '' }],
+      });
+    },
+  }), async (page, t) => {
+    page.click('[data-tab=sheet]');
+    const card = (name) => page.$$('#sheet .spell').find((c) => c.querySelector('strong').textContent === name);
+    page.click(card('Revivify').querySelector('[aria-label="Cast Revivify"]'));
+    await page.waitFor(() => /used up Diamond \(300 gp\)/.test(page.text('#sheet-status')), { what: 'the diamond used up' });
+    assert.equal(t.sheets.get(t.campaign.id, t.sam.id).sheet.inventory.length, 0);
+    assert.equal(page.dialogs.length, 0);
+
+    // No diamond left: asked first; saying no casts nothing.
+    page.answers.confirm = [false];
+    const casts = page.requests.filter((r) => r.path.endsWith('/sheet/spells/cast')).length;
+    page.click(card('Revivify').querySelector('[aria-label="Cast Revivify"]'));
+    await page.settle();
+    assert.match(page.dialogs.at(-1).message, /nothing like it in your Inventory/);
+    assert.equal(page.requests.filter((r) => r.path.endsWith('/sheet/spells/cast')).length, casts);
+  });
+});

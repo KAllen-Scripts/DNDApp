@@ -430,6 +430,33 @@ export function drinkPotion(sheet, lineId, total, hpMax = null) {
   return { sheet: { ...sheet, inventory, hp: { ...sheet.hp, current: after } }, healed: after - now, name: line.name };
 }
 
+// ---------- costly material components ----------
+
+// Things a costly component is made of, as an inventory line might name them (singular).
+const MATERIALS = ['diamond', 'ruby', 'pearl', 'agate', 'jacinth', 'onyx', 'sapphire', 'emerald', 'opal', 'jade', 'jewel', 'gem', 'incense',
+  'gold dust', 'ink', 'platinum', 'ivory', 'holy water', 'silver', 'herb', 'oil', 'unguent', 'chalk', 'ointment', 'reliquary', 'circlet',
+  'statuette', 'crystal ball', 'mirror', 'ring', 'bowl', 'rod', 'charcoal', 'marble', 'fleece'];
+
+/**
+ * A spell's material component with a gold cost (Revivify's "diamonds worth 300gp, which the spell consumes"),
+ * or null: { text, gp, consumed, materials (the words an inventory line may name) }.
+ */
+export function costlyMaterial(spell) {
+  const text = String(spell?.material ?? '').trim();
+  const m = text.match(/(\d[\d,]*)\s*gp/i);
+  if (!m) return null;
+  const low = text.toLowerCase();
+  const materials = MATERIALS.filter((w) => new RegExp(`\\b${w}`, 'i').test(low)).filter((w, _, all) => !all.some((o) => o !== w && o.includes(w)));
+  return { text, gp: Number(m[1].replace(/,/g, '')), consumed: /consum/i.test(text), materials };
+}
+
+/** The inventory line that holds a spell's costly component (one naming a material it's made of), or null. */
+export function materialLine(sheet, spell) {
+  const c = costlyMaterial(spell);
+  if (!c?.materials.length) return null;
+  return (sheet.inventory ?? []).find((g) => g.qty > 0 && c.materials.some((w) => new RegExp(`\\b${w}`, 'i').test(g.name))) ?? null;
+}
+
 // ---------- spell scrolls ----------
 
 /** The spell a scroll holds, from its name: "Spell Scroll (Fireball)", "Scroll of Fireball", "Spell scroll: Shield"; '' if none. */
