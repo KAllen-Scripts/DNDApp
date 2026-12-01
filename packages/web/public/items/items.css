@@ -27,6 +27,8 @@ table.stock .stock-actions button { padding: 0.15rem 0.45rem; font-size: 0.8rem;
 .shop-price { font-weight: 600; white-space: nowrap; }
 .shop-left { white-space: nowrap; }
 .shop-buy { display: flex; gap: 0.3rem; align-items: center; }
+.shop-sell { margin-top: 0.6rem; }
+.shop-sell > summary { cursor: pointer; font-weight: 600; padding: 0.3rem 0; }
 .shop-qty { width: 4rem; }
 
 @media (max-width: 560px) {
