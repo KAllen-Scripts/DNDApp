@@ -30,3 +30,14 @@ details.upload > summary { cursor: pointer; font-weight: 600; color: var(--camp)
 .speaker-row select { padding: 0.3rem 0.45rem; }
 .speaker-row.unlinked { background: color-mix(in srgb, var(--error) 10%, transparent); }
 .error { color: var(--error); }
+
+/* Who's who and name spellings (speakers.js). */
+.speakers-edit { display: grid; gap: 1rem; }
+.speaker-edit-rows, .glossary-rows { display: grid; gap: 0.35rem; }
+.speaker-edit-row, .glossary-row { display: grid; grid-template-columns: 1fr 1fr 1.3fr auto; gap: 0.35rem; align-items: center; }
+.speaker-edit-row > *, .glossary-row > * { min-width: 0; }
+@media (max-width: 640px) {
+  .speaker-edit-row, .glossary-row { grid-template-columns: 1fr auto; }
+  .speaker-edit-row > :not(button), .glossary-row > :not(button) { grid-column: 1; }
+  .speaker-edit-row > button, .glossary-row > button { grid-column: 2; grid-row: 1; }
+}

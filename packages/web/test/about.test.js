@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { GUIDE, WHO } from '../public/page/about-guide.js';
 import { CATALOGUE } from '../../shared/src/module-catalogue.js';
 import { withPage, addAccount } from './helpers.js';
+import { pageCss, cssFile } from './css.js';
 
 const read = (rel) => fs.readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../public/index.html');
@@ -115,4 +116,40 @@ test('about: the admin screen has it too', async () => {
     assert.equal(page.$('#about-dialog').open, true);
     assert.match(page.text('#about-admin'), /Module requests/);
   });
+});
+
+/** The page's top-level CSS rules (outside @media), in the order applied: [{ selectors, body }]. */
+function topLevelRules(css) {
+  let flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  // Take out @media/@supports blocks (one level of nesting).
+  flat = flat.replace(/@[a-z-]+[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+  return [...flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selectors: m[1].split(',').map((x) => x.trim()), body: m[2] }));
+}
+/** [ids, classes and attributes, tags] of a simple compound selector. */
+const specificity = (sel) => [(sel.match(/#/g) ?? []).length, (sel.match(/\.|\[|:(?!:)/g) ?? []).length, /^[a-z]/.test(sel) ? 1 : 0];
+const outranks = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+test('regression: the About dialog is a large panel, not squeezed into .map-dialog\'s 32rem strip', () => {
+  // Owner, 2026-12-01: on a 2560px screen the guide was ~500px wide (map/map.css's .map-dialog width won, being
+  // linked later), the index took half of it and the text wrapped a word a line.
+  const dialogSelector = /^(dialog)?(\.map-dialog|\.about-dialog)(\[open\])?$/;
+  let winner = null;
+  topLevelRules(pageCss()).forEach((rule, order) => {
+    const width = rule.body.match(/(?:^|;)\s*width\s*:\s*([^;]+)/);
+    if (!width) return;
+    for (const sel of rule.selectors.filter((x) => dialogSelector.test(x))) {
+      const spec = specificity(sel);
+      if (!winner || outranks(spec, winner.spec) >= 0) winner = { sel, spec, value: width[1].trim(), order };
+    }
+  });
+  assert.ok(winner, 'found the dialog\'s width rules');
+  assert.match(winner.sel, /about-dialog/, `the About dialog's own width wins (won: ${winner.sel})`);
+  assert.match(winner.value, /100vw/, 'it follows the window, nearly full width');
+
+  const css = cssFile('page/about.css');
+  const body = topLevelRules(css).find((r) => r.selectors.includes('.about-body'))?.body ?? '';
+  const indexWidth = Number(body.match(/grid-template-columns:\s*([\d.]+)rem/)?.[1]);
+  assert.ok(indexWidth > 0 && indexWidth <= 16, 'the index is a narrow fixed column');
+  const item = topLevelRules(css).find((r) => r.selectors.includes('.about-item'))?.body ?? '';
+  assert.doesNotMatch(item, /grid-template-columns/, 'a feature reads top to bottom (name, text, example under it), not in squeezed side columns');
 });
