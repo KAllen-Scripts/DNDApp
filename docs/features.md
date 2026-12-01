@@ -55,6 +55,10 @@ The Hit dice box on a player's sheet has a row per die size (a Fighter 3 / Wizar
 
 The DM's **📅 Next session** button in the top bar sets when the group plays next (a date and time, where, and a note) or clears it. Once it's set, every player sees the date in their top bar (underlined until they answer); clicking it shows the details and who's coming, and they answer **Coming**, **Maybe** or **Can't make it** (click again to take it back). Everyone sees the answers. Each page shows the time in its own time zone. Moving it to a new time clears the answers.
 
+## Downtime and crafting
+
+The sheet's **Features** tab has a **Downtime** box: the downtime days the character has to spend (the DM gives them from the **Rest** dialog's Downtime row, to the ticked players, with a reason) and their projects. **Add a project** of a kind: **Crafting** (give the item's price: under the 2014 rules 5 gp of progress a day, under 2024 10 gp, and materials cost half the price), **Training** (250 days at 1 gp a day), **Research**, **Working** or something else. Each project shows its progress, days and gold, and **Spend** puts banked days on it, paying its gold from the character's coins (or untick that to pay another way). Every number can be changed by hand when the DM says otherwise.
+
 ## Inventory and campaign settings
 
 Players have an **Inventory** tab: look an item up by name (PHB weapons and armour straight from the tables, anything else from the books or the AI, never the DM's own items) or add one by hand, then equip it. Equipped weapons show in Attacks with their to-hit and damage worked out; equipped armour and a shield set the AC; weight, charges, attunement and magic items' effects on the sheet are tracked there too. The DM's Items (in the wiki) shows what each player has **equipped** (with their AC, weight carried and attunements), not the rest of their sheet.
