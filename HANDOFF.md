@@ -186,6 +186,9 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 ### 2026-12-01: Once-a-turn riders (map combat gaps)
 - Sneak Attack and other `once` riders land once a turn in a fight (`markOnce`/`onceUsed` in attack-riders.js, `once` on fight entries, routes/attacks.js; the picker says "used this turn"). Regression test in server attacks.test.js.
 
+### 2026-12-01: Party stash
+- Gaps list, Items 3: a shared party stash per campaign (coins, items, who moved what). Players put in and take out from their sheet (Inventory → Party stash); the DM adds their items (unidentified as guise) and coins or takes things away (Merchants → Party stash). New table `stashes` (schema.sql, no version bump), archived and restored like merchants; `stash` live event. docs/spec/creatures-items.md. Tests: server and web stash.test.js.
+
 ### 2026-12-01: Grapple and shove on the map (map combat gaps)
 - Grapple / Shove (prone or push 5 ft) in the attack picker: 2014 contest, 2024 save, size limit, a card with Undo (`shared/src/manoeuvres.js`, `POST …/manoeuvre` in routes/attacks.js). Tests: shared manoeuvres.test.js, server attacks.test.js, web map-attacks.test.js.
 

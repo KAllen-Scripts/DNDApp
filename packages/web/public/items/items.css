@@ -30,6 +30,9 @@ table.stock .stock-actions button { padding: 0.15rem 0.45rem; font-size: 0.8rem;
 .shop-sell { margin-top: 0.6rem; }
 .shop-sell > summary { cursor: pointer; font-weight: 600; padding: 0.3rem 0; }
 .shop-qty { width: 4rem; }
+.stash-coins-row { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
+.stash-coin { display: inline-flex; align-items: center; gap: 0.2rem; }
+.stash-log { margin-top: 0.6rem; }
 
 @media (max-width: 560px) {
   .topbar { gap: 0.5rem; }
