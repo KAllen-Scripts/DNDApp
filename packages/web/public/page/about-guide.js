@@ -94,7 +94,7 @@ export const GUIDE = [
     spec: [],
     items: [
       { name: 'Durations', what: 'Concentration, long spells, a Wild Shape form and timed companions end when the DM moves the clock past their time.', example: 'Mage Armor (until Day 3, 18:00) in the header.' },
-      { name: 'Class picks', what: 'Invocations, manoeuvres and Metamagic, picked in Features & traits or at level up, counted by class level.', example: 'Battle Master 3: Trip, Riposte and Parry.' },
+      { name: 'Class picks', what: 'Invocations, manoeuvres, Metamagic, Pact Boon, Totem animals, Hunter options and infusions, picked in Features & traits, counted by level.', example: 'Battle Master 3: Trip, Riposte and Parry.' },
       { name: 'Level up picks', what: 'The Level up dialog asks for Expertise, a fighting style (or other pick) and a new class\'s multiclass skill when the level gives them.', example: 'Rogue 6: pick two skills to double.' },
       { name: 'The character builder', what: 'Class, Race, Background, Ability scores, Skills, Equipment, Spells, Details, one step at a time. Nothing is required.', example: 'Point buy, the standard array, or roll 4d6 (rolled on the server).' },
       { name: 'Undo and Start over', what: 'Undo takes back one change at a time; Start over puts the sheet back as it was. ⚒ Build reopens it.' },
