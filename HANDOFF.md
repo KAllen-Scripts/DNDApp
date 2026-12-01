@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: One-way walls and tokens hidden from some players
+- Gaps list, Maps (DM tools) 5 (part): Edit map's **One-way** wall blocks sight only from its arrow side (`one_way`, `oneWayBlocks` in map-sight.js, `flip`); a token's `hidden_from` hides it from only the players ticked in its dialog. Tests: shared one-way-walls.test.js, server walls.test.js and maps.test.js, web map-hidden-from.test.js.
+
 ### 2026-12-01: Surprise at the start of a fight (map combat gaps)
 - **With surprise…** in the turn order (and a ! per row in round 1): 2014 passes over a surprised creature's first turn, 2024 rolls its initiative with disadvantage (`nextTurnPastSurprise`/`surpriseOver` in shared map.js, `rollEntry` in maps/fight.js, routes/combat.js, table.js for a player's roll). Tests: server and web combat.test.js.
 

@@ -114,6 +114,8 @@ export function normalizeToken(t = {}, map) {
     conditions: [...new Set((Array.isArray(t.conditions) ? t.conditions : []).filter((c) => CONDITIONS.includes(c)))],
     // Only the DM sees hidden tokens (an ambush, a lurking NPC).
     hidden: t.hidden === true,
+    // Hidden from only these players (the rest see it as usual): the one who didn't spot the pickpocket.
+    hidden_from: [...new Set((Array.isArray(t.hidden_from) ? t.hidden_from : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50),
     stats: normalizeStats(t.stats),
     // The archivist's record this token stands for (the DM's; players only get the name).
     // The title is kept too: record ids can change when the knowledge base is rebuilt.
