@@ -411,6 +411,46 @@ test('the DM\'s own attack from an NPC: rolled against AC on several targets, it
   }
 });
 
+test('dying from the map: down at 0 (unconscious, prone), a crit at 0 is two failed death saves (Undo takes them back), a goblin at 0 loses its turns', async () => {
+  const { t, dice, base, add, sheet, sheetOf, attack } = await table();
+  try {
+    await sheet(t.sam, { classes: [{ name: 'Fighter', subclass: '', level: 1 }], abilities: { str: 14, dex: 10, con: 14, int: 10, wis: 10, cha: 10 }, hp: { current: 3, temp: null } });
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5, stats: { text: GOBLIN }, hp: { current: 7, max: 7 } });
+    // d20 8 hits AC 10; 1d6 4 + 2 = 6: down.
+    dice.next(8, 4);
+    let res = await attack({ attacker: goblin.id, action: 'stat:0', target: thorin.id });
+    assert.ok(res.json().attack.targets[0].notes.includes('down'));
+    let now = await sheetOf(t.sam);
+    assert.equal(now.hp.current, 0);
+    assert.deepEqual(now.conditions, ['unconscious', 'prone']);
+    // A natural 20 at 0 hit points: two failed death saves.
+    dice.next(20, 1, 1);
+    res = await attack({ attacker: goblin.id, action: 'stat:0', target: thorin.id });
+    assert.ok(res.json().attack.targets[0].notes.includes('2 failed death saves'));
+    now = await sheetOf(t.sam);
+    assert.deepEqual(now.death_saves, { successes: 0, failures: 2 });
+    // Undo: the failed saves come off.
+    const undo = await t.request('POST', `${base}/attacks/${res.json().attack.id}`, { body: { do: 'undo' } });
+    assert.equal(undo.statusCode, 200, undo.body);
+    assert.deepEqual((await sheetOf(t.sam)).death_saves, { successes: 0, failures: 0 });
+
+    // The goblin at 0 is passed over in the turn order; Thorin (at 0, making death saves) isn't.
+    const orc = await add({ kind: 'enemy', name: 'Orc', x: 122.5, y: 52.5, hp: { current: 15, max: 15 } });
+    await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { hp: { current: 0, max: 7 } } });
+    await t.request('POST', `${base}/combat`, { body: { action: 'start', ids: [thorin.id, goblin.id, orc.id] } });
+    for (const [id, init] of [[thorin.id, 20], [goblin.id, 15], [orc.id, 10]]) await t.request('POST', `${base}/combat`, { body: { action: 'set', id, init } });
+    const turns = [];
+    for (let i = 0; i < 3; i++) turns.push((await t.request('POST', `${base}/combat`, { body: { action: 'next' } })).json().map.combat.turn);
+    assert.deepEqual(turns, [thorin.id, orc.id, thorin.id]);
+    // The DM can switch that off.
+    await t.request('PATCH', `/campaigns/${t.campaign.id}/settings`, { body: { dying: { skip: false } } });
+    assert.equal((await t.request('POST', `${base}/combat`, { body: { action: 'next' } })).json().map.combat.turn, goblin.id);
+  } finally {
+    await t.cleanup();
+  }
+});
+
 const LONGBOW = { name: 'Longbow', qty: 1, equipped: 1, proficient: true, kind: 'weapon', weapon: { damage: '1d8 piercing', ability: 'dex', category: 'martial', properties: ['ammunition', 'heavy', 'two-handed'] } };
 const ARROWS = { name: 'Arrows (20)', qty: 1, kind: 'gear' };
 

@@ -186,6 +186,9 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 ### 2026-12-01: Map attacks in the roll log and the archivist's map events (map combat gaps)
 - The dice of attacks, spells, falls and grapples go in the roll log (`rolls.record`, `toRollLog` in routes/attacks.js; the tray's visibility, a hidden attacker's only to the DM), and what they did is in the map events (`attackEvents` in maps/events.js). `PIPELINE_VERSION` 44. Tests: server attacks.test.js, creator-tools.test.js.
 
+### 2026-12-01: Dying and death saves (gap pick 1)
+- 0 HP now means unconscious + prone, damage at 0 = failed death saves (crit 2), massive damage kills, the server rolls death saves and ticks the pips (POST /sheet/death-save), Stabilise, monsters at 0 skipped in the turn order. One rules file, `shared/src/dying.js`, used by the sheet header, map attacks (with Undo) and the roll. DM switches in settings `dying`. Design: docs/spec/map-combat.md **Dying**. Tests: shared dying.test.js, server attacks/rests, web sheet.
+
 ### 2026-12-01: Once-a-turn riders (map combat gaps)
 - Sneak Attack and other `once` riders land once a turn in a fight (`markOnce`/`onceUsed` in attack-riders.js, `once` on fight entries, routes/attacks.js; the picker says "used this turn"). Regression test in server attacks.test.js.
 

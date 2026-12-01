@@ -346,3 +346,40 @@ test('regression: casting a spell from the sheet spends a spell slot (pact if th
     await t.cleanup();
   }
 });
+
+test('death saves: the server rolls one at 0 hit points and ticks the pips; refused when up, stable or dead', async () => {
+  const t = await setup();
+  try {
+    const base = `/campaigns/${t.campaign.id}/sheet/death-save`;
+    await saveSheet(t, t.sam, { ...THORIN, hp: { current: 0, temp: null }, death_saves: { successes: 0, failures: 1 } });
+    const res = await t.request('POST', base, { as: t.sam.token, body: {} });
+    assert.equal(res.statusCode, 200, res.body);
+    const r = res.json();
+    assert.equal(r.roll.label, 'Death save');
+    const ds = r.sheet.death_saves;
+    if (r.natural === 20) assert.deepEqual([r.sheet.hp.current, ds.failures, r.death_save.result], [1, 0, 'up']);
+    else if (r.natural === 1) assert.deepEqual([ds.failures, r.death_save.result], [3, 'dead']);
+    else if (r.total >= 10) assert.deepEqual([ds.successes, ds.failures], [1, 1]);
+    else assert.deepEqual([ds.successes, ds.failures], [0, 2]);
+    // Up, stable or dead: nothing to roll.
+    await t.request('PUT', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token, body: { sheet: { ...r.sheet, hp: { current: 5, temp: null } }, version: r.version } });
+    assert.match((await t.request('POST', base, { as: t.sam.token, body: {} })).json().error, /not at 0 hit points/);
+    let now = await sheetOf(t, t.sam);
+    await t.request('PUT', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token, body: { sheet: { ...now.sheet, hp: { current: 0, temp: null }, death_saves: { successes: 3, failures: 0 } }, version: now.version } });
+    assert.match((await t.request('POST', base, { as: t.sam.token, body: {} })).json().error, /stable/);
+    now = await sheetOf(t, t.sam);
+    await t.request('PUT', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token, body: { sheet: { ...now.sheet, death_saves: { successes: 0, failures: 3 } }, version: now.version } });
+    assert.match((await t.request('POST', base, { as: t.sam.token, body: {} })).json().error, /dead/);
+    // The DM has no sheet.
+    assert.equal((await t.request('POST', base, { body: {} })).statusCode, 403);
+    // The DM switches the dying rules off: it's only a roll, the pips stay as they are.
+    assert.equal((await t.request('PATCH', `/campaigns/${t.campaign.id}/settings`, { body: { dying: { on: false } } })).json().dying.on, false);
+    now = await sheetOf(t, t.sam);
+    await t.request('PUT', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token, body: { sheet: { ...now.sheet, death_saves: { successes: 0, failures: 0 } }, version: now.version } });
+    const off = (await t.request('POST', base, { as: t.sam.token, body: {} })).json();
+    assert.equal(off.death_save, null);
+    assert.deepEqual((await sheetOf(t, t.sam)).sheet.death_saves, { successes: 0, failures: 0 });
+  } finally {
+    await t.cleanup();
+  }
+});
