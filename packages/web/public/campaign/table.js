@@ -6,6 +6,7 @@
  *     The Handouts tab lists the ones given to you; the DM gives, changes who
  *     gets them, and takes them back. A new one marks the tab until it's opened.
  *   - Rests: a short or long rest the DM called that includes you (rests.js).
+ *   - Roll calls: a roll the DM calls for (roll-calls.js).
  *   - Campaign modules: what a module says (a toast) and changes to its fields (modules.js).
  */
 import { api, listen, fileUrl, LoggedOut } from '../page/api.js';
@@ -13,6 +14,7 @@ import { tableRoll } from '../dice/dice.js';
 import { markdownBox } from '../page/markdown.js';
 import { merchantChanged } from '../items/merchants.js';
 import { restHeard } from './rests.js';
+import { rollCallHeard, loadRollCalls } from './roll-calls.js';
 import { settingsHeard } from './settings.js';
 import { sheetHeard } from '../sheet/sheet.js';
 import { moduleHeard, moduleDataHeard } from './modules.js';
@@ -70,6 +72,7 @@ function startLive() {
           else if (event === 'handout-gone') onGone(data.id);
           else if (event === 'merchant') merchantChanged(data.id);
           else if (event === 'rest') restHeard(data);
+          else if (event === 'roll-call') rollCallHeard(data);
           else if (event === 'settings') settingsHeard(data);
           else if (event === 'sheet') sheetHeard(data);
           else if (event === 'module') { moduleHeard(data); modulePageMessage(data); }
@@ -82,6 +85,7 @@ function startLive() {
       await new Promise((r) => setTimeout(r, wait));
       wait = Math.min(wait * 2, 30_000);
       if (!controller.signal.aborted) {
+        loadRollCalls();
         try {
           const res = await api('GET', `${base()}/handouts`);
           for (const handout of res.handouts) if (!state.handouts.some((x) => x.id === handout.id)) markUnseen(state.unseen + 1);

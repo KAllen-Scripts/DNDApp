@@ -16,6 +16,7 @@ import { loadMaps, initMapActions, stopMaps, openMapAt } from '../map/map.js';
 import { placeCreature, placeMerchant } from '../map/dm-tools.js';
 import { loadTable, stopTable, handoutsOpened } from '../campaign/table.js';
 import { setRestsCampaign, initRests } from '../campaign/rests.js';
+import { setRollCallsCampaign, initRollCalls } from '../campaign/roll-calls.js';
 import { setSettingsCampaign, initSettings } from '../campaign/settings.js';
 import { loadArchivist, initArchivistActions } from '../campaign/archivist.js';
 import { loadSessions, initSessionActions } from '../campaign/sessions.js';
@@ -246,6 +247,7 @@ async function enterCampaign(campaign) {
   else showTab(here.hidden || here.classList.contains('user-hidden') ? firstTab() : currentTab);
   setSheetCampaign(campaign.id);
   setRestsCampaign({ campaignId: campaign.id, guarded, isDm, userId: state.me.user.id });
+  setRollCallsCampaign({ campaignId: campaign.id, guarded, isDm, userId: state.me.user.id });
   setSettingsCampaign({ campaignId: campaign.id, guarded, isDm, settings: campaign.settings });
   setUsageCampaign({ campaignId: campaign.id, isDm, guarded });
   setModulesCampaign({ campaignId: campaign.id, isDm, guarded });
@@ -891,6 +893,7 @@ phoneMenu($('#tab-creatures > .creatures-bar'), { label: 'More: find a creature 
 phoneMenu($('#tab-items > .creatures-bar'), { label: 'More: look up, find online', keep: 'input, .primary, [role=status]' });
 initDice();
 initRests();
+initRollCalls();
 initSettings();
 initUsage();
 initAbout();

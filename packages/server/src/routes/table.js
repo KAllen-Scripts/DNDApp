@@ -64,7 +64,7 @@ export function rollTest({ modules, rolls, sheets, store }, a, { notation, mode 
 }
 
 export function registerTable(app, r) {
-  const { access, auth, db, handouts, maps, merchants, sheets, openLiveStream, rolls, rollCalls, rests, store } = r;
+  const { access, auth, db, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rollCalls, rests, store } = r;
 
   // ---------- dice ----------
 
@@ -205,8 +205,8 @@ export function registerTable(app, r) {
    * handout {handout} when one is given to you or changed; handout-gone {id}
    * when one is taken back or no longer for you; rest {rest} when the DM calls
    * a short or long rest that includes you (the DM hears every one); roll-call
- * {call} when the DM calls for a roll you're asked for, someone rolls for it or
- * the DM puts it away (the DM hears every one); merchant
+   * {call} when the DM calls for a roll you're asked for, someone rolls for it or
+   * the DM puts it away (the DM hears every one); merchant
    * {id} when a merchant's stock, prices or shop changed (the page looks again
    * if it has that shop open; the shop itself checks who may see it);
    * settings {settings} when the DM changes the campaign's settings; sheet
