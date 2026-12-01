@@ -57,6 +57,7 @@ export const GUIDE = [
       { name: 'Writing a note', what: 'Type and press Ctrl+Enter. It goes under today\'s session.', example: '"The harbourmaster flinched when we said Nell."' },
       { name: 'Editing', what: 'Edit or delete any of your notes. Every version is kept in the archive.' },
       { name: 'The archivist reads them', what: 'Your notes help fill in the records, and stay known only by you.' },
+      { name: 'Sessions from notes', what: 'Nobody recorded the game? Send my notes to the archivist builds that day\'s session from everyone\'s notes and the map.', example: 'Under 8 October: Send my notes to the archivist.' },
     ],
   },
   {
@@ -376,6 +377,7 @@ export const GUIDE = [
     spec: [],
     items: [
       { name: 'Sessions tab', what: 'Upload a transcript with its session number and date played, then link each speaker to an account.', example: 'Session 3, played 14 Nov: "Theo" → test-theo.' },
+      { name: 'Build from notes', what: 'A day with player notes but no recording: Build from notes has the archivist make the session from them. A transcript later reads it again.', example: 'Notes from 8 Oct, no recording → Build from notes.' },
       { name: 'Who\'s who and spellings', what: 'At the bottom of the Sessions tab: change which account each transcript name is, and how names are spelled.', example: '"Vex Moor" and "Vexmore" are Vexmoor.' },
       { name: 'Who was there', what: 'Speaker links tell the archivist who knows what. Players only learn what they were there for.' },
       { name: 'Progress', what: 'Each upload shows its status while it runs, with Retry if it fails.' },
