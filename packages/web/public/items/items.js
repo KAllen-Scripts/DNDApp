@@ -158,6 +158,8 @@ export function itemSummary(x, price = x.price) {
     ITEM_KIND_NAMES[x.kind],
     x.rarity,
     x.attunement ? 'needs attunement' : '',
+    // The DM's own item (it has notes) says how players get it; a shop's item just says it isn't known.
+    x.unidentified ? (x.notes !== undefined ? `players get it unidentified${x.guise ? ` ("${x.guise}")` : ''}` : 'not identified yet') : '',
     price != null ? formatPrice(price) : '',
     x.weight ? `${x.weight} lb` : '',
   ].filter(Boolean).join(' · ');
@@ -473,6 +475,8 @@ export function itemForm(x = null) {
   const rarity = h('select', { name: 'rarity' }, ...RARITIES.map((r) => new Option(r || 'Mundane', r)));
   rarity.value = x?.rarity ?? '';
   const attunement = h('input', { type: 'checkbox', checked: !!x?.attunement });
+  const unidentified = h('input', { type: 'checkbox', checked: !!x?.unidentified, 'aria-label': 'Players get it unidentified' });
+  const guise = h('input', { name: 'guise', value: x?.guise ?? '', maxLength: 80, placeholder: 'Unknown ring (worked out from the name)', 'aria-label': 'What players call it until identified' });
   const price = priceInputs(x?.price ?? null);
   const weight = h('input', { name: 'weight', type: 'number', min: '0', step: 'any', value: x?.weight ?? '', placeholder: '–' });
   const text = h('textarea', { name: 'text', 'aria-label': 'Description', rows: 6, maxLength: 8000, placeholder: 'What it is and does: damage and properties, AC, effects. Players see this at a merchant. Markdown is fine.' }, x?.text ?? '');
@@ -487,6 +491,7 @@ export function itemForm(x = null) {
       h('div', { class: 'map-row' }, field('Kind', kind), field('Rarity', rarity)),
       h('div', { class: 'map-row' }, field('Usual price', price.el), field('Weight (lb)', weight)),
       h('label', { class: 'map-check' }, attunement, ' Needs attunement'),
+      h('div', { class: 'map-row' }, h('label', { class: 'map-check', title: 'Players see only its guise and "not identified yet" until someone casts Identify, spends a short rest with it, or attunes to it' }, unidentified, ' Players get it unidentified, as'), guise),
       stats.el,
       // Shown formatted (tables, bold...); click it or "Edit text" to change the Markdown.
       field('Description', markdownEditor(text).el),
@@ -499,6 +504,8 @@ export function itemForm(x = null) {
         kind: kind.value,
         rarity: rarity.value,
         attunement: attunement.checked,
+        unidentified: unidentified.checked,
+        guise: guise.value.trim(),
         price: price.value(),
         weight: weight.value === '' ? null : Math.max(0, Number(weight.value) || 0),
         notes: notes.value,

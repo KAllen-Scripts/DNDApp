@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Unidentified magic items
+- Gaps list, Items 2: the DM ticks "Players get it unidentified" on an item (optional guise); players see "Unknown ring" in shops and their Inventory until Identify (or attuning) fills in the real item on the server (`POST /sheet/gear/identify`, `giveItem`/`identified` in `items/store.js`). docs/spec/creatures-items.md. Tests: server merchants, web sheet.
+
 ### 2026-12-01: Falling damage (map combat gaps)
 - **Fall** on a token's bar drops it to the ground: 1d6 per 10 ft (max 20d6) from "The ground" as a card, prone if hurt (`POST …/tokens/:tid/fall` in routes/attacks.js, `fallDamage` in map-height.js). Tests: web map-flying.test.js.
 
