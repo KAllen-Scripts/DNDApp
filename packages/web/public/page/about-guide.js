@@ -114,6 +114,8 @@ export const GUIDE = [
       { name: 'Wild Shape', what: 'A druid\'s Wild Shape is a row with the forms under it.' },
       { name: '+ Add your own', what: 'A row for anything else, with how many uses and when they come back.', example: 'Lucky: 3 uses, back on a long rest.' },
       { name: 'Hit dice', what: 'Spend rolls the die plus Constitution and heals you. One row per die size.' },
+      { name: 'Downtime', what: 'Features tab: days the DM gives you, spent on projects (crafting, training, research, work). Spend can pay from your coins.', example: 'Craft a 15 gp longsword: 3 days, 8 gp.' },
+      { name: 'Giving downtime (DM)', what: 'The Rest dialog\'s Downtime row gives the ticked players days.', example: '7 days: a week in Fenwick.' },
       { name: 'Rests', what: 'The DM presses Rest, ticks who rests and picks short or long. Everyone\'s sheet changes at once.' },
     ],
   },

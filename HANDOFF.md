@@ -183,6 +183,10 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Downtime and crafting
+- From the gaps list (Table and DM): a Downtime box on the sheet's Features tab (days banked, projects with progress and gold, Spend paying from coins), presets for crafting by edition and training; the DM gives days from the Rest dialog (`shared/src/downtime.js`, sheet field `downtime`, `POST …/sheet/downtime/spend`, `POST …/downtime`; docs/spec/table.md).
+- Tests: server test/downtime.test.js, web test/downtime.test.js.
+
 ### 2026-12-01: Table chat and whispers
 - From the gaps list (Table and DM): the 💬 **Chat** in the top bar, to everyone or a whisper to one person (the DM sees every whisper); archived (`chat.jsonl`, table `chat_messages`, restored), live (`chat`), not given to the archivist (`server/src/table/chat.js`, `campaign/table-chat.js`; docs/spec/table.md).
 - Tests: server test/chat.test.js, web test/table-chat.test.js.
