@@ -115,7 +115,8 @@ export function countDown(m, at, tokenId, { roundUp = false } = {}) {
 /** Words for how long it lasts: "until the end of Mira's next turn". */
 export function untilText(x, nameOf = () => 'someone') {
   if (!x.until) return x.save ? 'until it saves' : 'until ended';
-  const who = x.until.of ? (x.until.of === x.on ? 'its' : `${nameOf(x.until.of)}’s`) : 'the round’s';
+  if (!x.until.of && !x.until.unseen) return x.until.left > 1 ? `${x.until.left} rounds` : 'until the next round';
+  const who = x.until.unseen ? 'someone’s' : x.until.of === x.on ? 'its' : `${nameOf(x.until.of)}’s`;
   const turns = x.until.left > 1 && x.until.at === 'start' ? ` (${x.until.left} turns)` : '';
   return `until the ${x.until.at} of ${who} next turn${turns}`;
 }
@@ -130,6 +131,6 @@ export function timedFor(list, { dm, visible, own }) {
   return (list ?? []).filter((x) => sees(x.on)).map((x) => ({
     ...x,
     by: sees(x.by) ? x.by : null,
-    until: x.until && { ...x.until, of: sees(x.until.of) ? x.until.of : null },
+    until: x.until && (x.until.of && !sees(x.until.of) ? { ...x.until, of: null, unseen: true } : x.until),
   }));
 }

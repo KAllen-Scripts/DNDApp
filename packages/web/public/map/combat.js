@@ -6,6 +6,7 @@ import { api, storage } from '../page/api.js';
 import { base, report, state, status } from './state.js';
 import { roll, rollModeFromEvent } from '../dice/dice.js';
 import { $, h } from '../page/dom.js';
+import { timedChips, timedForm, turnNotes } from './timed.js';
 
 // ---------- initiative (the turn order in a fight) ----------
 
@@ -21,6 +22,8 @@ async function combat(body) {
     } else if (res.rolls.length) {
       status(`Initiative: ${res.rolls.map((r) => `${r.name} ${r.total}`).join(', ')}.`);
     }
+    // The start and end of turns: saves again, damage, effects running out.
+    turnNotes(res.notes);
   } catch (err) {
     report(err);
   }
@@ -169,7 +172,7 @@ function drawCombat() {
     } else {
       init = h('span', { class: 'init' }, e.init ?? '–');
     }
-    return h('li', { class: `${c.turn === e.id ? 'current' : ''}${t.hidden ? ' hidden-token' : ''}`, 'data-id': t.id },
+    return [h('li', { class: `${c.turn === e.id ? 'current' : ''}${t.hidden ? ' hidden-token' : ''}`, 'data-id': t.id },
       h('span', { class: 'swatch', style: `background:${t.color}` }),
       h('button', { class: 'who', title: `${t.name}: show on the map`, onclick: () => select(t.id) }, t.name),
       hpShort(t) ? h('span', { class: 'hp muted small', title: 'Hit points' }, hpShort(t)) : null,
@@ -179,7 +182,9 @@ function drawCombat() {
         // a companion's or summon's is rolled by the server from its stat block, like an NPC's.
         ? roll(null, { label: 'Initiative', initiative: true, mode: rollModeFromEvent(ev) })
         : combat({ action: 'roll', id: t.id })) }, e.init == null ? 'Roll' : '↻') : null,
-      state.canEdit ? h('button', { class: 'ghost icon-btn', 'aria-label': `Take ${t.name} out of the fight`, onclick: () => combat({ action: 'remove', id: t.id }) }, '✕') : null);
+      state.canEdit ? h('button', { class: 'ghost icon-btn', 'aria-label': `Take ${t.name} out of the fight`, onclick: () => combat({ action: 'remove', id: t.id }) }, '✕') : null),
+    // Timed effects on it (Dodge, Sap, burning): until when, and ✕ to end one.
+    timedChips(map, t)];
   });
   const whose = turnToken ? `${turnToken.name}'s turn` : c.turn_unseen ? "someone you can't see" : 'not started yet';
   const footer = [];
@@ -200,7 +205,7 @@ function drawCombat() {
   }
   panel.replaceChildren(
     h('header', { title: MOVE_HINT }, h('strong', {}, `Round ${c.round}`), h('span', { class: 'muted small whose' }, whose), close),
-    h('ol', { 'aria-label': 'Turn order' }, ...rows.filter(Boolean)),
-    h('footer', {}, ...footer),
+    h('ol', { 'aria-label': 'Turn order' }, ...rows.flat().filter(Boolean)),
+    h('footer', {}, ...footer, timedForm(map)),
   );
 }
