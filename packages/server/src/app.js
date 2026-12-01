@@ -27,6 +27,7 @@ import { registerAttacks } from './routes/attacks.js';
 import { registerCreatures } from './routes/creatures.js';
 import { registerItems } from './routes/items.js';
 import { registerMerchants } from './routes/merchants.js';
+import { registerStash } from './routes/stash.js';
 import { registerMapCreator } from './routes/map-creator.js';
 import { LABEL_FONT_FILES } from './maps/fonts.js';
 import { registerRests } from './routes/rests.js';
@@ -286,7 +287,7 @@ export function exposureWarnings({ host, publicUrl }) {
 
 const trustProxySetting = (v) => (v === 'true' ? true : v === 'false' || v === 'off' || v === '' ? false : v);
 
-export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules = null, moduleBuilder = null, items, itemFinder, merchants, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm = null, random = (sides) => crypto.randomInt(1, sides + 1), logger = true }) {
+export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules = null, moduleBuilder = null, items, itemFinder, merchants, stashes = null, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm = null, random = (sides) => crypto.randomInt(1, sides + 1), logger = true }) {
   const app = Fastify({
     logger,
     bodyLimit: SMALL_BODY,
@@ -399,7 +400,7 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
     !db.prepare('SELECT 1 FROM attendance WHERE session_id = ?').get(sessionId);
 
   // The routes, by part of the app (routes/). Each takes what it needs from r and adds what later ones use.
-  const r = { db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules, moduleBuilder, items, itemFinder, merchants, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm, random, upload, requireAdmin, access, openLiveStream, forViewer, attended, openSse, publicMessage, DATE };
+  const r = { db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules, moduleBuilder, items, itemFinder, merchants, stashes, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm, random, upload, requireAdmin, access, openLiveStream, forViewer, attended, openSse, publicMessage, DATE };
   // Giving items, coins and XP: made here (from the sheets) so the live stream (registerTable) can tell players.
   r.gifts = createGifts({ db, sheets, items, editions });
   registerAccounts(app, r);
@@ -414,6 +415,7 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
   registerCreatures(app, r);
   registerItems(app, r);
   registerMerchants(app, r);
+  if (stashes) registerStash(app, r);
   registerMapCreator(app, r);
   registerRests(app, r);
   registerGifts(app, r);

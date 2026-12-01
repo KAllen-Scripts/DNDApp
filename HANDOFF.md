@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Party stash
+- Gaps list, Items 3: a shared party stash per campaign (coins, items, who moved what). Players put in and take out from their sheet (Inventory → Party stash); the DM adds their items (unidentified as guise) and coins or takes things away (Merchants → Party stash). New table `stashes` (schema.sql, no version bump), archived and restored like merchants; `stash` live event. docs/spec/creatures-items.md. Tests: server and web stash.test.js.
+
 ### 2026-12-01: Giving loot, coins and XP
 
 Gaps audit pick 2. A **Give** button in the top bar for everyone: the DM gives coins, XP and items (their Items or a typed name) to ticked players, each or split (`sheets/gifts.js`, `routes/gifts.js`, `POST /gifts`); a player hands coins and inventory lines to another player (`POST /sheet/give`). Sheets are saved with the reason (the archivist reads it); `gift` on the live stream shows a note. Design in docs/spec/table.md; tests in server/test/gifts.test.js and web/test/gifts.test.js. Not built: a loot pile token on the map, a party stash, the sheet saying a level is due from XP.

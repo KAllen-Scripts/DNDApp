@@ -132,6 +132,7 @@ export const GUIDE = [
       { name: 'Selling', what: 'In a shop, open Sell to see what the merchant pays for each of your things (half their worth unless the DM says).', example: 'Sell a Longsword (15 gp) for 7 gp 5 sp.' },
       { name: 'Identify', what: 'A magic item you got unidentified shows as "Unknown ring" until you press Identify or attune to it.', example: 'Cast Identify, press Identify: it was a Ring of Protection.' },
       { name: 'Give', what: 'The Give button in the top bar hands coins or things from your inventory to another player.', example: 'Give Lyra 10 gp and a rope; it leaves your sheet and lands on hers.' },
+      { name: 'Party stash', what: 'Inventory → Party stash: loot the whole party shares. Put things and coins in, take them out; it says who moved what.', example: 'Put 2 rope and 10 gp in the cart.' },
     ],
   },
   {
@@ -399,6 +400,7 @@ export const GUIDE = [
       { name: 'Items', what: 'Make one, Look up one by name, or Find online.' },
       { name: 'Merchants', what: 'Items with prices and stock. Restock every so many long rests, or Restock now.', example: 'The chandler: 10 torches, back to 10 every 2 long rests.' },
       { name: 'On the map', what: 'Place on map puts the merchant down as a token with a gold badge.' },
+      { name: 'Party stash', what: 'Merchants → Party stash: add your items or coins as shared loot, or take things away.', example: 'Add an unidentified ring and 50 gp after the fight.' },
       { name: 'Unidentified items', what: 'Tick "Players get it unidentified" on an item: players see only its guise until they identify it.', example: 'A Cloak of Elvenkind sold as "A grey hooded cloak".' },
       { name: 'Buying from players', what: 'Each merchant pays a share of what things are worth (50% by default), or buys nothing. Edit sets it.', example: 'A fence who pays 30%.' },
       { name: 'Sales', what: 'Who bought and sold what.' },

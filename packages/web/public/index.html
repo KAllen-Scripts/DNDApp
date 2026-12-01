@@ -360,6 +360,7 @@
         <datalist id="dl-gear"></datalist>
         <button type="submit" class="primary" title="Look it up and see its card (stats, rarity, description) before adding it">Look up</button>
         <button type="button" id="gear-own" class="ghost" title="Add an item of the kind chosen by hand, without looking it up">Add by hand</button>
+        <button type="button" id="stash-open" class="ghost" title="Loot the whole party shares: put things in, take them out">Party stash</button>
         <span id="gear-status" class="muted small" role="status"></span>
       </form>
       <div id="gear-preview" class="gear-preview" hidden></div>
@@ -405,6 +406,7 @@
     <section id="tab-merchants" class="panel creatures-panel" hidden>
       <div class="creatures-bar">
         <button id="merchant-new" class="primary">New merchant</button>
+        <button id="stash-open-dm" type="button" class="ghost" title="Loot the whole party shares: add your items or coins, take things away" hidden>Party stash</button>
         <input id="merchants-filter" type="search" placeholder="Find…" aria-label="Find a merchant">
         <span id="merchants-status" class="muted small" role="status"></span>
       </div>
@@ -415,6 +417,8 @@
     <!-- A merchant's shop (merchants.js): players open it from the merchant's token and buy. -->
     <dialog id="shop-dialog" class="map-dialog shop-dialog"></dialog>
     <dialog id="shop-item-dialog" class="map-dialog"></dialog>
+    <!-- The party stash (stash.js): loot the whole party shares. -->
+    <dialog id="stash-dialog" class="map-dialog shop-dialog"></dialog>
     <!-- The DM's map creator (map-creator.js). -->
     <dialog id="map-creator" class="map-creator"></dialog>
 

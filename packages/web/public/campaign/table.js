@@ -13,6 +13,7 @@ import { api, listen, fileUrl, LoggedOut } from '../page/api.js';
 import { tableRoll } from '../dice/dice.js';
 import { markdownBox } from '../page/markdown.js';
 import { merchantChanged } from '../items/merchants.js';
+import { stashChanged } from '../items/stash.js';
 import { restHeard } from './rests.js';
 import { giftHeard } from './gifts.js';
 import { settingsHeard } from './settings.js';
@@ -71,6 +72,7 @@ function startLive() {
           else if (event === 'handout') onHandout(data);
           else if (event === 'handout-gone') onGone(data.id);
           else if (event === 'merchant') merchantChanged(data.id);
+          else if (event === 'stash') stashChanged();
           else if (event === 'rest') restHeard(data);
           else if (event === 'settings') settingsHeard(data);
           else if (event === 'sheet') sheetHeard(data);
