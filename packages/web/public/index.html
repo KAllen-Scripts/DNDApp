@@ -43,6 +43,7 @@
   <link rel="stylesheet" href="campaign/gifts.css">
   <link rel="stylesheet" href="campaign/next-session.css">
   <link rel="stylesheet" href="campaign/compendium.css">
+  <link rel="stylesheet" href="campaign/table-chat.css">
   <link rel="stylesheet" href="map/world.css">
   <link rel="stylesheet" href="creatures/stat-block.css">
   <link rel="stylesheet" href="map/combat.css">
@@ -202,6 +203,7 @@
       </nav>
       <!-- Compact tools beside the tabs; the rarer ones (settings, look, password, log out) are in the account menu, so the bar stays on one row. -->
       <button id="tab-popout" class="ghost bar-tool" title="Open this page in its own window (to keep it open beside another, or on another screen)"><span class="bar-icon" aria-hidden="true">⧉</span><span class="bar-label">Pop out</span></button>
+      <button id="talk-open" class="ghost talk-open bar-tool" title="Chat with the table, or whisper to the DM"><span class="bar-icon" aria-hidden="true">💬</span><span class="bar-label">Chat</span><span class="talk-unread" hidden></span></button>
       <button id="dice-open" class="ghost dice-open bar-tool" title="Roll dice">Dice</button>
       <button id="next-open" class="ghost next-open bar-tool" title="When the group plays next" hidden><span class="bar-icon" aria-hidden="true">📅</span><span class="bar-label">Next session</span></button>
       <button id="rest-open" class="ghost rest-open bar-tool" title="Call a short or long rest for the party" hidden><span class="bar-icon" aria-hidden="true">☾</span><span class="bar-label">Rest</span></button>
@@ -506,6 +508,7 @@
         <button class="ghost" data-wall-mode="raised" aria-pressed="false" title="Drag over a roof, a castle's wall-walk, a tower top, a cliff top or a bridge to make a raised area the height in the box. Click one to check or change its height, its shape or whether it's a bridge. Players then see onto it but not past it, and from up there over lower things">Raised area</button>
         <label class="map-check small" title="How high a new raised area is, in feet above the ground (negative for a pit or a ditch)"><input type="number" id="map-raised-height" value="15" min="-1000" max="1000" step="1" class="map-num"> ft</label>
         <label class="map-check small" title="A new raised area is a bridge: tokens can walk under it"><input type="checkbox" id="map-raised-new-bridge"> Bridge</label>
+        <label class="map-check small" title="A new raised area has sheer sides (a wall-walk, a cliff): players only get up or down by its stairs or a ladder, unless they can climb or fly"><input type="checkbox" id="map-raised-new-sheer"> Sheer</label>
         <button class="primary" id="map-raised-check" hidden title="Go through the heights the AI guessed one at a time: each is picked on the map to keep, change or reshape">Check AI heights</button>
         <button class="ghost" id="map-raised-accept" hidden title="Keep every height the AI guessed as it is">Accept all</button>
         <button class="ghost" data-wall-mode="roof" aria-pressed="false" title="Drag over a building, a cave or a covered hall to put a roof over it, the height in the box above the ground. Flyers under it go no higher and can't fly over the walls under it. Click a roof to give it the box's height">Roof</button>

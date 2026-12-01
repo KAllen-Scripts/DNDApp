@@ -436,7 +436,7 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
           ...map.tokens.filter((t) => t.light && !visible.has(t.id)).map((t) => ({ x: t.x, y: t.y, ...t.light })),
         ],
         // Raised areas (roofs, wall-walks, cliffs), so their page works out where it can't see over them.
-        raised: map.raised.map(({ points, height, bridge }) => ({ points, height, ...(bridge && { bridge }) })),
+        raised: map.raised.map(({ points, height, bridge, sheer }) => ({ points, height, ...(bridge && { bridge }), ...(sheer && { sheer }) })),
         // Roofs, so their page can say where a flyer can't go over the walls.
         roofs: map.roofs.map(({ points, height, material }) => ({ points, height, ...(material && { material }) })),
         // Stairs and ladders, so their page can say what a move costs while it's dragged.

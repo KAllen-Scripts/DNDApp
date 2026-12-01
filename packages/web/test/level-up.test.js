@@ -101,3 +101,33 @@ test('a caster who levels up gets the builder on Spells, with the new level\'s s
     assert.equal(after.classes[0].level, 3, 'the level itself stays');
   });
 });
+
+test('level up picks: a rogue picks expertise; a new class shows its multiclass proficiencies', async () => {
+  const VEX = { name: 'Vex', classes: [{ name: 'Rogue', level: 5 }], abilities: { str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 13 }, skills: { stealth: 'proficient', perception: 'proficient' }, hp: { current: 30 } };
+  await withPage({ before: (t) => t.request('PUT', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token, body: { sheet: VEX, version: 0 } }), page: (t) => ({ as: t.sam, storage: NO_3D }) }, async (page, t) => {
+    page.click('[data-tab=sheet]');
+    page.click('#sheet .level-up-open');
+    await page.settle();
+    const d = page.$('#level-up-dialog');
+    assert.equal(d.querySelector('.level-up-expertise').hidden, false);
+    page.type(d.querySelector('[aria-label="Expertise 1"]'), 'stealth');
+    page.type(d.querySelector('[aria-label="Expertise 2"]'), 'perception');
+
+    // Paladin 1 as a new class: its proficiencies are shown (no skill to pick for a paladin).
+    const pick = page.$('#level-up-class');
+    pick.value = 'npaladin';
+    pick.dispatchEvent(new page.window.Event('change'));
+    assert.match(page.text(d.querySelector('.level-up-multiclass')), /Paladin gives: Light armour/);
+    assert.equal(d.querySelector('.level-up-expertise').hidden, true);
+    pick.value = 'c0';
+    pick.dispatchEvent(new page.window.Event('change'));
+    page.type(d.querySelector('[aria-label="Expertise 1"]'), 'stealth');
+    page.type(d.querySelector('[aria-label="Expertise 2"]'), 'perception');
+    page.click(d.querySelector('button[type="submit"]'));
+    await page.settle();
+    assert.deepEqual(page.requests.filter((r) => r.path.endsWith('/sheet/level-up')).at(-1).body.expertise, ['stealth', 'perception']);
+    const saved = (await serverSheet(t)).sheet;
+    assert.equal(saved.skills.stealth, 'expertise');
+    assert.equal(saved.classes[0].level, 6);
+  });
+});

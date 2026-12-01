@@ -284,7 +284,7 @@ export function renderTerrain() {
       const ys = a.points.map((p) => p[1]);
       const label = svgEl('text', { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, class: 'raised-label', 'font-size': font, 'text-anchor': 'middle', 'dominant-baseline': 'middle' });
       // The AI's guess shows a question mark until the DM accepts or corrects it.
-      label.textContent = `${a.bridge ? 'bridge ' : ''}${a.height > 0 ? '↑' : a.height < 0 ? '↓' : ''}${Math.abs(a.height)} ft${guess ? '?' : ''}`;
+      label.textContent = `${a.bridge ? 'bridge ' : ''}${a.sheer ? 'sheer ' : ''}${a.height > 0 ? '↑' : a.height < 0 ? '↓' : ''}${Math.abs(a.height)} ft${guess ? '?' : ''}`;
       svg.append(label);
       // The picked one's corners to drag, and a dot halfway along each side to add a corner there.
       if (a.id === picked) {
@@ -478,12 +478,15 @@ export function raisedControls(area) {
   });
   const bridge = h('input', { type: 'checkbox', id: 'map-raised-bridge', ...(area.bridge && { checked: '' }), onchange: (e) => raised({ set: { id: area.id, bridge: e.target.checked } }) });
   bridge.checked = !!area.bridge;
+  const sheer = h('input', { type: 'checkbox', id: 'map-raised-sheer', onchange: (e) => raised({ set: { id: area.id, sheer: e.target.checked } }) });
+  sheer.checked = !!area.sheer;
   const others = aiGuesses(state.current).filter((a) => a.id !== area.id);
   return [
     h('strong', {}, area.bridge ? 'Bridge' : area.height < 0 ? 'Sunken area' : 'Raised area'),
     h('span', { class: 'muted small' }, guess ? "The AI's guess: check it" : 'Drag its corners to change what it covers; drag a dot between two to add a corner'),
     h('label', { class: 'map-check small' }, height, ' ft'),
     h('label', { class: 'map-check small', title: 'Open space under it, like a bridge or a walkway: tokens can walk under it, and see under it' }, bridge, ' Bridge'),
+    h('label', { class: 'map-check small', title: "Sheer sides, like a castle wall-walk or a cliff: players can only go up or down by its stairs or a ladder (unless they can climb or fly)" }, sheer, ' Sheer'),
     h('span', { class: 'spacer' }),
     guess ? h('button', { class: 'primary', id: 'map-raised-ok', title: 'Keep it as it is (it stays through the next AI walls)', onclick: () => raised({ accept: area.id }).then(() => (others.length ? selectRaised(others[0].id, { center: true }) : renderSelection())) }, others.length ? 'Looks right, next' : 'Looks right') : null,
     others.length ? h('button', { class: 'ghost', id: 'map-raised-next', title: 'Go to the next height the AI guessed', onclick: () => selectRaised(others[0].id, { center: true }) }, `Next guess (${others.length})`) : null,
