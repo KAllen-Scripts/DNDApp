@@ -186,6 +186,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Grapple and shove on the map (map combat gaps)
+- Grapple / Shove (prone or push 5 ft) in the attack picker: 2014 contest, 2024 save, size limit, a card with Undo (`shared/src/manoeuvres.js`, `POST …/manoeuvre` in routes/attacks.js). Tests: shared manoeuvres.test.js, server attacks.test.js, web map-attacks.test.js.
+
 ### 2026-12-01: Initiative extras: group, delay, ready (map combat gaps)
 - Group identical creatures (one roll per kind), Delay / Act, Ready… in the turn order (`initiativeGroup`, `actAfterTurn`, `stepTurn` skipping `delayed` in shared map.js; `rollNpcs` in maps/fight.js; routes/combat.js; map/combat.js). Tests: server and web combat.test.js.
 
