@@ -155,7 +155,7 @@ export function mapJourneys(histories, { forUser = null } = {}) {
         const j = t.journey;
         const bj = b?.journey;
         if (j && (!bj || bj.leaves !== j.leaves || bj.arrives !== j.arrives)) {
-          if (!seen || (forUser != null && t.hidden)) continue;
+          if (!seen || (forUser != null && (t.hidden || t.hidden_from?.includes(forUser)))) continue;
           const key = `${j.to_name}:${j.leaves}:${j.arrives}`;
           if (!open.has(key)) {
             const journey = { id: `${id}:${j.leaves}:${out.length}`, map_id: id, map_name: after.name, who: [], tokens: new Set(), to_name: j.to_name ?? '', from: j.from, to: j.to, leaves: j.leaves, arrives: j.arrives, by: j.by, done: false, stopped: false };

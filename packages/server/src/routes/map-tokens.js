@@ -5,7 +5,7 @@
  */
 import { endConcentration } from '@dndapp/shared/spell-effects.js';
 import crypto from 'node:crypto';
-import { CONDITIONS, MAX_COMPANIONS, MAX_PINS, characterMap, followLoop, trailFollowers, MAX_HEIGHT_FT, MAX_TOKENS, PLAYER_KINDS, TOKEN_KINDS, TOKEN_SIZES, canSee, ownToken, pathCost, snapToken, spotBeside, stepTurn, walkLevels, moveBlocked, isFlying, highestElevation, flyingElevation, feetToUnit } from '@dndapp/shared/map.js';
+import { CONDITIONS, MAX_COMPANIONS, MAX_PINS, characterMap, followLoop, trailFollowers, MAX_HEIGHT_FT, MAX_TOKENS, PLAYER_KINDS, TOKEN_KINDS, TOKEN_SIZES, canSee, ownToken, pathCost, snapToken, spotBeside, stepTurn, walkLevels, moveBlocked, sheerBlocked, isFlying, highestElevation, flyingElevation, feetToUnit } from '@dndapp/shared/map.js';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
@@ -38,6 +38,7 @@ export function registerMapTokens(app, r) {
     hp: z.object({ current: z.number().int().nullable(), max: z.number().int().positive().nullable() }).nullable(),
     conditions: z.array(z.enum(CONDITIONS)).max(CONDITIONS.length),
     hidden: z.boolean(),
+    hidden_from: z.array(z.number().int().positive()).max(50),
     record: z.object({ id: z.number().int().positive(), title: z.string().max(200).optional() }).nullable(),
     page: z.object({ id: z.string() }).nullable(),
     stats: z.object({ text: z.string().max(8000), ac: z.number().int().nullable().optional(), hp_formula: z.string().max(40).optional(), speed: z.string().max(120).optional(), challenge: z.string().max(40).optional() }).nullable(),
@@ -192,7 +193,11 @@ export function registerMapTokens(app, r) {
     const route = moves ? [{ x: token.x, y: token.y }, ...path.map(([x, y]) => ({ x, y })), snapToken(map, token, body.x ?? token.x, body.y ?? token.y)] : [];
     const mover = { ...token, ...(body.elevation !== undefined && { elevation: body.elevation }), ...(body.fly !== undefined && { fly_speed: body.fly || null }) };
     if (a.role !== 'dm' && moves) {
-      for (let i = 1; i < route.length; i++) if (moveBlocked(map, route[i - 1], route[i], mover)) throw new BadRequestError(isFlying(mover) ? "There's a wall in the way: fly higher, or there's a roof over it." : "There's a wall in the way.");
+      for (let i = 1; i < route.length; i++) {
+        if (!moveBlocked(map, route[i - 1], route[i], mover)) continue;
+        if (sheerBlocked(map, route[i - 1], route[i], mover)) throw new BadRequestError("That's a sheer drop: go by the stairs or a ladder (or climb or fly).");
+        throw new BadRequestError(isFlying(mover) ? "There's a wall in the way: fly higher, or there's a roof over it." : "There's a wall in the way.");
+      }
     }
     // A player can't fly higher than their token can (its highest, or a roof over it); the DM can put it anywhere.
     if (a.role !== 'dm' && body.elevation !== undefined && body.elevation > (token.elevation ?? 0)) {

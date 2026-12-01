@@ -63,7 +63,8 @@ export function registerLevelUp(app, r) {
 
   /**
    * Level up your character: { class (index of a class on the sheet) | new_class (a class name), subclass?,
-   * hp: 'average' | 'roll', asi?: { ability: 1 | 2 }, feat?, visibility? }. With hp 'roll' the server rolls the
+   * hp: 'average' | 'roll', asi?: { ability: 1 | 2 }, feat?, skills? (a new class's multiclass skill), expertise? (skill keys),
+   * choices? (fighting styles and other picks, attack-extras.js CHOICES), visibility? }. With hp 'roll' the server rolls the
    * hit die (shared like any roll); the Constitution modifier is added by the sheet. When the DM levels
    * characters up, it takes a level they gave. Returns the roll as POST /roll does (when rolled), plus
    * { gained (hit points), entry, sheet, version, updated_at, number }.
@@ -78,13 +79,16 @@ export function registerLevelUp(app, r) {
       hp: z.enum(['average', 'roll']).default('average'),
       asi: z.object(Object.fromEntries(ABILITIES.map((ab) => [ab, z.number().int().min(0).max(2)]))).partial().strict().optional(),
       feat: z.string().max(100).optional(),
+      skills: z.array(z.string().max(40)).max(2).optional(),
+      expertise: z.array(z.string().max(40)).max(4).optional(),
+      choices: z.array(z.string().max(64)).max(4).optional(),
       visibility: z.enum(ROLL_VISIBILITY).default('party'),
     }).strict().refine((b) => (b.class == null) !== (b.new_class == null), 'Pick one class: one you have, or a new one.').parse(request.body ?? {});
     const current = sheets.get(a.cid, request.user.id);
     const granted = current.sheet.levels_granted;
     if (store.getSettings(a.cid).level_up === 'dm' && !granted) throw new AuthError('Your DM gives out levels in this campaign: you can level up once they give you one.', 403);
     const edition = await editions.of(a.cid);
-    const choice = { class: body.class, new_class: body.new_class, subclass: body.subclass, asi: body.asi, feat: body.feat };
+    const choice = { class: body.class, new_class: body.new_class, subclass: body.subclass, asi: body.asi, feat: body.feat, skills: body.skills, expertise: body.expertise, choices: body.choices };
     const take = (hp) => {
       try {
         return levelUp(current.sheet, { ...choice, hp }, { edition });

@@ -11,7 +11,11 @@ import { castLevels } from '/shared/spell-slots.js';
 import { spellCounts } from '/shared/spell-counts.js';
 import { costlyMaterial, materialLine } from '/shared/gear.js';
 import { spellPlan } from './attacks.js';
+import { spellShots, timesRoll } from '/shared/rolls.js';
+
 import { D20_ICON, roll, rollModeFromEvent } from '../dice/dice.js';
+/** Rays or beams still to roll after a cast (Scorching Ray, Eldritch Blast), by spell id. */
+const shots = new Map();
 
 const LEVEL_NAMES = ['Cantrips', '1st level', '2nd level', '3rd level', '4th level', '5th level', '6th level', '7th level', '8th level', '9th level'];
 const SPELL_DETAILS = ['name', 'level', 'school', 'casting_time', 'range', 'components', 'material', 'duration', 'concentration', 'ritual', 'description', 'higher_levels', 'attack', 'save', 'damage', 'damage_mod', 'higher_damage', 'source', 'source_note'];
@@ -349,14 +353,36 @@ export function spellRollButtons(spell, { where = '' } = {}) {
     if (spell.attack === 'attack') {
       const hit = h('button', { type: 'button', class: 'icon-roll', title: `Spell attack${leveled ? ': spends the slot' : ''} (Shift: advantage, Alt: disadvantage)`, 'aria-label': `Roll ${spell.name} to hit${at_}` });
       hit.innerHTML = D20_ICON;
+      // Several rays or beams (Scorching Ray, Eldritch Blast): each is its own attack. The first click casts
+      // (spending the slot); the next ones roll the rest, counted down beside the button.
+      const left = h('button', { type: 'button', class: 'link small shots-left', hidden: true, title: 'Stop: the rest aren\'t used', onclick: (e) => { stop(e); shots.delete(spell.id); paintLeft(); } });
+      const paintLeft = () => {
+        const s = shots.get(spell.id);
+        left.hidden = !s?.left;
+        if (s?.left) left.textContent = `${s.left} ${s.word}${s.left === 1 ? '' : 's'} left ×`;
+      };
       hit.addEventListener('click', async (e) => {
         stop(e);
         const mode = rollModeFromEvent(e);
         const r = rolls();
-        if (!(await cast())) return;
-        roll(r.hit, { label: `${spell.name}: to hit${at()}`, mode, then: r.damage && { label: `${spell.name}: damage${at()}${withExtras(r)}`, notation: r.damage, crit: r.crit, notes: r.notes } });
+        const many = spellShots(spell, level(), state.calc.level);
+        let s = shots.get(spell.id);
+        if (!s?.left) {
+          if (!(await cast())) return;
+          s = many && many.count > 1 ? { word: many.word, of: many.count, left: many.count, at: at() } : null;
+        }
+        const which = s ? ` (${s.word} ${s.of - s.left + 1} of ${s.of})` : '';
+        if (s) {
+          s.left -= 1;
+          if (s.left) shots.set(spell.id, s);
+          else shots.delete(spell.id);
+        }
+        paintLeft();
+        const when = s?.at ?? at();
+        roll(r.hit, { label: `${spell.name}: to hit${when}${which}`, mode, then: r.damage && { label: `${spell.name}: damage${when}${which}${withExtras(r)}`, notation: r.damage, crit: r.crit, notes: r.notes } });
       });
-      wrap.append(hit);
+      paintLeft();
+      wrap.append(hit, left);
     } else if (spell.attack === 'save') {
       const r = rolls();
       wrap.append(h('span', { class: 'muted small spell-dc', title: 'Targets make this saving throw' }, `DC ${r.dc ?? '?'}${r.save ? ` ${cap(r.save)}` : ''}`));
@@ -370,7 +396,10 @@ export function spellRollButtons(spell, { where = '' } = {}) {
         if (!r.damage) return alert(`Type the dice for ${spell.name} first, like 8d6 fire.`);
         if (casts && !(await cast())) return;
         const dc = r.kind === 'save' ? ` (DC ${r.dc}${r.save ? ` ${cap(r.save)}` : ''} save)` : '';
-        roll(r.damage, { label: `${spell.name}: ${heal ? 'healing' : 'damage'}${at()}${dc}${withExtras(r)}` });
+        // Magic Missile: every dart at once (each 1d4+1; split them between targets as you like).
+        const many = casts ? spellShots(spell, level(), state.calc.level) : null;
+        const darts = many && many.count > 1 ? ` (${many.count} ${many.word}s, ${r.damage} each)` : '';
+        roll(darts ? timesRoll(r.damage, many.count) : r.damage, { label: `${spell.name}: ${heal ? 'healing' : 'damage'}${at()}${darts}${dc}${withExtras(r)}` });
       } }, heal ? 'Heal' : 'Dmg'));
     } else if (spell.attack !== 'attack') {
       wrap.append(h('button', { type: 'button', class: 'small cast-spell', title: leveled ? 'Cast it: spends the slot' : 'Cast it', 'aria-label': `Cast ${spell.name}${at_}`, onclick: async (e) => {
