@@ -780,6 +780,8 @@ export function normalizeCombat(c, tokens = []) {
       ...(e.surprised === true && { surprised: true }),
       // Holding its turn back (Delay) until it says it acts; what it readied (the Ready action), until its next turn.
       ...(e.delayed === true && { delayed: true }),
+      // Once-a-turn riders it landed this turn (attack-riders.js markOnce).
+      ...(e.once && typeof e.once.at === 'string' && Array.isArray(e.once.ids) && { once: { at: e.once.at.slice(0, 40), ids: e.once.ids.filter((x) => typeof x === 'string').map((x) => x.slice(0, 40)).slice(0, 20) } }),
       ...(typeof e.ready === 'string' && e.ready.trim() && { ready: e.ready.trim().slice(0, 120) }),
     });
   }
@@ -830,14 +832,14 @@ export function actAfterTurn(combat, id) {
   return { init: Math.round(init * 100) / 100, mod: cur.mod ?? 0 };
 }
 
-export function nextTurnPastSurprise(combat, edition = '2014') {
+export function nextTurnPastSurprise(combat, edition = '2014', out = null) {
   const skipped = [];
-  let at = stepTurn(combat, 1);
+  let at = stepTurn(combat, 1, out);
   if (!at) return null;
   const byId = new Map(combat.entries.map((e) => [e.id, e]));
   for (let i = 0; i < combat.entries.length && edition !== '2024' && at.round === 1 && byId.get(at.turn)?.surprised; i++) {
     skipped.push(at.turn);
-    at = stepTurn({ ...combat, ...at }, 1);
+    at = stepTurn({ ...combat, ...at }, 1, out);
   }
   return { ...at, skipped };
 }
@@ -846,14 +848,24 @@ export function nextTurnPastSurprise(combat, edition = '2014') {
 export function surpriseOver(combat, ids = []) {
   for (const e of combat.entries) if (combat.round > 1 || ids.includes(e.id)) delete e.surprised;
 }
-
 /**
  * The next (dir 1) or previous (dir -1) turn: { round, turn }. Only entries
  * with an initiative take turns, and not one holding its turn back (`delayed`). Going past the last one starts the next
  * round; going back past the first returns to the previous round (never
- * before round 1). Null when nobody has rolled yet.
+ * before round 1). Null when nobody has rolled yet. `out(id)` true: that
+ * entry is passed over (a monster at 0 hit points, dying.js `outOfFight`),
+ * unless everyone is.
  */
-export function stepTurn(combat, dir = 1) {
+export function stepTurn(combat, dir = 1, out = null) {
+  const step = stepOnce(combat, dir);
+  if (!out || !step) return step;
+  const order = combat.entries.filter((e) => e.init != null && !e.delayed);
+  let at = step;
+  for (let i = 0; i < order.length && out(at.turn); i++) at = stepOnce({ ...combat, ...at }, dir);
+  return out(at.turn) ? step : at;
+}
+
+function stepOnce(combat, dir) {
   const order = combat.entries.filter((e) => e.init != null && !e.delayed).map((e) => e.id);
   if (!order.length) return null;
   const i = order.indexOf(combat.turn);

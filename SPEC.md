@@ -64,7 +64,7 @@ DNDApp/
                   transcript.js (transcript parser), citations.js (the [S12 01:23:45] citation format),
                   modules.js (campaign modules: the format, its checker, the rules engine), module-sheet.js (their sheet rules, worked out with
                   the sheet) and module-catalogue.js (the ready-made ones),
-                  sheet.js (character sheet rules), dice.js (dice notation and rolling),
+                  sheet.js (character sheet rules), dice.js (dice notation and rolling), manoeuvres.js (grapple and shove on the map),
                   map.js (map documents: tokens, pins, fog, initiative, templates, snapping and distances) re-exporting map-world.js
                            (places, maps inside maps, journeys, travel times, roads, random encounters), map-sight.js (walls and doors,
                            line of sight, lights, the players' fog mask) and map-height.js (raised areas, stairs, bridges, seeing over
@@ -134,7 +134,7 @@ DNDApp/
         compendium/       index.js (the players' compendium: SRD spells, monsters, items, equipment, conditions, rules),
                           srd-compendium.json (built by scripts/compendium/build.js)
         items/            store.js (the DM's items), find.js (look up: your items, the books, the AI; Find online),
-                          merchants.js (stock, prices, sales, restocking after long rests)
+                          merchants.js (stock, prices, sales, restocking after long rests), stash.js (the party stash)
         recording/        recording sessions from Discord (§6.12): discord-bot.js (the bot: /record, /stop, /norecord,
                           each voice saved separately), recordings.js (data/recordings, transcribing one at a time),
                           ogg.js (Ogg Opus files), audio.js (decoding to 16 kHz), engines.js (speech-to-text: local
@@ -187,7 +187,7 @@ DNDApp/
                               traits.js, attacks.js, class-features.js, wild-shape.js, companions.js, downtime.js, item-actions.js, level-up.js, modules.js (the House rules box), fold.js
                               (options that open when asked)
                   items/      items.js (the DM's Items, shown in the wiki's space), merchants.js (the DM's Merchants and the shop players buy
-                              from), item-card.js (an item's card)
+                              from and sell to), stash.js (the party stash), item-card.js (an item's card)
                   creatures/  creatures.js (the DM's Bestiary tab), creatures/encounter.js (the encounter builder), creatures/stat-block.js (the stat block dialog)
                   dice/       dice.js (tray, rolls) with deluxe.js, physics.js, shapes.js (the Deluxe roller) and effects.js
                   map/        map.js (Map tab: loading, drawing, tokens, selection, panning and zooming) with state.js (shared state),
@@ -332,6 +332,7 @@ Also accepted: `[MM:SS]`, fractional seconds, no brackets, `0:01:30 - Name: text
 | `wiki_chronicle` | derived | How far the AI has read `kb_journal` for the wiki. Schema v19. |
 | `wiki_pages` | source | The DM's wiki pages (JSON: title, aliases, kind, parent, tags, `available`, sections with heading, text, `by`, `available`; version, removed). Schema v18. |
 | `wiki_boards` | source | Boards: the DM's and each player's canvases of cards and arrows (docs/spec/wiki.md, stage 10). Schema v21. |
+| `stashes` | source | The party stash, one per campaign (JSON: coins, inventory lines, the last 100 moves). Made by schema.sql, no new version. |
 | `merchants` | source | Merchants (JSON: name, description, notes, colour, picture, open, `stock`: lines of item, price, qty, restock level; `restock`: every N long rests and the count; the last 50 `sales`, removed). Schema v14. |
 | `modules`, `module_data` | source | Campaign modules (JSON: the module, enabled, order, version, source, paused, removed) and their fields' values (`values: { key: { field: value } }`), library storage (§6.13). Schema v22. |
 | `module_log` | operational | What modules did (event, action, who), for the DM's log. Not archived. Schema v22. |
@@ -387,6 +388,7 @@ data/archive/
     items/<id>/changes.jsonl          append-only: the whole item after each change
     merchants/<id>/<picture>          a merchant's picture, as uploaded
     merchants/<id>/changes.jsonl      append-only: the whole merchant (stock, prices, recent sales) after each change
+    stashes/<id>/changes.jsonl        append-only: the party stash (coins, items, who moved what) after each change
     map_assets/<id>/<picture>         one of the DM's own pictures for the map creator, as uploaded
     map_assets/<id>/changes.jsonl     append-only: the whole asset after each change
     map_stamps/<id>/changes.jsonl     append-only: the whole stamp (one of the DM's own, for the map creator) after each change
@@ -403,7 +405,7 @@ data/archive/
 
 - **Deleting a campaign** removes it and everything derived or mirrored from it from the database (foreign-key cascades), but never touches the archive: the folder gets `deleted.json` and restore skips it. New campaigns never reuse an existing archive folder's slug. Undo by hand: remove the marker, restart, rebuild.
 - A transcript can never be replaced (different bytes for an existing session number → 409).
-- **Restore:** on start-up, accounts, campaigns, members, campaign settings, sessions, speakers, glossary, corrections, notes (with their edits and deletes), character sheets and maps (both replayed from their change lines), character pictures, handouts, the DM's creatures, rests the DM called, items, merchants, the DM's map creator assets and stamps, and private map pins missing from the database are restored from the archive, and notes are re-indexed. Then run a rebuild to regenerate the knowledge base.
+- **Restore:** on start-up, accounts, campaigns, members, campaign settings, sessions, speakers, glossary, corrections, notes (with their edits and deletes), character sheets and maps (both replayed from their change lines), character pictures, handouts, the DM's creatures, rests the DM called, items, merchants, the party stash, the DM's map creator assets and stamps, and private map pins missing from the database are restored from the archive, and notes are re-indexed. Then run a rebuild to regenerate the knowledge base.
 - **Rebuild:** `npm run rebuild -- --campaign <id> --yes` (or `POST /rebuild`) wipes all derived data, re-indexes notes, then replays every session in order, each correction right after the session it was made against. Sheet changes and handouts are read in time order between the sessions (those from before a session's day, before it; the rest at the end). The archivist is non-deterministic, so a rebuild gives an equivalent knowledge base, not an identical one.
 - Bump `PIPELINE_VERSION` (now 23, since the AI proposes wiki changes, 2026-10-21) when prompts, tools or the memory design change.
 
@@ -430,6 +432,8 @@ Per session (job `ingest`):
 3. Chunk and index the transcript. Chunks are visible only to attendees.
 4. **Archivist run** (agent). It gets the roster (user ids, names, characters, transcript names), its guide, pinned records, record counts, open DM questions, the session number/date/attendance, that date's player notes (author + time written), and the full transcript (up to 200k tokens; longer ones are read in parts with `read_transcript`).
 5. Snapshot the run (report, journal, full knowledge base, questions) to the archive.
+
+**Sessions built from notes** (2026-12-01, owner's design in `docs/notes/notes-only-sessions.md`): for a game nobody recorded, any member asks (`POST …/sessions/from-notes {played_on}`; a player only for a day they wrote notes on; the Notes tab's "Send my notes to the archivist", the Sessions tab's "Build from notes"). The session played that day is reused, else a new one is numbered after the last, with an empty checksum and an archived `meta.json` (`sha256: null, source: "notes"`, restored like any session). The ingest skips steps 1 and 3; attendance is the note-takers plus DMs; the archivist's transcript block says the session wasn't recorded and to build it from the notes and map events (two players noting the same event suggests it happened openly). Asking again re-runs it. A transcript uploaded later for that session number fills in its checksum and reads it again. Not built: the "private" note flag (HANDOFF open question 2).
 
 Per DM correction (job `correct`): the archivist gets the correction and its state, and applies it.
 
@@ -563,7 +567,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 
 - Fuller privacy model (DM access to note-derived knowledge; sharing notes; per-character knowledge beyond attendance).
 - Explicit "session in progress" marker instead of date matching.
-- **Sessions built from notes only** (owner, 2026-10-07; designed, not built: `docs/notes/notes-only-sessions.md`). Some groups won't record, so the knowledge base may come from notes alone. Any user, DM or player, submits their notes with a session number ("Submit notes for session N" on the Notes tab; the session is made if it doesn't exist); the archivist builds the session from whatever notes arrive and re-runs when more come; a transcript stays optional and, when there is one, both feed the same run. Attendance: whoever submitted notes, plus the DM. The archivist infers who knows what, as always; a note can be **marked private**, and anything learned only from it stays with its author, enforced in the archivist's tools too (a `known_by` wider than the author is refused on a record whose only source is a private note). Needs a new ingest path with no transcript (no parsing, speaker map or chunking) and a prompt change (`PIPELINE_VERSION`). Ruled out by the owner as overcomplicated: an "End session" button, ticking attendance, offline caching of notes (the page needs the server anyway). Open: §9.
+- **Private notes** for sessions built from notes (owner, 2026-10-07; open question in HANDOFF): a note marked private, with anything learned only from it kept with its author (not the DM), enforced in the archivist's tools. Sessions from notes themselves are built (2026-12-01, §5.1, `docs/notes/notes-only-sessions.md`).
 - **The rest of the DM screen** (on hold, owner 2026-10-07): ideas in `docs/notes/dm-screen-ideas.md` (party panel, monster cards with click-to-roll, encounter builder, quick-reference strip, campaign board, session prep brief, who-knows-what view).
 - Parked or ruled out (details and reasons in HANDOFF "Parked, ruled out and on hold"): 3D renders of maps; a rewrite in C, C++ or C#; a faster model for Ask; ambient sound and weather; premade maps; AI-made pictures.
 - Character sheets: let Q&A read the asker's own sheet ("what's my AC?"); more automation (racial ability bonuses); the AI sheet review still checks 2014 numbers. (Done since: the sheet's numbers follow the campaign's edition, 2026-10-22; feats such as Tough and Observant; background skills.); restore an earlier sheet version from the page (the archive has every version).

@@ -798,6 +798,35 @@ test('sheet: the header: Damage takes temporary hit points first, Heal stops at 
   });
 });
 
+test('sheet: dying: Damage to 0 knocks you unconscious, damage at 0 ticks a failed save, the death save roll is the server\'s and ticks the pips, Stabilise', async () => {
+  await withPage(sheetPage(), async (page, t) => {
+    page.click('[data-tab=sheet]');
+    page.type(byLabel(page, 'Class'), 'Fighter');
+    page.type(byLabel(page, 'Level'), '1');
+    page.type(byLabel(page, 'Constitution score'), '14');
+    const amount = (n) => page.type(byLabel(page, 'Hit points to take or give'), String(n));
+    amount(15);
+    page.click('#sheet .hp-damage');
+    assert.equal(byLabel(page, 'Current hit points').value, '0');
+    assert.deepEqual(page.$$('#sheet .sh-conditions .chip.cond span').map((x) => x.textContent), ['Unconscious', 'Prone']);
+    assert.match(page.text('#sheet .ds-state'), /Dying/);
+    amount(2);
+    page.click('#sheet .hp-damage');
+    assert.equal(byLabel(page, 'Failures 1').checked, true);
+    await saved(page);
+    page.click('#sheet .ds-roll');
+    await page.waitFor(() => byLabel(page, 'Successes 1').checked || byLabel(page, 'Failures 2').checked || byLabel(page, 'Current hit points').value === '1', { what: 'the server to tick a death save' });
+    const { sheet } = await serverSheet(t);
+    assert.ok(sheet.hp.current === 1 || sheet.death_saves.successes === 1 || sheet.death_saves.failures >= 2, JSON.stringify(sheet.death_saves));
+    // Stabilise: three successes, no more rolls.
+    if (sheet.hp.current === 0 && sheet.death_saves.failures < 3) {
+      await page.waitFor(() => !page.el('#sheet .ds-stable').hidden && /Dying/.test(page.text('#sheet .ds-state')) && byLabel(page, 'Failures 1').checked, { what: 'the new pips' });
+      page.click('#sheet .ds-stable');
+      assert.match(page.text('#sheet .ds-state'), /Stable/);
+    }
+  });
+});
+
 test('sheet: uploading the app\'s own file loads it; uploading again asks first; download and print', async () => {
   await withPage(sheetPage(), async (page, t) => {
     page.click('[data-tab=sheet]');
@@ -1074,7 +1103,7 @@ test('campaign settings: the DM ignores weight limits from Settings', async () =
     assert.equal(page.el('#setting-weight').value, 'capacity');
     page.type('#setting-weight', 'ignore');
     await page.waitFor(() => /Saved/.test(page.text('#settings-dialog')), { what: 'the setting to save' });
-    assert.deepEqual(t.store.getSettings(t.campaign.id), { weight: 'ignore', edition: null, level_up: 'player', clock: 480, travel: { time: 'clock', roads: true, terrain: true, vehicles: true, marches: true, encounters: true }, attacks: { on: true, damage: 'auto', show_ac: false }, backgrounds: [], calendar: null, wiki: { lanes: [] }, discord: { guild_id: null, channel_id: null }, next_session: null });
+    assert.deepEqual(t.store.getSettings(t.campaign.id), { weight: 'ignore', edition: null, level_up: 'player', clock: 480, travel: { time: 'clock', roads: true, terrain: true, vehicles: true, marches: true, encounters: true }, attacks: { on: true, damage: 'auto', show_ac: false }, dying: { on: true, massive: true, skip: true }, backgrounds: [], calendar: null, wiki: { lanes: [] }, discord: { guild_id: null, channel_id: null }, next_session: null });
   });
 });
 

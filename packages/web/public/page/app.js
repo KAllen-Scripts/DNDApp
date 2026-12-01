@@ -32,6 +32,7 @@ import { nav as wikiNav } from '../wiki/data.js';
 import { loadCreatures, initCreatureActions } from '../creatures/creatures.js';
 import { loadItems, initItemActions } from '../items/items.js';
 import { loadMerchants, initMerchantActions, merchantsOpened, openShop } from '../items/merchants.js';
+import { loadStash, openStash } from '../items/stash.js';
 import { initPhone, phoneMenu, phoneSheet } from './phone.js';
 import { initBarFit } from './topbar-fit.js';
 import { WINDOW_TAB, SHEET_WINDOW, windowCampaign, besidePanel, placeBeside, setSheetCampaign, initSheetPlace } from './side-panel.js';
@@ -302,6 +303,7 @@ async function enterCampaign(campaign) {
     isDm ? loadCreatures({ campaignId: campaign.id, guarded }) : null,
     isDm ? loadItems({ campaignId: campaign.id, guarded }) : null,
     loadMerchants({ campaignId: campaign.id, guarded, isDm }),
+    loadStash({ campaignId: campaign.id, guarded, isDm }),
   ]);
   // Reloaded in the wiki's space (or a popped-out wiki): back to the page the address names.
   if (spaceInUrl() || WINDOW_TAB === 'wiki') {
@@ -767,7 +769,8 @@ const formatDate = (d) =>
   new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 async function loadNotes() {
-  const notes = await api('GET', `${base()}/notes`);
+  const [notes, sessions] = await Promise.all([api('GET', `${base()}/notes`), api('GET', `${base()}/sessions`).catch(() => [])]);
+  const played = new Set(sessions.map((s) => s.played_on));
   const byDate = new Map();
   for (const n of [...notes].sort((x, y) => y.written_at.localeCompare(x.written_at))) {
     if (!byDate.has(n.session_date)) byDate.set(n.session_date, []);
@@ -782,9 +785,34 @@ async function loadNotes() {
     ...[...byDate].map(([date, list]) => {
       const section = h('section', {}, h('h2', {}, formatDate(date)));
       for (const n of list) section.append(noteCard(n));
+      if (!played.has(date)) section.append(fromNotes(date));
       return section;
     }),
   );
+}
+
+/**
+ * A day with notes but no session (nobody recorded it, or the DM hasn't uploaded it yet): send the notes to
+ * the archivist, who builds the session from everyone's notes and the map events of that day.
+ */
+function fromNotes(date) {
+  const said = h('span', { class: 'muted small', role: 'status' });
+  const button = h('button', {
+    type: 'button',
+    class: 'ghost small notes-build',
+    title: 'For a game nobody recorded. A transcript uploaded later reads the session again.',
+    onclick: async () => {
+      button.disabled = true;
+      try {
+        const res = await guarded(() => api('POST', `${base()}/sessions/from-notes`, { played_on: date }));
+        if (res) said.textContent = ` Session ${res.session.number}: the archivist is reading the notes from that day.`;
+      } catch (err) {
+        said.textContent = ` ${err.message}`;
+        button.disabled = false;
+      }
+    },
+  }, 'Send my notes to the archivist');
+  return h('p', { class: 'notes-from' }, button, said);
 }
 
 /** One of your notes, with Edit and Delete. Editing swaps the text for a box in place. */
@@ -894,6 +922,7 @@ initSessionActions();
 initCreatureActions({ place: placeCreature, placeMany: placeCreatures, enemiesOnMap });
 initItemActions();
 initMerchantActions({ place: placeMerchant });
+for (const id of ['#stash-open', '#stash-open-dm']) $(id)?.addEventListener('click', () => openStash());
 // The DM's lists: Find and New stay in the row on a phone; the rest go in ⋯.
 phoneMenu($('#tab-creatures > .creatures-bar'), { label: 'More: find a creature online', keep: 'input, .primary, .bestiary-switch, [role=status]' });
 phoneMenu($('#tab-items > .creatures-bar'), { label: 'More: look up, find online', keep: 'input, .primary, [role=status]' });

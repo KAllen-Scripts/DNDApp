@@ -60,7 +60,14 @@ export function chunkUtterances(utterances, { targetTokens, overlap }) {
  */
 export function preparedTranscript(store, campaignId, sessionNum) {
   const fix = makeGlossaryFixer(store.getGlossary(campaignId));
-  const { utterances } = parseTranscript(store.readTranscript(campaignId, sessionNum));
+  let raw;
+  try {
+    raw = store.readTranscript(campaignId, sessionNum);
+  } catch (err) {
+    if (err.code === 'ENOENT') return []; // a session built from players' notes has no transcript
+    throw err;
+  }
+  const { utterances } = parseTranscript(raw);
   return applySpeakerMap(utterances, store.getSpeakers(campaignId)).map((u) => ({ ...u, text: fix(u.text) }));
 }
 

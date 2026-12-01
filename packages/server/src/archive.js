@@ -34,6 +34,7 @@
  *     items/<id>/changes.jsonl         the whole item after each change, append-only
  *     merchants/<id>/<picture file>    a merchant's picture, as uploaded
  *     merchants/<id>/changes.jsonl     the whole merchant (stock, prices, sales) after each change, append-only
+ *     stashes/<id>/changes.jsonl       the party stash (coins, items, who moved what) after each change, append-only
  *     map_assets/<id>/<picture file>   one of the DM's own assets for the map creator, as uploaded
  *     map_assets/<id>/changes.jsonl    the whole asset after each change, append-only
  *     rests.jsonl                      short and long rests the DM called, append-only
@@ -73,7 +74,7 @@ const userDir = (id) => {
   return String(Number(id));
 };
 /** The archive folders the DM's items, merchants, and map creator assets and stamps live in. */
-const LIBRARY_FOLDERS = ['items', 'merchants', 'map_assets', 'map_stamps', 'modules', 'module_data'];
+const LIBRARY_FOLDERS = ['items', 'merchants', 'stashes', 'map_assets', 'map_stamps', 'modules', 'module_data'];
 const libraryDir = (folder) => {
   if (!LIBRARY_FOLDERS.includes(folder)) throw new Error(`Bad library folder: ${folder}`);
   return folder;
@@ -176,6 +177,16 @@ export function createArchive(root) {
         uploaded_at: new Date().toISOString(),
       });
       return { checksum, alreadyArchived: false };
+    },
+
+    /**
+     * A session built from players' notes, with no transcript (yet): only its meta.json, sha256 null.
+     * A transcript uploaded later is archived as usual and its meta.json replaces this one.
+     */
+    saveNotesSession(slug, meta) {
+      const dir = sessionDir(slug, meta.number);
+      if (fs.existsSync(path.join(dir, 'transcript.txt')) || fs.existsSync(path.join(dir, 'meta.json'))) return;
+      writeJson(path.join(dir, 'meta.json'), { number: meta.number, title: meta.title ?? null, played_on: meta.played_on, sha256: null, source: 'notes', created_at: new Date().toISOString() });
     },
 
     readTranscript(slug, number) {
@@ -435,6 +446,7 @@ export function createArchive(root) {
           creatures,
           items: lastOfEach('items'),
           merchants: lastOfEach('merchants'),
+          stashes: lastOfEach('stashes'),
           mapAssets: lastOfEach('map_assets'),
           mapStamps: lastOfEach('map_stamps'),
           modules: lastOfEach('modules'),

@@ -92,7 +92,8 @@ const state = {
 // Who sees a roll (the server's visibility values). The DM's "only the DM" is a secret roll.
 const SHARE_NAMES = { party: 'Everyone', dm: 'Only the DM', self: 'Only me' };
 const shareOptions = () => (state.isDm ? { party: 'Everyone', dm: 'Only me (secret)' } : SHARE_NAMES);
-const share = () => (state.settings.share in shareOptions() ? state.settings.share : 'party');
+/** Who sees my rolls (the tray's setting), as the server's visibility; map attacks send it too. */
+export const share = () => (state.settings.share in shareOptions() ? state.settings.share : 'party');
 
 try {
   Object.assign(state.settings, JSON.parse(storage.get(SETTINGS_KEY)) ?? {});

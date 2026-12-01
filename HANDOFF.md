@@ -46,13 +46,13 @@ Where the project stands, what to do next, open questions, decisions and lessons
 5. **Not built yet, if wanted** (by feature; designs in docs/spec/):
    - *Recording:* transcribing during the session; playing a line's audio.
    - *Sheet:* the effects of Metamagic, most invocations and the subclass picks (Pact Boon, Totem animals, infusions: picks with text now; infused items aren't tracked), rows that refill on initiative; feats outside `shared/src/feats.js` (War Caster, Sentinel… are the player's to apply); Luck and Elven Accuracy on Wild Shape forms' attacks; the AI sheet review checks 2014 numbers (its prompt: bump `PIPELINE_VERSION`); re-checking the 2024 PHB subclass rows against the PDF; subclasses and other books' races in the creation help; backgrounds from books not in the folder; Wild Shape's hours and the 2024 form swap; companions ending when their time runs out, Wild Companion spending the use, drag from sheet to map; homebrew weapon names in attacks; pictures for players' own inventory lines and looked-up items; magic item effects beyond the listed ones; Q&A reading the asker's own sheet; the DM seeing or switching a player's other characters.
-   - *Map combat:* Multiattack in one go, cover from heights, once-a-turn limits on extra damage, attacks in the roll log and in the archivist's map events (bump `PIPELINE_VERSION`); Bless's d4 and Shield's AC by themselves (timed effects like Dodge, Shield, Vex and Sap are timed but don't change rolls yet), auras following the caster, rolling on entering an area, a map effect's duration outside a fight (the sheet's own concentration and long spells run out on the clock now); saved custom effects, counting an NPC's slots and uses a day. New on-hit damage goes in `shared/src/attack-riders.js`; feats and features in `feats.js` / `subclass-traits.js`, numbers in `weaponExtras` (attack-extras.js) or `computeSheet`.
+   - *Map combat:* Multiattack in one go, cover from heights; Bless's d4 and Shield's AC by themselves (timed effects like Dodge, Shield, Vex and Sap are timed but don't change rolls yet), auras following the caster, rolling on entering an area, a map effect's duration outside a fight (the sheet's own concentration and long spells run out on the clock now); saved custom effects, counting an NPC's slots and uses a day. New on-hit damage goes in `shared/src/attack-riders.js`; feats and features in `feats.js` / `subclass-traits.js`, numbers in `weaponExtras` (attack-extras.js) or `computeSheet`.
    - *Maps:* raised edges blocking moves except at stairs, cover hints, a Height box on creatures, the measure tool counting height, "last seen" markers, hiding from some players, one-way walls, heights in the explored-places memory; bridges in the creator and too-tall creatures under bridges; one editor for imported pictures too (the creator only edits maps it made); snapping AI walls to dark lines (option 4 in `docs/notes/ai-walls-options.md`); party-shared sight; dim light looking different.
    - *Map creator and art:* sails on generated ships; a premade creature and asset library; asset packs from a folder on the host (part 2 of `docs/notes/picture-assets-research.md`), per-asset heights, a hex grid; ~300 props still drawn in code, trees, the grandfather clock (art picks in `scripts/art/picks.js`, rebuild with `node scripts/art/build.js <downloads> <renders>`, downloads in `D:\Code\map-assets`). Known limit: a small map grown to 60 squares keeps its px a square (8400 px pictures).
    - *The world:* weather, getting lost, a mount's gallop, wagons' cargo, food and water, layers, AI help.
    - *Wiki:* as of an in-game day (needs the clock's history), the old map picture in the past, pictures in players' lore; a players' bestiary.
    - *Pop-out windows:* windows other than the sheet's telling each other about changes.
-   - *Later, planned:* sessions built from notes only ([docs/notes/notes-only-sessions.md](docs/notes/notes-only-sessions.md), SPEC §6.3); a creature library from the books; the rest of the DM screen (on hold).
+   - *Later, planned:* a creature library from the books; the rest of the DM screen (on hold).
 6. **Books folder (owner):** rename `Players Handbook 5th Edition DD.pdf` to `Player's Handbook (2014).pdf`. The 2014 DMG is an EPUB, which isn't read.
 7. **Hosting:** a short player guide; whether the server should start with Windows; whether Claude Code's WebFetch (Find online) can reach home-network addresses; Cloudflare's Browser Cache TTL to "Respect Existing Headers" (it keeps old .js for 4 hours).
 8. **Install workaround (owner's call):** keep typing `npm install --ignore-scripts`, or add `ignore-scripts=true` to a project `.npmrc`.
@@ -184,6 +184,25 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-12-01: Map attacks in the roll log and the archivist's map events (map combat gaps)
+- The dice of attacks, spells, falls and grapples go in the roll log (`rolls.record`, `toRollLog` in routes/attacks.js; the tray's visibility, a hidden attacker's only to the DM), and what they did is in the map events (`attackEvents` in maps/events.js). `PIPELINE_VERSION` 44. Tests: server attacks.test.js, creator-tools.test.js.
+
+### 2026-12-01: Sessions built from notes only
+- From the gaps list (Table and DM): a game nobody recorded becomes a session from the players' notes (Notes tab "Send my notes to the archivist", Sessions tab "Build from notes"; `POST …/sessions/from-notes`). No transcript: ingest skips parsing and chunking, attendance is note-takers plus DMs, the archivist is told to build it from notes and map events. A transcript uploaded later reads it again. `PIPELINE_VERSION` 44. The private-note flag still waits on open question 2.
+- Tests: server test/notes-sessions.test.js, web test/notes-sessions.test.js.
+
+### 2026-12-01: Dying and death saves (gap pick 1)
+- 0 HP now means unconscious + prone, damage at 0 = failed death saves (crit 2), massive damage kills, the server rolls death saves and ticks the pips (POST /sheet/death-save), Stabilise, monsters at 0 skipped in the turn order. One rules file, `shared/src/dying.js`, used by the sheet header, map attacks (with Undo) and the roll. DM switches in settings `dying`. Design: docs/spec/map-combat.md **Dying**. Tests: shared dying.test.js, server attacks/rests, web sheet.
+
+### 2026-12-01: Once-a-turn riders (map combat gaps)
+- Sneak Attack and other `once` riders land once a turn in a fight (`markOnce`/`onceUsed` in attack-riders.js, `once` on fight entries, routes/attacks.js; the picker says "used this turn"). Regression test in server attacks.test.js.
+
+### 2026-12-01: Party stash
+- Gaps list, Items 3: a shared party stash per campaign (coins, items, who moved what). Players put in and take out from their sheet (Inventory → Party stash); the DM adds their items (unidentified as guise) and coins or takes things away (Merchants → Party stash). New table `stashes` (schema.sql, no version bump), archived and restored like merchants; `stash` live event. docs/spec/creatures-items.md. Tests: server and web stash.test.js.
+
+### 2026-12-01: Grapple and shove on the map (map combat gaps)
+- Grapple / Shove (prone or push 5 ft) in the attack picker: 2014 contest, 2024 save, size limit, a card with Undo (`shared/src/manoeuvres.js`, `POST …/manoeuvre` in routes/attacks.js). Tests: shared manoeuvres.test.js, server attacks.test.js, web map-attacks.test.js.
 
 ### 2026-12-01: Sheet gaps 10: subclass and class picks
 - More `combat.choices` groups (`shared/src/attack-extras.js`): Hunter's Defensive Tactics, Multiattack and Superior Hunter's Defense (and Giant Killer), the 2014 Pact Boon, the Totem Warrior's Totem Spirit, Aspect of the Beast and Totemic Attunement, and artificer infusions known (4 to 12 by level). Tests: shared attack-extras, web sheet-picks.
