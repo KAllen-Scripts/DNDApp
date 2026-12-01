@@ -5,7 +5,7 @@
 
 import fs from 'node:fs';
 import { MAX_CLOCK } from '@dndapp/shared/settings.js';
-import { MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_ROOFS, ROOF_MATERIALS, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
+import { WEATHER, MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_ROOFS, ROOF_MATERIALS, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
 import { expireAtDawn, passedDawn } from '@dndapp/shared/companions.js';
 import sharp from 'sharp';
 import { z } from 'zod';
@@ -655,7 +655,7 @@ export function registerMaps(app, r) {
     const a = access(request, { dm: true });
     const { map } = viewableMap(request);
     const body = z
-      .object({ encounters: ENCOUNTERS.nullable().optional(), name: z.string().trim().min(1).max(100).optional(), kind: z.enum(MAP_KINDS).optional(), shown: z.boolean().optional(), shown_to: WHO.optional(), grid: GRID.optional(), scale: SCALE.optional(), variant: z.string().nullable().optional(), wall_height: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), ceiling: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional() })
+      .object({ encounters: ENCOUNTERS.nullable().optional(), name: z.string().trim().min(1).max(100).optional(), kind: z.enum(MAP_KINDS).optional(), shown: z.boolean().optional(), shown_to: WHO.optional(), grid: GRID.optional(), scale: SCALE.optional(), variant: z.string().nullable().optional(), wall_height: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), ceiling: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), weather: z.enum(WEATHER).optional() })
       .parse(request.body ?? {});
     if (body.variant != null && !map.variants.some((v) => v.id === body.variant)) throw new NotFoundError('No such variant');
     checkPlayers(a.cid, body.shown_to);
@@ -674,6 +674,7 @@ export function registerMaps(app, r) {
       // How tall its walls are for flyers, and a ceiling over the whole map (null: open sky).
       if (body.wall_height !== undefined) m.wall_height = body.wall_height;
       if (body.ceiling !== undefined) m.ceiling = body.ceiling;
+      if (body.weather !== undefined) m.weather = body.weather;
     }, { by: request.user.id });
     return maps.view(saved, a);
   });
@@ -960,13 +961,13 @@ export function registerMaps(app, r) {
   });
 
   const POINT = z.number().min(0).max(100_000);
-  const WALL = z.object({ x1: POINT, y1: POINT, x2: POINT, y2: POINT, door: z.boolean().default(false), kind: z.enum(WALL_KINDS).default('wall') });
+  const WALL = z.object({ x1: POINT, y1: POINT, x2: POINT, y2: POINT, door: z.boolean().default(false), kind: z.enum(WALL_KINDS).default('wall'), one_way: z.boolean().default(false) });
   // A curved wall: from (x1, y1) through (mx, my) to (x2, y2). A round one: centre and radius.
   const CURVE = z.object({ x1: POINT, y1: POINT, mx: POINT, my: POINT, x2: POINT, y2: POINT, kind: z.enum(WALL_KINDS).default('wall') });
   const CIRCLE = z.object({ x: POINT, y: POINT, r: z.number().positive().max(100_000), kind: z.enum(WALL_KINDS).default('wall') });
 
   /**
-   * Walls and doors (DM): { add?: {x1, y1, x2, y2, door?, kind?: wall | low}, curve?: {x1, y1, mx, my, x2, y2, kind?}
+   * Walls and doors (DM): { add?: {x1, y1, x2, y2, door?, kind?: wall | low, one_way?}, flip?: id (a one-way wall's blind side swaps), curve?: {x1, y1, mx, my, x2, y2, kind?}
    * (a curved wall through the middle point), circle?: {x, y, r, kind?} (a round wall), remove?: id (with the rest of
    * its curve), toggle?: id (open or close a door), lock?: id (lock or unlock a door), secret?: id (make a door a
    * secret door, or an ordinary one again), reveal?: id (a secret door found, or hidden again and shut), clear?: ai |
@@ -981,6 +982,7 @@ export function registerMaps(app, r) {
       .object({
         add: WALL.optional(), curve: CURVE.optional(), circle: CIRCLE.optional(), remove: z.string().max(20).optional(), toggle: z.string().max(20).optional(),
         lock: z.string().max(20).optional(), secret: z.string().max(20).optional(), reveal: z.string().max(20).optional(), clear: z.enum(['ai', 'all']).optional(),
+        flip: z.string().max(20).optional(),
       })
       .parse(request.body ?? {});
     // A curve or circle, as its pieces.
@@ -993,13 +995,14 @@ export function registerMaps(app, r) {
     }
     const adding = body.add ? 1 : pieces ? pieces.length - 1 : 0;
     if (adding && map.walls.length + adding > MAX_WALLS) throw new BadRequestError(`A map can have at most ${MAX_WALLS} walls.`);
-    for (const id of [body.remove, body.toggle, body.lock, body.secret, body.reveal]) {
+    for (const id of [body.remove, body.toggle, body.lock, body.secret, body.reveal, body.flip]) {
       if (id !== undefined && !map.walls.some((w) => w.id === id)) throw new NotFoundError('No such wall');
     }
     for (const id of [body.toggle, body.lock, body.secret, body.reveal]) {
       if (id && !map.walls.find((w) => w.id === id).door) throw new BadRequestError("That's a wall, not a door.");
     }
     if (body.reveal && !map.walls.find((w) => w.id === body.reveal).secret) throw new BadRequestError("That isn't a secret door.");
+    if (body.flip && !map.walls.find((w) => w.id === body.flip).one_way) throw new BadRequestError("That isn't a one-way wall.");
     const saved = maps.change(a.cid, map.id, (m) => {
       if (body.clear === 'all') m.walls = [];
       if (body.clear === 'ai') m.walls = m.walls.filter((w) => w.source !== 'ai');
@@ -1027,6 +1030,11 @@ export function registerMaps(app, r) {
         const door = m.walls.find((w) => w.id === body.reveal);
         door.revealed = !door.revealed;
         if (!door.revealed) door.open = false;
+      }
+      if (body.flip) {
+        // The other side becomes the blind one: the same wall drawn the other way.
+        const w = m.walls.find((x) => x.id === body.flip);
+        [w.x1, w.y1, w.x2, w.y2] = [w.x2, w.y2, w.x1, w.y1];
       }
       if (body.add) m.walls.push({ ...body.add, id: newTokenId(), open: false, source: 'dm' });
       if (pieces) {
@@ -1120,7 +1128,7 @@ export function registerMaps(app, r) {
     const { map } = viewableMap(request);
     const body = z
       .object({
-        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200) }).optional(),
+        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200), water: z.boolean().optional() }).optional(),
         remove: z.string().max(20).optional(),
         clear: z.enum(['ai', 'all']).optional(),
       })
@@ -1131,7 +1139,7 @@ export function registerMaps(app, r) {
       if (body.clear === 'all') m.terrain = [];
       if (body.clear === 'ai') m.terrain = m.terrain.filter((t) => t.source !== 'ai');
       if (body.remove) m.terrain = m.terrain.filter((t) => t.id !== body.remove);
-      if (body.add) m.terrain.push({ id: newTokenId(), points: body.add.points, source: 'dm' });
+      if (body.add) m.terrain.push({ id: newTokenId(), points: body.add.points, ...(body.add.water && { water: true }), source: 'dm' });
     }, { by: request.user.id, reason: 'terrain' });
     return maps.view(saved, a);
   });
@@ -1148,8 +1156,8 @@ export function registerMaps(app, r) {
     const HEIGHT = z.number().min(-MAX_HEIGHT_FT).max(MAX_HEIGHT_FT);
     const body = z
       .object({
-        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200), height: HEIGHT, bridge: z.boolean().optional() }).optional(),
-        set: z.object({ id: z.string().max(20), height: HEIGHT.optional(), points: z.array(z.tuple([POINT, POINT])).min(3).max(200).optional(), bridge: z.boolean().optional() }).optional(),
+        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200), height: HEIGHT, bridge: z.boolean().optional(), sheer: z.boolean().optional() }).optional(),
+        set: z.object({ id: z.string().max(20), height: HEIGHT.optional(), points: z.array(z.tuple([POINT, POINT])).min(3).max(200).optional(), bridge: z.boolean().optional(), sheer: z.boolean().optional() }).optional(),
         accept: z.string().max(20).optional(),
         remove: z.string().max(20).optional(),
         clear: z.enum(['ai', 'all']).optional(),
@@ -1169,9 +1177,10 @@ export function registerMaps(app, r) {
         if (body.set.height !== undefined) r.height = body.set.height;
         if (body.set.points) r.points = body.set.points;
         if (body.set.bridge !== undefined) r.bridge = body.set.bridge;
+        if (body.set.sheer !== undefined) r.sheer = body.set.sheer;
         own(r);
       }
-      if (body.add) m.raised.push({ id: newTokenId(), points: body.add.points, height: body.add.height, bridge: !!body.add.bridge, source: 'dm' });
+      if (body.add) m.raised.push({ id: newTokenId(), points: body.add.points, height: body.add.height, bridge: !!body.add.bridge, sheer: !!body.add.sheer, source: 'dm' });
     }, { by: request.user.id, reason: 'raised areas' });
     return maps.view(saved, a);
   });

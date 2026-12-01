@@ -35,6 +35,7 @@ import { dropPin, myPins, pinControls, pinMove, pinUp, renderPins, renderPinTool
 import { finishStroke, onSignal, ping, renderSignals } from './signals.js';
 import { placeMeasure, renderMeasureTools, renderRuler, rulerPoint } from './ruler.js';
 import { initViewAs, refreshViewAs, renderViewAs, viewer } from './view-as.js';
+import { renderWeather } from './weather.js';
 
 export const KIND_LABELS = { battle: 'Battle map', dungeon: 'Dungeon', building: 'Building', town: 'Town', region: 'Region', world: 'World', other: 'Map' };
 const MAX_ZOOM = 8;
@@ -290,6 +291,7 @@ export function render() {
   renderGrid();
   renderTerrain();
   renderFog();
+  renderWeather();
   renderWalls();
   renderTemplates();
   renderTokens();
@@ -449,7 +451,7 @@ export function renderTokens() {
       const health = t.hp ? healthOf(t.hp) : t.health;
       const picture = tokenPicture(t);
       const el = h('div', {
-        class: `token token-${t.kind}${picture ? ' has-picture' : ''}${canMove(t) ? ' movable' : ''}${t.user_id === viewer() ? ' mine' : ''}${state.selected === t.id ? ' selected' : ''}${dragging ? ' dragging' : ''}${t.hidden ? ' hidden-token' : ''}${health === 'down' ? ' down' : ''}${state.caught.has(t.id) || state.targeting?.picked?.includes(t.id) ? ' caught' : ''}${state.targeting && state.targeting.attacker !== t.id ? ' targetable' : ''}${map.combat?.turn === t.id ? ' turn' : ''}${isUnder(map, t) ? ' under' : ''}${pins ? ' token-pin' : ''}${t.follows ? ' following' : ''}`,
+        class: `token token-${t.kind}${picture ? ' has-picture' : ''}${canMove(t) ? ' movable' : ''}${t.user_id === viewer() ? ' mine' : ''}${state.selected === t.id ? ' selected' : ''}${dragging ? ' dragging' : ''}${t.hidden ? ' hidden-token' : ''}${!t.hidden && t.hidden_from?.length ? ' hidden-some' : ''}${health === 'down' ? ' down' : ''}${state.caught.has(t.id) || state.targeting?.picked?.includes(t.id) ? ' caught' : ''}${state.targeting && state.targeting.attacker !== t.id ? ' targetable' : ''}${map.combat?.turn === t.id ? ' turn' : ''}${isUnder(map, t) ? ' under' : ''}${pins ? ' token-pin' : ''}${t.follows ? ' following' : ''}`,
         title: [t.name, t.merchant ? 'Merchant: pick to shop' : TOKEN_KIND_NAMES[t.kind], hpText(t), ...t.conditions, ...badgeWords(t), t.journey ? journeyText(t.journey) : ''].filter(Boolean).join(' · '),
         role: 'button',
         tabindex: '0',
@@ -970,7 +972,7 @@ function viewDown(e) {
   if (raisedDown(e)) return;
   // Place: a click puts a place there, a drag an area (map/places.js).
   if (state.wallMode === 'place' && !state.pointers.size && !state.placeDraw) return placeStart(e, toImage(e.clientX, e.clientY));
-  if ((state.wallMode === 'difficult' || state.wallMode === 'raised' || state.wallMode === 'roof') && !state.pointers.size && !state.terrainDraw) {
+  if ((state.wallMode === 'difficult' || state.wallMode === 'water' || state.wallMode === 'raised' || state.wallMode === 'roof') && !state.pointers.size && !state.terrainDraw) {
     const at = toImage(e.clientX, e.clientY);
     state.terrainDraw = { pointer: e.pointerId, a: at, b: at };
     return;
@@ -1107,7 +1109,7 @@ function viewUp(e) {
       const hit = click && (state.current.raised ?? []).findLast((x) => pointInPolygon(d.a.x, d.a.y, x.points));
       if (hit) return selectRaised(hit.id);
       if (click) return selectRaised(null);
-      if (r.w > 0 && r.h > 0) raised({ add: { points, height: raisedHeight(), ...($('#map-raised-new-bridge')?.checked && { bridge: true }) } });
+      if (r.w > 0 && r.h > 0) raised({ add: { points, height: raisedHeight(), ...($('#map-raised-new-bridge')?.checked && { bridge: true }), ...($('#map-raised-new-sheer')?.checked && { sheer: true }) } });
       return;
     }
     if (state.wallMode === 'roof') {
@@ -1119,7 +1121,7 @@ function viewUp(e) {
       if (!click && r.w > 0 && r.h > 0) roofs({ add: { points, height: roofHeight(), material } });
       return;
     }
-    if (r.w > 0 && r.h > 0) terrain({ add: { points } });
+    if (r.w > 0 && r.h > 0) terrain({ add: { points, ...(state.wallMode === 'water' && { water: true }) } });
     return;
   }
   const p = state.pointers.get(e.pointerId);
@@ -1428,6 +1430,14 @@ export function initMapActions() {
     });
   }
   $('#map-settings').addEventListener('click', settingsDialog);
+  $('#map-weather').addEventListener('change', async (e) => {
+    try {
+      const saved = await state.guarded(() => api('PATCH', `${base()}/${state.current.id}`, { weather: e.target.value }));
+      if (saved) onMap(saved);
+    } catch (err) {
+      report(err);
+    }
+  });
   $('#map-variant').addEventListener('change', async (e) => {
     try {
       const saved = await state.guarded(() => api('PATCH', `${base()}/${state.current.id}`, { variant: e.target.value || null }));

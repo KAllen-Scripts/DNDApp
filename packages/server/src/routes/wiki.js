@@ -254,7 +254,7 @@ export function registerWiki(app, r) {
       const then = mapId && wikiAsOf.map(cid, mapId, iso(at), as);
       if (!then) return { layers: null, maps: [], at: iso(at) };
       const layers = atlasLayers(then, wikiAsOf.pages(cid, iso(at), as), { as });
-      const tokens = then.tokens.filter((t) => as == null || !t.hidden).map((t) => ({ id: t.id, name: t.name, kind: t.kind, x: t.x, y: t.y, ...(t.journey?.to_name && { going_to: t.journey.to_name }), ...(as == null && t.hidden && { hidden: true }) }));
+      const tokens = then.tokens.filter((t) => as == null || (!t.hidden && !t.hidden_from?.includes(as))).map((t) => ({ id: t.id, name: t.name, kind: t.kind, x: t.x, y: t.y, ...(t.journey?.to_name && { going_to: t.journey.to_name }), ...(as == null && t.hidden && { hidden: true }) }));
       return { layers: layers && { ...layers, then_tokens: tokens }, as, at: iso(at) };
     }
     // A player: only maps shown to them, and nothing said about any other.

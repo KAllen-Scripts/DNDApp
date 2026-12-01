@@ -12,10 +12,63 @@
  * Plain JS like sheet.js: the server applies a level up (levelUp) and the page shows the choices and a
  * preview of what changes (levelUpChoices, levelUpChanges).
  */
-import { ABILITIES, ABILITY_NAMES, CLASSES, classKey, computeSheet, levelClass, normalizeSheet } from './sheet.js';
+import { ABILITIES, ABILITY_NAMES, CLASSES, SKILLS, classKey, computeSheet, levelClass, normalizeSheet } from './sheet.js';
 import { traitRows } from './class-traits.js';
 import { featureRows } from './class-features.js';
 import { subclassNames } from './subclass-features.js';
+import { CHOICES, choiceGroups } from './attack-extras.js';
+import { classHelp } from './creation-help.js';
+
+/** Skills a class gives expertise in at a class level: { level: how many } (PHB 2014 and 2024). */
+const EXPERTISE = {
+  2014: { rogue: { 1: 2, 6: 2 }, bard: { 3: 2, 10: 2 } },
+  2024: { rogue: { 1: 2, 6: 2 }, bard: { 2: 2, 9: 2 }, ranger: { 2: 1, 9: 2 }, wizard: { 2: 1 } },
+};
+/** How many skills a class gives expertise in at a class level (0 for none). */
+export const expertiseAt = (key, level, edition = '2014') => EXPERTISE[edition === '2024' ? '2024' : '2014'][key]?.[level] ?? 0;
+
+/**
+ * What multiclassing into a class gives (PHB "Multiclassing" table): proficiencies, and skills to choose
+ * ({ choose, from: skill keys }; null when none).
+ */
+export const MULTICLASS_PROFICIENCIES = {
+  artificer: { text: "Light armour, medium armour, shields, thieves' tools, tinker's tools" },
+  barbarian: { text: 'Shields, simple weapons, martial weapons' },
+  bard: { text: 'Light armour, one musical instrument of your choice', skills: 'any' },
+  cleric: { text: 'Light armour, medium armour, shields' },
+  druid: { text: 'Light armour, medium armour, shields (not metal)' },
+  fighter: { text: 'Light armour, medium armour, shields, simple weapons, martial weapons' },
+  monk: { text: 'Simple weapons, shortswords' },
+  paladin: { text: 'Light armour, medium armour, shields, simple weapons, martial weapons' },
+  ranger: { text: 'Light armour, medium armour, shields, simple weapons, martial weapons', skills: 'class' },
+  rogue: { text: "Light armour, thieves' tools", skills: 'class' },
+  sorcerer: { text: '' },
+  warlock: { text: 'Light armour, simple weapons' },
+  wizard: { text: '' },
+};
+
+/** The skill a new class lets you pick when multiclassing into it: { choose: 1, from } or null. */
+export function multiclassSkills(key, edition = '2014') {
+  const m = MULTICLASS_PROFICIENCIES[key];
+  if (!m?.skills) return null;
+  return { choose: 1, from: m.skills === 'any' ? Object.keys(SKILLS) : classHelp(key, edition)?.skills.from ?? Object.keys(SKILLS) };
+}
+
+/**
+ * The picks a level brings that the sheet keeps as choices (combat.choices): a fighting style, invocations
+ * that change damage, Blessed Strikes, Elemental Fury, the Hunter's prey: [{ group, name, count, options }]
+ * for the groups the new level adds (or adds to), counting what the sheet already has picked.
+ */
+export function newChoicePicks(before, after, edition = '2014') {
+  const had = new Map(choiceGroups(before, edition).map((g) => [g.group, g.count]));
+  const picked = (sheet, group) => (sheet.combat?.choices ?? []).filter((id) => CHOICES.find((c) => c.id === id)?.group === group).length;
+  return choiceGroups(after, edition).flatMap((g) => {
+    const wasThere = had.has(g.group);
+    const more = g.count == null ? (wasThere ? 0 : 1) : Math.max(0, g.count - Math.max(had.get(g.group) ?? 0, picked(after, g.group)));
+    if (!more) return [];
+    return [{ group: g.group, name: g.name ?? g.group, count: more, options: (g.options ?? CHOICES.filter((c) => c.group === g.group)).filter((c) => !(after.combat?.choices ?? []).includes(c.id)) }];
+  });
+}
 
 /** Ability scores of 13 needed to multiclass into or out of a class (PHB; "any" of them for the fighter). */
 export const MULTICLASS = {
@@ -68,6 +121,7 @@ export function levelUpChoices(sheet, { edition = '2014' } = {}) {
       needsSubclass: !!key && !String(c.subclass ?? '').trim() && next >= subclassLevel(key, ed),
       subclasses: key ? subclassNames(key, ed) : [],
       asi: !!key && asiLevels(key).includes(next),
+      expertise: key ? expertiseAt(key, next, ed) : 0,
     };
   };
   const has = [...new Set(named.map((c) => classKey(c.name)).filter(Boolean))];
@@ -76,6 +130,7 @@ export function levelUpChoices(sheet, { edition = '2014' } = {}) {
   const others = Object.entries(CLASSES).filter(([key]) => !has.includes(key)).map(([key, c]) => ({
     key, name: c.name, die: c.hitDie, average: average(c.hitDie), needs: needsOf(key),
     needsSubclass: subclassLevel(key, ed) === 1, subclasses: subclassNames(key, ed), asi: false,
+    expertise: expertiseAt(key, 1, ed), proficiencies: MULTICLASS_PROFICIENCIES[key]?.text ?? '', skills: multiclassSkills(key, ed),
   }));
   return { total, can: !why, why, classes: named.map(option), others };
 }
@@ -121,11 +176,25 @@ export function levelUp(input, choice = {}, { edition = '2014', at = new Date().
     if (n) { asi[a] = n; points += n; sheet.abilities[a] = Math.min(30, sheet.abilities[a] + n); }
   }
   if (points > 2) throw new LevelUpError('An Ability Score Improvement adds 2 points in all: +2 to one score, or +1 to two.');
+  // A new class's multiclass proficiencies go in Other proficiencies & languages; its skill pick is ticked.
+  if (choice.new_class != null && key && MULTICLASS_PROFICIENCIES[key]?.text) {
+    const line = `Multiclass ${CLASSES[key].name}: ${MULTICLASS_PROFICIENCIES[key].text}`;
+    sheet.proficiencies_languages = `${sheet.proficiencies_languages.trimEnd()}${sheet.proficiencies_languages.trim() ? '\n' : ''}${line}`.slice(0, 10_000);
+  }
+  const skills = (Array.isArray(choice.skills) ? choice.skills : []).filter((k) => SKILLS[k]);
+  for (const k of skills) if (!sheet.skills[k]) sheet.skills[k] = 'proficient';
+  // Expertise: proficient skills (or ones just picked) doubled.
+  const expertise = (Array.isArray(choice.expertise) ? choice.expertise : []).filter((k) => SKILLS[k]);
+  if (expertise.length > 4) throw new LevelUpError('That’s more skills than a level gives expertise in.');
+  for (const k of expertise) sheet.skills[k] = 'expertise';
+  // Fighting styles and the other picks the sheet keeps (attack-extras.js CHOICES).
+  const picks = (Array.isArray(choice.choices) ? choice.choices : []).filter((id) => CHOICES.some((c) => c.id === id));
+  if (picks.length) sheet.combat = { ...sheet.combat, choices: [...new Set([...(sheet.combat?.choices ?? []), ...picks])].slice(0, 20) };
   const feat = String(choice.feat ?? '').trim().slice(0, 100);
   if (feat) sheet.features = `${sheet.features.trimEnd()}${sheet.features.trim() ? '\n' : ''}Feat: ${feat}`.slice(0, 40_000);
   const hp = choice.hp == null ? null : Math.trunc(Number(choice.hp));
   if (hp != null && !(hp >= 1 && hp <= die)) throw new LevelUpError(`A d${die} rolls 1 to ${die}.`);
-  const entry = { class: levelClass(c.name), level: c.level, die, hp, asi, feat, at };
+  const entry = { class: levelClass(c.name), level: c.level, die, hp, asi, feat, at, ...(expertise.length && { expertise }), ...(picks.length && { choices: picks }), ...(skills.length && { skills }) };
   sheet.level_log = [...sheet.level_log, entry].slice(-40);
   const after = computeSheet(sheet, opts);
   const gained = (after.auto.hp_max ?? 0) - (before.auto.hp_max ?? 0);

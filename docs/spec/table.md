@@ -24,6 +24,16 @@ Owner's request (2026-10-09): "a long rest and short rest feature. And a way to 
 - **Live:** the rest goes out on the campaign live stream (`rest`) to the players in it and the DM. A player's page shows a note and reloads the sheet (with unsaved changes, saving them meets the newer version and the usual conflict question applies); other windows with the sheet follow (BroadcastChannel).
 - **Kept and counted (the hook for other features):** each rest the DM calls is source data, archive first (`rests.jsonl`, one line each: `{ id, kind, at, by, edition, user_ids, skipped }`), mirrored in `rests` (schema v13) and restored. In the server, `rests.events` emits `'rest'` with the rest and its `campaign_id` after the sheets are saved, and `rests.count(cid, { kind: 'long', since })` says how many long rests have been called after a time, so something that happens "every N long rests" (a merchant restocking) can keep the time it last happened and count, or react to the event. Players' own short rests aren't in the log.
 - **Not changed by rests:** NPC and enemy tokens' hit points, item charges (owner, 2026-10-10), and anything the archivist knows. Player character tokens show the sheet's hit points, so they follow (§6.6).
+### Giving loot, coins and XP
+
+Gaps audit pick (2026-11-30): the DM couldn't touch a sheet, so loot meant players typing it in. Defaults picked by Claude:
+
+- **The DM** (Give in the top bar, `web/public/campaign/gifts.js`; `POST /gifts`, `sheets/gifts.js` `dmGive`): coins, XP and items (one of the DM's Items, with its numbers, or a typed name and text) to ticked players. Each gets all of it, or with **split** it's shared out: `shareOut` gives leftovers one each to the first ones (items by count, XP); `splitCoins` splits each coin, changes what's left of it into the next smaller coin (pp→gp→sp→cp, ep→sp) and shares the copper. Nothing is lost.
+- **A player** (the same button; `POST /sheet/give`, `playerGive`): exactly the coins they pick (no change made) and inventory lines with a count, to another player. The lines move whole (charges used, notes), not equipped or attuned, joined to the other's line with the same item or name. Both sheets are saved together, so the same coins can't go twice.
+- **XP** is the sheet's XP text read as a number ("1,200"; words count as 0) plus the gift. Nothing about levels changes (levelling up is §6.4's).
+- **Record:** no new table; each sheet is saved with a reason ("given by the DM: 120 gp, Longsword, 300 XP (the goblin hoard)", "gave Lyra 10 gp", "given by Thorin: …"), archive first, which the archivist reads between sessions like any sheet change.
+- **Live:** `gift` `{from, text, reason}` to the player who got it (a note); their `sheet` event reloads the sheet.
+
 ## 6.10 Campaign settings
 
 Owner (2026-10-09): "the campaign setting should have an option to ignore weight limits."
@@ -48,3 +58,13 @@ Everyone (players and the DM) browses the SRD 5.1 (2014 rules) without asking As
 - **Server** (`compendium/index.js`, `routes/compendium.js`): `GET /campaigns/:cid/compendium?kind=&q=&text=1` searches names (every word), with `text=1` the entries' text too (names first); `GET …/compendium/:kind/:name` gives one entry's Markdown. Loaded on first use.
 - **Page** (`campaign/compendium.js`): ⚙ → **Compendium**: the six parts as tabs with counts, a search box (and "In the text too"), spells grouped by level, the entry beside the list (on a phone, one then the other). Dice in an entry roll.
 - **Not built:** the 2024 SRD, the DM hiding parts (monsters) from players, the DM's own creatures and items in it (they're in the wiki and Bestiary), opening an entry from elsewhere (a condition's name on the sheet).
+
+## The table chat (gaps list, 2026-12-01)
+
+A chat inside the app (Discord covers it for most groups, but whispers to the DM and rolls in a message are handier here).
+
+- **Who sees what** (`server/src/table/chat.js` `canSeeChat`): a message to everyone, everyone in the campaign; a whisper (`to`: one person in the campaign, never yourself), its sender, whoever it's to and the DM (the DM sees every whisper, as in Roll20 and Foundry). Players can whisper to the DM or another player; the DM to anyone. Enforced in `GET …/chat` and on the live stream (`chat` events).
+- **Kept:** source data, archive first (`chat.jsonl`, `{ id, user_id, to, text, sent_at }`), mirrored in `chat_messages`, restored on start-up. Up to 2,000 characters a message; the page loads the last 200.
+- **Archivist:** doesn't get the chat (like dice rolls). An open question for the owner whether it should (whispers would be known only by their sender, reader and the DM).
+- **Page** (`campaign/table-chat.js`): a 💬 **Chat** button in the top bar opens a panel (the dice tray's frame): the messages (yours on the right, whispers dashed, the DM's name in the accent colour), a box (Enter sends, Shift+Enter a new line) and Everyone or "Whisper to …". Messages are Markdown, so `[[1d20+3]]` is an inline roll. With the panel shut, a new message from someone else counts on the button and pops up briefly.
+- **Not built:** editing or deleting a message, sending a roll's result into the chat, a chat beside the map.

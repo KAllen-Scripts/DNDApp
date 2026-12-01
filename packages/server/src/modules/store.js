@@ -446,6 +446,17 @@ export function createModules({ db, archive, store, rolls, off = false, random =
                 out.notes.push({ ...tag, text: `${field.label}${who?.name ? ` (${who.name})` : ''}: ${fmt(changed.values[key][a.field])}` });
                 break;
               }
+              case 'give_item': case 'give_coins': {
+                // Only a player's character (whose sheet it goes on).
+                if (who?.user_id == null || !String(who.key ?? '').startsWith('u:')) { out.problems.push(`${m.module.name}: ${a.kind} only gives to a player's character.`); break; }
+                const what = a.kind === 'give_item' ? `${a.qty > 1 ? `${a.qty} × ` : ''}${a.item}` : null;
+                const total = a.kind === 'give_coins' ? rollAmount(a.amount, random).total : null;
+                if (opts.dry || !modules.give) { out.notes.push({ ...tag, text: `(would give ${who.name} ${what ?? `${total} ${a.coin}`})` }); break; }
+                const done = modules.give(cid, who.user_id, { ...a, total, name: m.module.name }, opts.by ?? null);
+                if (done.problem) out.problems.push(`${m.module.name}: ${done.problem}`);
+                else if (done.text) out.notes.push({ ...tag, text: done.text });
+                break;
+              }
               default:
                 // An attack's advantage, a condition, hit points: the caller does these.
                 out.actions.push({ ...a, ...tag });
