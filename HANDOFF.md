@@ -183,6 +183,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Grapple and shove on the map (map combat gaps)
+- Grapple / Shove (prone or push 5 ft) in the attack picker: 2014 contest, 2024 save, size limit, a card with Undo (`shared/src/manoeuvres.js`, `POST …/manoeuvre` in routes/attacks.js). Tests: shared manoeuvres.test.js, server attacks.test.js, web map-attacks.test.js.
+
 ### 2026-12-01: Sheet gaps 10: subclass and class picks
 - More `combat.choices` groups (`shared/src/attack-extras.js`): Hunter's Defensive Tactics, Multiattack and Superior Hunter's Defense (and Giant Killer), the 2014 Pact Boon, the Totem Warrior's Totem Spirit, Aspect of the Beast and Totemic Attunement, and artificer infusions known (4 to 12 by level). Tests: shared attack-extras, web sheet-picks.
 
