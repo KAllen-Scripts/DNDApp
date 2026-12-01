@@ -25,11 +25,6 @@ async function send(method, path, body) {
   }
 }
 
-/** What happened on the turn (saves again, damage, effects ending), from Next turn's notes. */
-export function turnNotes(notes) {
-  if (notes?.length) status(notes.join('. ') + '.');
-}
-
 /** The effects on one token, as small chips with how long they last (and ✕ for whoever may end them). */
 export function timedChips(map, token) {
   const list = (map.timed ?? []).filter((x) => x.on === token.id);

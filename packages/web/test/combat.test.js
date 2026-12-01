@@ -312,6 +312,33 @@ test('templates: a player places a spell from their sheet, sees who it catches, 
   });
 });
 
+test('surprise: the DM starts a fight with surprise and ticks who is caught; the panel marks them', async () => {
+  await withPage({
+    setup: { llm: mapLLM() },
+    before: async (t) => {
+      const map = await importMap(t, { patch: SHOWN });
+      await addToken(t, map, { kind: 'enemy', name: 'Goblin', x: 52.5, y: 52.5 });
+      await addToken(t, map, { kind: 'enemy', name: 'Wolf', x: 122.5, y: 52.5 });
+      return { map, dana: await addDm(t) };
+    },
+    page: (t, { dana }) => ({ as: dana }),
+  }, async (page, t, { map }) => {
+    await openMapTab(page);
+    page.click('#map-combat-open');
+    page.click(panelButton(page, 'With surprise…'));
+    page.click(dialog(page).querySelector('[aria-label="Goblin is surprised"]'));
+    page.submit(dialog(page).querySelector('form'));
+    await page.waitFor(() => t.maps.get(t.campaign.id, map.id).combat, { what: 'the fight' });
+    const entries = t.maps.get(t.campaign.id, map.id).combat.entries;
+    assert.deepEqual(entries.filter((e) => e.surprised).length, 1);
+    await page.waitFor(() => page.$('#map-combat [aria-label="Goblin is surprised"]'), { what: 'the panel' });
+    assert.equal(page.$('#map-combat [aria-label="Goblin is surprised"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(page.$('#map-combat [aria-label="Wolf is surprised"]').getAttribute('aria-pressed'), 'false');
+    page.click('#map-combat [aria-label="Wolf is surprised"]');
+    await page.waitFor(() => t.maps.get(t.campaign.id, map.id).combat.entries.filter((e) => e.surprised).length === 2, { what: 'the wolf surprised too' });
+  });
+});
+
 test('timed effects in the turn order: Sam Dodges on his turn (it shows under Thorin, until the start of his next turn), sees the DM\'s burning goblin, and ends his Dodge', async () => {
   await withPage({
     setup: { llm: mapLLM() },

@@ -186,3 +186,22 @@ test('the DM draws curved and round walls; erasing one piece erases the whole cu
     await t.cleanup();
   }
 });
+
+test('one-way walls: the DM draws one and turns it round; players get it as one-way so their fog follows it', async () => {
+  const t = await setup();
+  try {
+    const png = await terrain(700, 490, { size: 35 });
+    const map = (await t.request('POST', `/campaigns/${t.campaign.id}/maps`, { body: { filename: 'mirror.png', data: png.toString('base64') } })).json();
+    const base = `/campaigns/${t.campaign.id}/maps/${map.id}`;
+    await t.request('PATCH', base, { body: { shown: true } });
+    const w = (await t.request('PATCH', `${base}/walls`, { body: { add: { x1: 0, y1: 200, x2: 700, y2: 200, one_way: true } } })).json().walls[0];
+    assert.equal(w.one_way, true);
+    assert.deepEqual((await t.request('GET', base, { as: t.sam.token })).json().walls[0], { x1: 0, y1: 200, x2: 700, y2: 200, kind: 'wall', one_way: true });
+    const flipped = (await t.request('PATCH', `${base}/walls`, { body: { flip: w.id } })).json().walls[0];
+    assert.deepEqual([flipped.x1, flipped.x2, flipped.one_way], [700, 0, true]);
+    const plain = (await t.request('PATCH', `${base}/walls`, { body: { add: { x1: 0, y1: 300, x2: 700, y2: 300 } } })).json().walls[1];
+    assert.equal((await t.request('PATCH', `${base}/walls`, { body: { flip: plain.id } })).statusCode, 400);
+  } finally {
+    await t.cleanup();
+  }
+});

@@ -6,7 +6,7 @@ import { api, storage } from '../page/api.js';
 import { base, report, state, status } from './state.js';
 import { roll, rollModeFromEvent } from '../dice/dice.js';
 import { $, h } from '../page/dom.js';
-import { timedChips, timedForm, turnNotes } from './timed.js';
+import { timedChips, timedForm } from './timed.js';
 
 // ---------- initiative (the turn order in a fight) ----------
 
@@ -22,8 +22,7 @@ async function combat(body) {
     } else if (res.rolls.length) {
       status(`Initiative: ${res.rolls.map((r) => `${r.name} ${r.total}`).join(', ')}.`);
     }
-    // The start and end of turns: saves again, damage, effects running out.
-    turnNotes(res.notes);
+    if (res.notes?.length) status(`${res.notes.join('. ')}.`);
   } catch (err) {
     report(err);
   }
@@ -115,6 +114,28 @@ function initMoving(panel) {
   window.addEventListener('dndlook', placeCombat);
 }
 
+/** Start a fight with some caught by surprise: tick who. */
+function surpriseDialog() {
+  const dialog = $('#map-dialog');
+  const map = state.current;
+  const boxes = map.tokens.map((t) => h('label', { class: 'map-check' }, h('input', { type: 'checkbox', value: t.id, 'aria-label': `${t.name} is surprised` }), ` ${t.name}`));
+  dialog.replaceChildren(
+    h('form', { method: 'dialog', class: 'map-dialog-inner', onsubmit: (e) => {
+      e.preventDefault();
+      const surprised = boxes.map((b) => b.querySelector('input')).filter((i) => i.checked).map((i) => i.value);
+      dialog.close();
+      combat({ action: 'start', surprised });
+    } },
+      h('h2', {}, 'Start a fight with surprise'),
+      h('p', { class: 'muted small' }, 'Tick who is caught by surprise. 2014 rules: they get no turn in the first round. 2024 rules: they roll initiative with disadvantage.'),
+      h('div', { class: 'surprise-list' }, ...boxes),
+      h('div', { class: 'map-dialog-actions' }, h('span', { class: 'spacer' }), h('button', { type: 'button', class: 'ghost', onclick: () => dialog.close() }, 'Cancel'), h('button', { class: 'primary' }, 'Start the fight')),
+    ),
+  );
+  dialog.onclose = null;
+  dialog.showModal();
+}
+
 /** Hit points in a few characters: numbers where this viewer gets them, else how hurt it looks. */
 const HURT = { unhurt: 'Unhurt', hurt: 'Hurt', bloodied: 'Bloodied', down: 'Down' };
 function hpShort(t) {
@@ -155,7 +176,8 @@ function drawCombat() {
       h('p', { class: 'muted small' }, state.canEdit
         ? 'No fight on this map. Start one: everyone on the map joins, and NPCs and enemies roll straight away (with their Dexterity from the stat block). Players roll their own.'
         : 'No fight on this map.'),
-      h('footer', {}, state.canEdit ? h('button', { class: 'primary', onclick: () => combat({ action: 'start' }) }, 'Start a fight') : null),
+      h('footer', {}, state.canEdit ? h('button', { class: 'primary', onclick: () => combat({ action: 'start' }) }, 'Start a fight') : null,
+        state.canEdit && map.tokens.length ? h('button', { class: 'ghost', title: 'Some are caught by surprise', onclick: surpriseDialog }, 'With surprise…') : null),
     );
   }
   const byId = new Map(map.tokens.map((t) => [t.id, t]));
@@ -176,6 +198,8 @@ function drawCombat() {
       h('span', { class: 'swatch', style: `background:${t.color}` }),
       h('button', { class: 'who', title: `${t.name}: show on the map`, onclick: () => select(t.id) }, t.name),
       hpShort(t) ? h('span', { class: 'hp muted small', title: 'Hit points' }, hpShort(t)) : null,
+      e.surprised && !(state.canEdit && c.round === 1) ? h('span', { class: 'surprised small', title: 'Surprised: under 2014 rules no turn this round; under 2024, initiative with disadvantage' }, '!') : null,
+      state.canEdit && c.round === 1 ? h('button', { class: `ghost icon-btn surprise-toggle${e.surprised ? ' on' : ''}`, 'aria-pressed': String(!!e.surprised), 'aria-label': `${t.name} is surprised`, title: e.surprised ? 'Surprised (press to take it off)' : 'Mark as surprised', onclick: () => combat({ action: 'surprise', id: t.id, surprised: !e.surprised }) }, '!') : null,
       init,
       mine(t) && (e.init == null || state.canEdit) ? h('button', { class: 'ghost', 'aria-label': `Roll initiative for ${t.name}`, title: 'Roll a d20 plus their initiative', onclick: (ev) => (e.init == null && !state.canEdit && t.kind === 'pc'
         // A player's own character's roll goes through the dice (3D, shared like any roll) and into the fight;

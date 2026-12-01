@@ -24,6 +24,16 @@ Owner's request (2026-10-09): "a long rest and short rest feature. And a way to 
 - **Live:** the rest goes out on the campaign live stream (`rest`) to the players in it and the DM. A player's page shows a note and reloads the sheet (with unsaved changes, saving them meets the newer version and the usual conflict question applies); other windows with the sheet follow (BroadcastChannel).
 - **Kept and counted (the hook for other features):** each rest the DM calls is source data, archive first (`rests.jsonl`, one line each: `{ id, kind, at, by, edition, user_ids, skipped }`), mirrored in `rests` (schema v13) and restored. In the server, `rests.events` emits `'rest'` with the rest and its `campaign_id` after the sheets are saved, and `rests.count(cid, { kind: 'long', since })` says how many long rests have been called after a time, so something that happens "every N long rests" (a merchant restocking) can keep the time it last happened and count, or react to the event. Players' own short rests aren't in the log.
 - **Not changed by rests:** NPC and enemy tokens' hit points, item charges (owner, 2026-10-10), and anything the archivist knows. Player character tokens show the sheet's hit points, so they follow (§6.6).
+### Giving loot, coins and XP
+
+Gaps audit pick (2026-11-30): the DM couldn't touch a sheet, so loot meant players typing it in. Defaults picked by Claude:
+
+- **The DM** (Give in the top bar, `web/public/campaign/gifts.js`; `POST /gifts`, `sheets/gifts.js` `dmGive`): coins, XP and items (one of the DM's Items, with its numbers, or a typed name and text) to ticked players. Each gets all of it, or with **split** it's shared out: `shareOut` gives leftovers one each to the first ones (items by count, XP); `splitCoins` splits each coin, changes what's left of it into the next smaller coin (pp→gp→sp→cp, ep→sp) and shares the copper. Nothing is lost.
+- **A player** (the same button; `POST /sheet/give`, `playerGive`): exactly the coins they pick (no change made) and inventory lines with a count, to another player. The lines move whole (charges used, notes), not equipped or attuned, joined to the other's line with the same item or name. Both sheets are saved together, so the same coins can't go twice.
+- **XP** is the sheet's XP text read as a number ("1,200"; words count as 0) plus the gift. Nothing about levels changes (levelling up is §6.4's).
+- **Record:** no new table; each sheet is saved with a reason ("given by the DM: 120 gp, Longsword, 300 XP (the goblin hoard)", "gave Lyra 10 gp", "given by Thorin: …"), archive first, which the archivist reads between sessions like any sheet change.
+- **Live:** `gift` `{from, text, reason}` to the player who got it (a note); their `sheet` event reloads the sheet.
+
 ## 6.10 Campaign settings
 
 Owner (2026-10-09): "the campaign setting should have an option to ignore weight limits."
@@ -39,3 +49,12 @@ When the group plays next and who's coming. Kept in the campaign's settings as `
 - **The DM** sets or clears it with `PATCH /campaigns/:cid/settings` `{ next_session: { at, where?, note? } | null }`; `at` is an ISO time with an offset (the DM's browser turns its local date and time into one). A different `at` clears the replies; the same time keeps them.
 - **Players** answer with `PUT /campaigns/:cid/next-session/reply` `{ reply: 'yes' | 'maybe' | 'no' | null }` (only their own). `GET /campaigns/:cid/next-session` gives it with the players' names (any member: who's in the party isn't secret).
 - **Page** (`campaign/next-session.js`): a 📅 button in the top bar, always for the DM, for players only while a date is set (and not more than 12 hours past), showing the date and underlined until they answer; its dialog shows when, where, the note and each player's answer, the player's three buttons, and the DM's form. Not built: reminders, repeating dates, and the archivist hearing who came (attendance already comes from the transcript).
+
+## The compendium (gaps list, 2026-12-01)
+
+Everyone (players and the DM) browses the SRD 5.1 (2014 rules) without asking Ask: spells, monsters, magic items, equipment, conditions and rules sections. No AI, no books, the same for everyone, so no privacy filtering beyond being in the campaign.
+
+- **Data:** spells from `server/src/sheets/srd-spells.json` (the sheet's lookup); the rest from `server/src/compendium/srd-compendium.json`, built from 5e-bits/5e-database (MIT; SRD text CC BY 4.0) by `node scripts/compendium/build.js <downloads>`. Each entry is `{ name, line, md }`; monsters' "+4 to hit" and "(2d6 + 2)" and equipment's damage are inline rolls (dice.md).
+- **Server** (`compendium/index.js`, `routes/compendium.js`): `GET /campaigns/:cid/compendium?kind=&q=&text=1` searches names (every word), with `text=1` the entries' text too (names first); `GET …/compendium/:kind/:name` gives one entry's Markdown. Loaded on first use.
+- **Page** (`campaign/compendium.js`): ⚙ → **Compendium**: the six parts as tabs with counts, a search box (and "In the text too"), spells grouped by level, the entry beside the list (on a phone, one then the other). Dice in an entry roll.
+- **Not built:** the 2024 SRD, the DM hiding parts (monsters) from players, the DM's own creatures and items in it (they're in the wiki and Bestiary), opening an entry from elsewhere (a condition's name on the sheet).
