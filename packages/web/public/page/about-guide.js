@@ -156,6 +156,7 @@ export const GUIDE = [
       { name: 'Dice styles', what: 'The theme\'s colour, or one of 23 styles, each with its own trail.', example: 'Dragonfire leaves embers; Frost leaves snow.' },
       { name: 'Nat 20 and nat 1', what: 'A big moment with its own sound. Pick your effect by name or a random one (epic, silly, anime cringe or anything); Try shows it.', example: 'Nat 20: Senpai noticed you. Nat 1: sad trombone.' },
       { name: 'Roller', what: 'Deluxe (glossy, about 1.7 s) or Classic (about 3.5 s), per browser. Animation, effects and sound can each go off.' },
+      { name: 'Map attacks too', what: 'Dice from attacks, spells, falls and grapples on the map join the table\'s recent rolls, shared as Who sees it says.', example: 'Thorin: Longsword vs Goblin: to hit 17.' },
       { name: 'Can\'t be faked', what: 'The server rolls first; the page only shows it. The table\'s recent rolls are listed.' },
     ],
   },
