@@ -23,7 +23,7 @@ export const GUIDE = [
     items: [
       { name: 'Logging in', what: 'The admin makes your account and tells you your name and password. A login lasts 30 days from when you last used it.', example: 'Log in as "Mags", then choose a new password if asked.' },
       { name: 'Campaigns', what: 'Each campaign is separate: its own records, notes, maps and chats. In more than one? Pick after logging in.', example: '⚙ → Switch campaign to go from "Saltreach" to your other game.' },
-      { name: 'The top bar', what: 'Your tabs, then Pop out, Dice and the ⚙ menu (settings, Look, password, log out, this guide).', example: '⚙ → About the app opens this page.' },
+      { name: 'The top bar', what: 'Your tabs, then Pop out, Chat, Dice and the ⚙ menu (settings, Look, password, log out, this guide).', example: '⚙ → About the app opens this page.' },
       { name: 'Next session', what: 'The DM sets when and where the group plays next; it shows in everyone\'s top bar. Say Coming, Maybe or Can\'t make it, and see who else is.', example: '📅 Next: Fri 5 Dec, 19:00 → Coming.' },
       { name: 'Pop out', what: 'Opens the tab you are on in its own window, to keep beside another or on a second screen.', example: 'Pop out the Sheet and keep it next to the Map.' },
       { name: 'On a phone', what: 'The page fills the screen. ☰ (top right) opens the pages and settings; ⋯ on a toolbar opens the tools that didn\'t fit.', example: 'On the map, Fit, Measure, Ping and Draw float along the bottom.' },
@@ -285,6 +285,20 @@ export const GUIDE = [
       { name: 'Journeys', what: 'On a world or region map, Travel… picks where and the pace. Roads are faster than rough ground.', example: '60 miles at a normal pace: 1 day 10 hours.' },
       { name: 'The in-game clock', what: 'Shown everywhere in the campaign\'s calendar. Moving it on lets journeys arrive.', example: '3 Mirtul 1492 DR, 18:30 · Full moon.' },
       { name: 'Random encounters', what: 'The DM gives a map or area a chance and a table; the clock rolls them on the road.', example: '"1d6+2 wolves" → 5 wolves.' },
+    ],
+  },
+  {
+    id: 'table-chat',
+    icon: '💬',
+    title: 'Table chat',
+    who: 'Everyone',
+    intro: 'The 💬 Chat button in the top bar: talk to the table, or whisper to one person.',
+    spec: [],
+    items: [
+      { name: 'To everyone', what: 'Type and press Enter; everyone in the campaign sees it at once.', example: 'Back in 5, grabbing pizza.' },
+      { name: 'Whispers', what: 'Pick "Whisper to…" to send it to one person. The DM sees every whisper.', example: 'Whisper to the DM: I pocket the gem.' },
+      { name: 'New messages', what: 'With the chat shut, the button counts new messages and each pops up briefly.' },
+      { name: 'Rolls in a message', what: 'Dice in double brackets become a roll button.', example: 'Can I try [[1d20+5]]?' },
     ],
   },
   {

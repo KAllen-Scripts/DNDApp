@@ -502,3 +502,15 @@ CREATE TABLE IF NOT EXISTS module_log (
   data         TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS module_log_campaign ON module_log(campaign_id, id);
+
+-- The table chat (table/chat.js): messages to everyone, or a whisper to one person (the DM sees every whisper).
+-- Archived as chat.jsonl and restored. Not given to the archivist.
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id           TEXT PRIMARY KEY,  -- random
+  campaign_id  INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  user_id      INTEGER NOT NULL,
+  to_user_id   INTEGER,           -- null: everyone
+  text         TEXT NOT NULL,
+  sent_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_campaign ON chat_messages(campaign_id, sent_at);
