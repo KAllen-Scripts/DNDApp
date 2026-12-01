@@ -33,6 +33,7 @@ import { nav as wikiNav } from '../wiki/data.js';
 import { loadCreatures, initCreatureActions } from '../creatures/creatures.js';
 import { loadItems, initItemActions } from '../items/items.js';
 import { loadMerchants, initMerchantActions, merchantsOpened, openShop } from '../items/merchants.js';
+import { loadStash, openStash } from '../items/stash.js';
 import { initPhone, phoneMenu, phoneSheet } from './phone.js';
 import { initBarFit } from './topbar-fit.js';
 import { WINDOW_TAB, SHEET_WINDOW, windowCampaign, besidePanel, placeBeside, setSheetCampaign, initSheetPlace } from './side-panel.js';
@@ -304,6 +305,7 @@ async function enterCampaign(campaign) {
     isDm ? loadCreatures({ campaignId: campaign.id, guarded }) : null,
     isDm ? loadItems({ campaignId: campaign.id, guarded }) : null,
     loadMerchants({ campaignId: campaign.id, guarded, isDm }),
+    loadStash({ campaignId: campaign.id, guarded, isDm }),
   ]);
   // Reloaded in the wiki's space (or a popped-out wiki): back to the page the address names.
   if (spaceInUrl() || WINDOW_TAB === 'wiki') {
@@ -896,6 +898,7 @@ initSessionActions();
 initCreatureActions({ place: placeCreature, placeMany: placeCreatures, enemiesOnMap });
 initItemActions();
 initMerchantActions({ place: placeMerchant });
+for (const id of ['#stash-open', '#stash-open-dm']) $(id)?.addEventListener('click', () => openStash());
 // The DM's lists: Find and New stay in the row on a phone; the rest go in ⋯.
 phoneMenu($('#tab-creatures > .creatures-bar'), { label: 'More: find a creature online', keep: 'input, .primary, .bestiary-switch, [role=status]' });
 phoneMenu($('#tab-items > .creatures-bar'), { label: 'More: look up, find online', keep: 'input, .primary, [role=status]' });

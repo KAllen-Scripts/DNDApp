@@ -15,7 +15,7 @@ import { renderPinTool } from './pins.js';
 import { hideRollResult, nextD20Mode, showRolls } from '../dice/dice.js';
 import { $, h } from '../page/dom.js';
 
-const ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
+const ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha', athletics: 'Athletics', acrobatics: 'Acrobatics' };
 const MODES = { normal: 'Normal', advantage: 'Advantage', disadvantage: 'Disadvantage' };
 const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
 const FOOT = { ft: 1, m: 0.3, mi: 1 / 5280, km: 0.0003 };
@@ -101,7 +101,7 @@ export async function pickAction({ attacker = null, target = null }) {
     const riders = (res.riders?.[x.id] ?? []).map((rd) => {
       const box = h('input', { type: 'checkbox', checked: rd.checked, 'data-rider': rd.id });
       const what = rd.hit ? `${rd.hit} to hit, +${rd.dice}` : `+${rd.dice}`;
-      const label = h('label', { class: 'map-check small', title: rd.note }, box, ` ${rd.name} (${what})`);
+      const label = h('label', { class: `map-check small${rd.used ? ' attack-out' : ''}`, title: rd.note }, box, ` ${rd.name} (${what})${rd.used ? ' · used this turn' : ''}`);
       if (!rd.options?.length) return label;
       const pick = h('select', { 'aria-label': `${rd.name}: slot`, class: 'small' }, rd.options.map((o) => new Option(`${o.label}: ${o.dice}`, String(o.value), false, String(o.value) === String(rd.picked))));
       picks[rd.id] = pick;
@@ -170,6 +170,14 @@ export async function pickAction({ attacker = null, target = null }) {
       coverPick ? h('p', { class: 'attack-cover small' }, h('label', {}, `${target.name}: `, coverPick), res.cover.reason ? h('span', { class: 'muted' }, ` (${res.cover.reason})`) : null) : null,
       attacks.length ? h('h3', {}, 'Attacks') : null,
       ...attacks,
+      target ? h('h3', {}, 'Grapple or shove') : null,
+      target ? h('div', { class: 'attack-manoeuvres' },
+        ...[['grapple', false, 'Grapple', 'Grappled on a win (its speed is 0)'], ['shove', false, 'Shove: knock prone', 'Prone on a win'], ['shove', true, 'Shove: push 5 ft', 'Pushed 5 ft away on a win']].map(([kind, push, label, title]) =>
+          h('button', { type: 'button', class: 'ghost', 'data-manoeuvre': `${kind}${push ? '-push' : ''}`, title: `${title}. 2014: Athletics against its Athletics or Acrobatics; 2024: its Str or Dex save.`, onclick: () => {
+            dialog.close();
+            state.lastAttacker = attacker.id;
+            send({ attacker: attacker.id, target: target.id, kind, push }, 'manoeuvre');
+          } }, label))) : null,
       spells.length ? h('h3', {}, 'Spells') : null,
       ...spells,
       !rows.length ? h('p', { class: 'muted' }, attacker.kind === 'pc' ? 'Nothing on the character sheet to use yet: equip a weapon in the Inventory, or add attacks and spells.' : `Its stat block has no attacks the app can read. Fill it in (Stat block) and try again${state.canEdit ? ', or make your own with Something else' : ''}.`) : null,
@@ -466,7 +474,8 @@ function targetLine(e, t) {
     bits.push(`${t.attack.total}${d20}${t.ac != null ? ` vs AC ${t.ac}` : ''}`);
     bits.push(t.crit ? 'critical hit!' : t.hit === true ? 'hit' : t.hit === false ? (t.attack.natural === 1 ? 'natural 1, miss' : 'miss') : 'the DM decides');
   }
-  if (t.save) bits.push(`${ABBR[t.save.ability] ?? ''} ${t.save.check ? 'check' : 'save'} ${t.save.auto_fail ? 'fails (can’t move)' : `${t.save.total} vs DC ${t.save.dc}: ${t.save.success ? (t.save.check ? 'breaks free' : 'saved') : 'failed'}`}`);
+  if (t.save?.contest) bits.push(`${ABBR[t.save.ability] ?? ''} ${t.save.auto_fail ? 'can’t resist' : `${t.save.total} vs ${t.save.dc}: ${t.save.success ? 'resists' : 'loses'}`}`);
+  else if (t.save) bits.push(`${ABBR[t.save.ability] ?? ''} ${t.save.check ? 'check' : 'save'} ${t.save.auto_fail ? 'fails (can’t move)' : `${t.save.total} vs DC ${t.save.dc}: ${t.save.success ? (t.save.check ? 'breaks free' : 'saved') : 'failed'}`}`);
   // What the spell did besides damage: Entangle's restrained, Invisibility's invisible.
   if (t.conditions?.length) bits.push(t.conditions.join(', '));
   else if (t.effect) bits.push('under the spell');
