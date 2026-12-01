@@ -1105,7 +1105,7 @@ function viewUp(e) {
       const hit = click && (state.current.raised ?? []).findLast((x) => pointInPolygon(d.a.x, d.a.y, x.points));
       if (hit) return selectRaised(hit.id);
       if (click) return selectRaised(null);
-      if (r.w > 0 && r.h > 0) raised({ add: { points, height: raisedHeight(), ...($('#map-raised-new-bridge')?.checked && { bridge: true }) } });
+      if (r.w > 0 && r.h > 0) raised({ add: { points, height: raisedHeight(), ...($('#map-raised-new-bridge')?.checked && { bridge: true }), ...($('#map-raised-new-sheer')?.checked && { sheer: true }) } });
       return;
     }
     if (state.wallMode === 'roof') {
