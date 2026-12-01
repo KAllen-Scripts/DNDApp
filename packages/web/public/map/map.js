@@ -16,7 +16,7 @@ import { PICK_KEY, SHOW_GRID_KEY, base, downloadUvtt, report, state, status } fr
 import { canChangeTemplate, placeTemplate, renderTemplates, selectTemplate, templateControls, templateDialog, templateMove, templateUp } from './spell-templates.js';
 import { openShop } from '../items/merchants.js';
 import { openCreator } from './creator/creator.js';
-import { chooseTokenPicture, fillStats, forgetPlayers, importMap, newMapDialog, recordDialog, removeToken, removeTokenPicture, saveCreature, settingsDialog, statsDialog, tokenDialog } from './dm-tools.js';
+import { chooseTokenPicture, undoMapEdit, fillStats, forgetPlayers, importMap, newMapDialog, recordDialog, removeToken, removeTokenPicture, saveCreature, settingsDialog, statsDialog, tokenDialog } from './dm-tools.js';
 import { renderCombat } from './combat.js';
 import { companionDialog, companionRolls, dismissCompanion, myCompanion } from './companions.js';
 import { attackControls, attackLog, customForm, pickTarget, seeAttacks, spellTags, stopTargeting } from './attacks.js';
@@ -1302,6 +1302,11 @@ export function initMapActions() {
   document.addEventListener('keydown', (e) => {
     if ((e.key === ' ' || e.key === 'w' || e.key === 'W') && state.drag && addWaypoint()) e.preventDefault();
     if (e.key === 'Escape' && state.targeting) stopTargeting();
+    // Ctrl+Z (Cmd+Z): the DM's map Undo, when not typing in a box.
+    if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey) && !e.shiftKey && state.canEdit && state.current && !$('#tab-map').hidden && !e.target.closest?.('input, textarea, select, [contenteditable]')) {
+      e.preventDefault();
+      undoMapEdit();
+    }
     if (e.key === 'Escape' && state.curveBend) {
       state.curveBend = null;
       renderWalls();
@@ -1312,6 +1317,7 @@ export function initMapActions() {
   $('#map-place-groups').addEventListener('click', groupsDialog);
   $('#map-bring').addEventListener('click', bringPlayers);
   $('#map-party').addEventListener('click', () => partyDialog().catch(report));
+  $('#map-undo').addEventListener('click', undoMapEdit);
   initViewAs(render);
   $('#map-clock').addEventListener('click', clockDialog);
   $('#map-fit').addEventListener('click', fit);

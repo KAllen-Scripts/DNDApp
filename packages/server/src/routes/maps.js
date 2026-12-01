@@ -35,6 +35,7 @@ export function clockFacts(before, after) {
   };
 }
 import { isUvtt, readUvtt, toUvtt, uvttImage, uvttContents } from '../maps/uvtt.js';
+import { lastUndoable, undoInto } from '../maps/undo.js';
 
 /** A light's radii in the map's unit (lights, and a token's own light). */
 export const RADII = { bright: z.number().min(0).max(10_000), dim: z.number().min(0).max(10_000) };
@@ -898,6 +899,25 @@ export function registerMaps(app, r) {
     }
     const { arrived, id } = moveGroup(a.cid, map, token.id, up.map, up.place, { by: request.user.id, how: 'leave' });
     return { map: maps.view(arrived, a), token: id };
+  });
+
+  /**
+   * Undo (DM): takes back their last change to the map's set-up, or a token they added or removed
+   * (maps/undo.js). Returns { map, undid } (what it took back), or 400 when there's nothing to undo.
+   */
+  app.post('/campaigns/:cid/maps/:mid/undo', async (request) => {
+    const a = access(request, { dm: true });
+    const { map } = viewableMap(request);
+    // A change already put back by hand changes nothing (no change line is written), so the one before it goes instead.
+    const history = maps.history(a.cid, map.id);
+    const skip = new Set();
+    for (;;) {
+      const step = lastUndoable(history, a.userId, skip);
+      if (!step) throw new BadRequestError('Nothing to undo on this map.');
+      const saved = maps.change(a.cid, map.id, (m) => undoInto(m, step), { by: a.userId, reason: `undo ${step.entry.version}` });
+      if (saved.version !== map.version) return { map: maps.view(saved, a), undid: step.label };
+      skip.add(step.entry.version);
+    }
   });
 
   /**
