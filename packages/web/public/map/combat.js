@@ -1,6 +1,7 @@
 /**
  * The turn order panel on the map (initiative): starting and ending a fight, rolling, turns.
  */
+import { outOfFight } from '/shared/dying.js';
 import { onMap, select } from './map.js';
 import { api, storage } from '../page/api.js';
 import { base, report, state, status } from './state.js';
@@ -169,10 +170,12 @@ function drawCombat() {
     } else {
       init = h('span', { class: 'init' }, e.init ?? '–');
     }
-    return h('li', { class: `${c.turn === e.id ? 'current' : ''}${t.hidden ? ' hidden-token' : ''}`, 'data-id': t.id },
+    // A monster or NPC at 0 hit points: down, passed over in the turn order (shared/dying.js).
+    const down = outOfFight(t);
+    return h('li', { class: `${c.turn === e.id ? 'current' : ''}${t.hidden ? ' hidden-token' : ''}${down ? ' out' : ''}`, 'data-id': t.id, ...(down && { title: `${t.name} is down: their turns are skipped` }) },
       h('span', { class: 'swatch', style: `background:${t.color}` }),
       h('button', { class: 'who', title: `${t.name}: show on the map`, onclick: () => select(t.id) }, t.name),
-      hpShort(t) ? h('span', { class: 'hp muted small', title: 'Hit points' }, hpShort(t)) : null,
+      down ? h('span', { class: 'down-tag small' }, 'Down') : hpShort(t) ? h('span', { class: 'hp muted small', title: 'Hit points' }, hpShort(t)) : null,
       init,
       mine(t) && (e.init == null || state.canEdit) ? h('button', { class: 'ghost', 'aria-label': `Roll initiative for ${t.name}`, title: 'Roll a d20 plus their initiative', onclick: (ev) => (e.init == null && !state.canEdit && t.kind === 'pc'
         // A player's own character's roll goes through the dice (3D, shared like any roll) and into the fight;

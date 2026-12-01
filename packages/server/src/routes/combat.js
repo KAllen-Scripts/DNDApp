@@ -3,6 +3,7 @@
  */
 import crypto from 'node:crypto';
 import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, dexModifier, stepTurn } from '@dndapp/shared/map.js';
+import { outOfFight } from '@dndapp/shared/dying.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { endMapSpell, expireMapSpells } from '@dndapp/shared/spell-effects.js';
 import { z } from 'zod';
@@ -117,7 +118,9 @@ export function registerCombat(app, r) {
       } else if (body.action === 'end') {
         m.combat = null;
       } else if (body.action === 'next' || body.action === 'prev') {
-        Object.assign(m.combat, stepTurn(m.combat, body.action === 'next' ? 1 : -1));
+        // Monsters and NPCs at 0 hit points are passed over (the DM can switch that off: settings → dying).
+        const skip = store.getSettings(a.cid).dying.skip ? (id) => outOfFight(m.tokens.find((t) => t.id === id)) : null;
+        Object.assign(m.combat, stepTurn(m.combat, body.action === 'next' ? 1 : -1, skip));
         // A new turn: its token hasn't moved yet.
         if (body.action === 'next') for (const e of m.combat.entries) if (e.id === m.combat.turn) e.moved = 0;
         // Spells whose time is up end (Entangle's minute is 10 rounds), taking their areas and conditions with them.

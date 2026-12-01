@@ -137,7 +137,11 @@ input.num, .sheet .num { text-align: center; }
 .stat > button.roll-name, .ability > button.roll-name { margin-inline: auto; text-align: center; }
 .sheet button.icon-roll { display: grid; place-items: center; width: var(--ctl); height: var(--ctl); padding: 0; color: var(--accent); background: transparent; }
 .sheet button.icon-roll:hover { border-color: var(--accent); }
-.ds-roll { align-self: center; margin-top: 0.4rem; padding: 0.25rem 0.7rem; font-size: 0.8rem; }
+.ds-buttons { display: flex; justify-content: center; gap: 0.4rem; flex-wrap: wrap; }
+.ds-roll, .ds-stable { align-self: center; margin-top: 0.4rem; padding: 0.25rem 0.7rem; font-size: 0.8rem; }
+.ds-state { margin: 0.3rem 0 0; text-align: center; }
+.ds-state:empty { display: none; }
+.ds-state[data-state="dead"] { color: var(--error); font-weight: 600; }
 .sheet button.add-row {
   height: var(--ctl); width: 100%; padding: 0 0.7rem; text-align: left; font-size: 0.85rem;
   color: var(--accent); background: transparent; border: 1px dashed var(--border);

@@ -25,6 +25,8 @@ import { EventEmitter } from 'node:events';
 import { computeSheet, hitDice, longRest, shortRest, spendHitDie, formatBonus } from '@dndapp/shared/sheet.js';
 import { featureRow, healFeature, healWithSlot, restText, setRolled } from '@dndapp/shared/class-features.js';
 import { drinkPotion } from '@dndapp/shared/gear.js';
+import { DEATH_SAVE_WORDS, conditionsAtHp, dyingState, rollDeathSave } from '@dndapp/shared/dying.js';
+import { withD20Rule } from '@dndapp/shared/feats.js';
 import { castWithSlot } from '@dndapp/shared/spell-slots.js';
 import { BadRequestError } from '../store.js';
 import { createEditions } from './editions.js';
@@ -98,6 +100,37 @@ export function createRests({ db, archive, store, sheets, rolls, books = null, c
       const { sheet, healed } = spendHitDie(current.sheet, die, rolled.total);
       const saved = sheets.save(cid, userId, sheet, { reason: `spent a d${die} hit die (rolled ${rolled.total}, regained ${healed} hit points)` });
       return { ...rolled, healed, ...saved };
+    },
+
+    /**
+     * Roll a death save for a player at 0 hit points (shared/dying.js): the server rolls the d20 (with the
+     * sheet's d20 rules, advantage or disadvantage as asked), ticks the pips and saves the sheet. A natural
+     * 20 brings them back up with 1 hit point (unconscious comes off); three successes: stable; three
+     * failures: dead. With the campaign's dying rules switched off it only rolls.
+     * @returns what POST /roll returns, plus { death_save: { result, words }, sheet, version, updated_at }
+     */
+    deathSave(cid, userId, { mode = 'normal', visibility = 'party' } = {}) {
+      const current = sheets.get(cid, userId);
+      const settings = store.getSettings(cid);
+      const calc = computeSheet(current.sheet, settings);
+      const max = calc.values.hp_max ?? null;
+      const hp = current.sheet.hp.current ?? max;
+      const state = dyingState(hp, current.sheet.death_saves);
+      if (state === 'up') throw new BadRequestError("You're not at 0 hit points: no death save to roll.");
+      if (state === 'dead') throw new BadRequestError('Three failed death saves: your character is dead. Healing won’t help now; only magic that brings back the dead.');
+      if (state === 'stable') throw new BadRequestError('You’re stable: no more death saves. You wake with 1 hit point after 1d4 hours, or when healed.');
+      const rolled = rolls.roll(cid, userId, { notation: withD20Rule('1d20', calc.d20), mode, label: 'Death save', visibility });
+      if (!settings.dying.on) return { ...rolled, death_save: null };
+      const res = rollDeathSave(current.sheet.death_saves, rolled.natural, rolled.total);
+      const sheet = structuredClone(current.sheet);
+      sheet.death_saves = res.death_saves;
+      if (res.regain) {
+        sheet.hp.current = Math.max(0, hp ?? 0) + res.regain;
+        sheet.conditions = conditionsAtHp(sheet.conditions, 0, sheet.hp.current);
+      }
+      const words = DEATH_SAVE_WORDS[res.result];
+      const saved = sheets.save(cid, userId, sheet, { reason: `rolled a death save: ${rolled.total}, ${words}` });
+      return { ...rolled, death_save: { result: res.result, words }, ...saved };
     },
 
     /**
