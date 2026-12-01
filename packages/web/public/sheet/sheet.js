@@ -47,6 +47,8 @@ import { actionSpells, spells } from './spells.js';
 import { applyMode, sheetHeader, sheetMode } from './header.js';
 import { spendBox } from './spend.js';
 import { houseRulesBox } from './modules.js';
+import { toolsBox } from './tools.js';
+import { showHistory } from './history.js';
 
 export const state = {
   campaignId: null,
@@ -1037,7 +1039,8 @@ const TRAITS = { personality: 'Personality traits', ideals: 'Ideals', bonds: 'Bo
 const traits = () => h('div', { class: 'traits' }, Object.entries(TRAITS).map(([k, title]) => text(k, title, 3)));
 // Features & traits: what the class and race give (sheet/traits.js) above the player's own text (shown formatted, page/markdown.js).
 const features = () => box('Features & traits', '', traitsList({ state, changed, render }), markdownField('features', { label: 'Features & traits', rows: 12 }));
-const proficiencies = () => text('proficiencies_languages', 'Other proficiencies & languages', 5);
+// Tools (each rolls a check), languages, and the free text for the rest (sheet/tools.js).
+const proficiencies = () => toolsBox({ state, changed, field, rollButton });
 
 export function details() {
   return h('div', { class: 'sh-details' },
@@ -1491,6 +1494,8 @@ export function initSheetActions() {
   });
 
   $('#sheet-print').addEventListener('click', () => window.print());
+
+  $('#sheet-history').addEventListener('click', () => showHistory({ state, base, flush, status, adopt: (res) => { useSheet(res.sheet, res.version, res.number); announce(); } }));
 
   $('#sheet-review').addEventListener('click', reviewSheet);
 

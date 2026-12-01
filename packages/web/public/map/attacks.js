@@ -383,7 +383,7 @@ async function send(body, path = 'attack') {
   }
   if (!res) return;
   if (res.attack) seen(map.id).add(res.attack.id);
-  onMap(res.map);
+  if (res.map) onMap(res.map);
   if (res.ended) status(`${res.ended} has ended.`);
   // The dice: to hit and damage; for an area, the damage (the saves are on the card).
   const rolls = res.rolls.filter((r) => !/: (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) save$/.test(r.label)).slice(0, 4);
@@ -529,6 +529,14 @@ function spellTime(sp) {
   if (!sp.ends || !c) return '';
   const n = Math.max(0, sp.ends.round - c.round);
   return n ? `${n} round${n === 1 ? '' : 's'} left` : 'ends this round';
+}
+
+/** A token falls to the ground: 1d6 for every 10 ft (the server rolls), prone if it's hurt; a card shows it. */
+export async function fallToken(token) {
+  const feet = Math.round((token.elevation ?? 0) * 10) / 10;
+  if (feet <= 0 || !confirm(`${token.name} falls ${feet} ft to the ground${feet >= 10 ? `, taking ${Math.min(20, Math.floor(feet / 10))}d6 bludgeoning damage and landing prone` : ' (too short a fall to hurt)'}?`)) return;
+  await send({}, `tokens/${token.id}/fall`);
+  if (feet < 10) status(`${token.name} dropped ${feet} ft to the ground.`);
 }
 
 /** Act on a spell in play: end it, roll it again for who's in its area, or roll for one under it to break free. */

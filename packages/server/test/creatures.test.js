@@ -495,3 +495,20 @@ test("Ask: the DM's saved creatures come first when the DM asks about one; playe
     await t.cleanup();
   }
 });
+
+test('encounter builder: the DM gets the party with their characters\' levels and the edition; players do not', async () => {
+  const { emptySheet } = await import('@dndapp/shared/sheet.js');
+  const t = await setup();
+  try {
+    const cid = t.campaign.id;
+    t.sheets.save(cid, t.sam.id, { ...emptySheet(), name: 'Thorin', classes: [{ name: 'Fighter', subclass: '', level: 3 }, { name: 'Rogue', subclass: '', level: 2 }] });
+    const res = (await t.request('GET', `/campaigns/${cid}/encounter/party`)).json();
+    assert.ok(['2014', '2024'].includes(res.edition));
+    const sam = res.party.find((p) => p.user_id === t.sam.id);
+    assert.deepEqual([sam.character, sam.level], ['Thorin', 5]);
+    assert.equal(res.party.find((p) => p.user_id === t.alex.id).level, null, 'no sheet yet');
+    assert.equal((await t.request('GET', `/campaigns/${cid}/encounter/party`, { as: t.sam.token })).statusCode, 403);
+  } finally {
+    await t.cleanup();
+  }
+});

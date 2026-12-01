@@ -192,6 +192,28 @@ export function registerCharacters(app, r) {
     }
   });
 
+  /**
+   * Your active character's earlier versions (from the archive, newest first; runs of autosaves grouped):
+   * { versions: [{ version, saved_at, by, reason, name, summary }] }.
+   */
+  app.get('/campaigns/:cid/sheet/history', async (request) => {
+    const { cid } = sheetOwner(request);
+    return { versions: sheets.history(cid, request.user.id) };
+  });
+
+  /**
+   * Put an earlier version back: { version, current } (current: the version the page has, so nothing
+   * saved elsewhere is lost unseen). Saved as a new version ("restored version N"), so it can be undone the
+   * same way. Levels the DM has granted stay as they are now. Returns what PUT /sheet returns.
+   */
+  app.post('/campaigns/:cid/sheet/restore', async (request) => {
+    const { cid } = sheetOwner(request);
+    const { version, current } = z.object({ version: z.number().int().min(1), current: z.number().int().min(0).optional() }).parse(request.body);
+    const old = sheets.atVersion(cid, request.user.id, version);
+    if (!old) throw new NotFoundError('There is no such version of this sheet.');
+    return sheets.save(cid, request.user.id, old, { baseVersion: current, reason: `restored version ${version}` });
+  });
+
   /** The sheet as a file to keep or upload again later. */
   app.get('/campaigns/:cid/sheet/download', async (request, reply) => {
     const { sheet, version, updated_at } = sheets.get(sheetOwner(request).cid, request.user.id);

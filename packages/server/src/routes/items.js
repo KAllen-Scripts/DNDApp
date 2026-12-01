@@ -3,14 +3,15 @@
  * Made by hand, looked up (the DM's own, then the books, then the AI), or found online by the AI.
  */
 import { z } from 'zod';
-import { NotFoundError } from '../store.js';
-import { ITEM_KINDS, RARITIES, MAX_ITEM_TEXT, MAX_ITEM_NOTES } from '../items/store.js';
+import { BadRequestError, NotFoundError } from '../store.js';
+import { ITEM_KINDS, RARITIES, MAX_ITEM_TEXT, MAX_ITEM_NOTES, identified } from '../items/store.js';
+import { classKey } from '@dndapp/shared/sheet.js';
 import { MAX_PICTURE_BYTES } from '../images.js';
 import { AuthError } from '../auth.js';
 import { pictureKey } from '../library.js';
 
 export function registerItems(app, r) {
-  const { access, itemFinder, items, mapAiAllowed, sheets, tokenArt } = r;
+  const { access, editions, itemFinder, items, mapAiAllowed, sheets, tokenArt } = r;
 
   const ITEM = z.object({
     name: z.string().trim().min(1).max(80),
@@ -25,6 +26,9 @@ export function registerItems(app, r) {
     stats: z.object({}).passthrough().nullable(),
     // What it lets its owner do (shared/item-actions.js); null to read it from its name and description.
     actions: z.array(z.object({}).passthrough()).max(8).nullable(),
+    // Players get it unidentified, seeing `guise` ("Unknown ring"; empty: worked out from its name).
+    unidentified: z.boolean(),
+    guise: z.string().max(80),
   });
   const PICTURE_UPLOAD = z.object({ filename: z.string().max(200).default(''), data: z.string().min(1) });
   const pictureBody = { bodyLimit: Math.ceil(MAX_PICTURE_BYTES * 1.4) + 64 * 1024 };
@@ -184,5 +188,34 @@ export function registerItems(app, r) {
     const x = items.get(a.cid, request.params.iid, { removed: true });
     if (!x.art) throw new NotFoundError('No picture');
     return reply.type('image/webp').header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=31536000, immutable').send(await tokenArt.square(items.picturePath(a.cid, x)));
+  });
+
+  /**
+   * Identify a line of your inventory (players): { id (the line), how? ('spell' | 'rest' | 'attune') }.
+   * One got unidentified from the DM's items becomes the item as it is (name, description, rarity, magic,
+   * effects, charges, actions), keeping its count and what's equipped or attuned; attuning to one marks it
+   * attuned too. Saved as a sheet version ("identified Unknown ring: Ring of Protection"). Returns
+   * { sheet, version, updated_at, name, was }.
+   */
+  app.post('/campaigns/:cid/sheet/gear/identify', async (request) => {
+    const a = access(request);
+    if (a.membership?.role !== 'player') throw new AuthError('Only players identify items on their own sheet', 403);
+    const { id, how } = z.object({ id: z.string().min(1).max(64), how: z.enum(['spell', 'rest', 'attune']).default('spell') }).parse(request.body ?? {});
+    const current = sheets.get(a.cid, request.user.id);
+    const line = (current.sheet.inventory ?? []).find((g) => g.id === id);
+    if (!line) throw new NotFoundError("That item isn't in your inventory any more.");
+    if (!line.unidentified) throw new BadRequestError(`You already know what ${line.name} is.`);
+    let x = null;
+    try {
+      x = line.item_id ? items.get(a.cid, line.item_id, { removed: true }) : null;
+    } catch { /* the DM's item is gone: it stays a mystery */ }
+    if (!x) throw new BadRequestError(`Nobody knows what ${line.name} is any more. Ask the DM.`);
+    const edition = await editions.of(a.cid);
+    const opts = { classKey: classKey(current.sheet.classes?.find((c) => c.name.trim())?.name), edition };
+    const whole = identified({ ...line, attuned: how === 'attune' ? true : line.attuned }, x, opts);
+    const inventory = current.sheet.inventory.map((g) => (g.id === id ? whole : g));
+    const ways = { spell: 'with Identify', rest: 'over a short rest', attune: 'by attuning to it' };
+    const saved = sheets.save(a.cid, request.user.id, { ...current.sheet, inventory }, { by: request.user.id, reason: `identified ${line.name} ${ways[how]}: ${x.name}` });
+    return { sheet: saved.sheet, version: saved.version, updated_at: saved.updated_at, number: saved.number, name: x.name, was: line.name };
   });
 }
