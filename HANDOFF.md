@@ -186,6 +186,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Initiative extras: group, delay, ready (map combat gaps)
+- Group identical creatures (one roll per kind), Delay / Act, Ready… in the turn order (`initiativeGroup`, `actAfterTurn`, `stepTurn` skipping `delayed` in shared map.js; `rollNpcs` in maps/fight.js; routes/combat.js; map/combat.js). Tests: server and web combat.test.js.
+
 ### 2026-12-01: Fights: what's left this turn, cover, darts and beams, ammunition
 - Gaps audit pick 7-10. Fight entries keep `used` (action, bonus, reaction): `combat { action: 'use' }`, given back as the token's turn starts, ticked by map attacks (reaction off-turn); shown on the turn order's current row and the token bar with feet left (`turnStrip`, map/combat.js).
 - Cover (`shared/cover.js`, DMG corner lines; walls and creatures): +2 / +5 to AC and Dex saves, total can't be hit; shown and changeable in the attack picker.
@@ -198,6 +201,7 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 
 ### 2026-12-01: Start and end of turn (gap 4)
 Next turn now works the end of the last turn and the start of the new one: saves again (Hold Person, Hideous Laughter… read from the spell text, `spellTurns`), ongoing damage (Phantasmal Killer, burning, Acid Arrow's second hit), and **timed effects** (`timed` on the map: Dodge, Shield, Vex, Sap, Slow, Stunning Strike, your own) ending at the start or end of the right turn; Vex/Sap/Slow added by an attack's mastery. Turn order shows them with ✕ and a **+ Effect until a turn** form. Design: docs/spec/map-combat.md "Start and end of turn". Code: shared/turn-effects.js, routes/turns.js, web map/timed.js. Tests: server turns.test.js, shared turn-effects.test.js, web combat.test.js.
+
 ### 2026-12-01: Weather, water and light spilling past walls
 - Gaps list, Maps (DM tools) 6: Fog & sight's **Weather** (`map.weather`: rain, snow, mist), Edit map's **Water** (terrain with `water`, ripples), and at night a faint unclipped lift round each light (`map/weather.js`, lighting.js). Looks only. Tests: server walls.test.js "weather", web map-weather.test.js. Needs a look on Kenny's phone (docs/vscode-checks.md).
 

@@ -182,6 +182,7 @@ export const GUIDE = [
     spec: ['map-combat.md'],
     items: [
       { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is.' },
+      { name: 'Group, delay and ready', what: 'Group identical creatures shares one roll. On your turn, Delay waits (Act to jump back in) and Ready… notes your trigger.', example: 'Delay until the goblins move, then press Act.' },
       { name: 'Start and end of turn', what: 'Saves again, ongoing damage and "until your next turn" effects happen on the right turn. + Effect puts one on.', example: 'Held Thorin saves at the end of his turn; Dodge ends as his next turn starts.' },
       { name: 'Surprise', what: 'With surprise… starts a fight with some caught off guard: no first turn (2014) or initiative at disadvantage (2024).', example: 'Tick the sleeping goblins; their turns are passed over in round 1.' },
       { name: 'Attacks', what: 'Pick an enemy and attack, or cast an area spell. The server rolls, applies damage and saves, and shows a card.', example: 'Longsword vs the bandit: 17 hits, 9 slashing.' },
