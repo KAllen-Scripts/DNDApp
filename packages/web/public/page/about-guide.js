@@ -278,6 +278,19 @@ export const GUIDE = [
     ],
   },
   {
+    id: 'compendium',
+    icon: '📖',
+    title: 'Compendium',
+    who: 'Everyone',
+    intro: '⚙ → Compendium: the free rules (SRD 5.1) to look things up without asking.',
+    spec: [],
+    items: [
+      { name: 'Six parts', what: 'Spells, monsters, magic items, equipment, conditions and rules, each with a count.' },
+      { name: 'Search', what: 'Type part of a name; tick "In the text too" to look inside entries.', example: '"fire" finds Fireball and Fire Bolt.' },
+      { name: 'Dice roll', what: 'A monster\'s to-hit and damage, a weapon\'s damage: click to roll.', example: 'Goblin → Scimitar +4 to hit.' },
+    ],
+  },
+  {
     id: 'handouts',
     icon: '✉',
     title: 'Handouts',
