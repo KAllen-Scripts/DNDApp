@@ -545,3 +545,38 @@ test('Magic Missile: its darts shared between targets, each rolled on its own; o
     await t.cleanup();
   }
 });
+
+test('grapple and shove from the map: 2014 Athletics contest, a card, Undo, a push, the size limit and reach', async () => {
+  const { t, dice, base, add, sheet } = await table();
+  try {
+    await sheet(t.sam, { classes: [{ name: 'Fighter', subclass: '', level: 1 }], abilities: { str: 16, dex: 10, con: 12, int: 10, wis: 10, cha: 10 }, skills: { athletics: 'proficient' } });
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5, stats: { text: GOBLIN } });
+    const giant = await add({ kind: 'enemy', name: 'Giant', size: 3, x: 52.5, y: 122.5 });
+    const far = await add({ kind: 'enemy', name: 'Archer', x: 297.5, y: 52.5 });
+    const go = (body, as = t.sam.token) => t.request('POST', `${base}/manoeuvre`, { body, as });
+
+    // Thorin's Athletics +5 (Str +3, proficient): 12 + 5 = 17 beats the goblin's Acrobatics (Dex +2) 10 + 2 = 12.
+    dice.next(12, 10);
+    let res = await go({ attacker: thorin.id, target: goblin.id, kind: 'grapple' });
+    assert.equal(res.statusCode, 200, res.body);
+    let card = res.json().attack;
+    assert.match(card.action.name, /^Grapple · Athletics 17$/);
+    assert.deepEqual([card.targets[0].save.ability, card.targets[0].save.total, card.targets[0].save.success], ['acrobatics', 12, false]);
+    assert.ok(t.maps.get(t.campaign.id, (await t.request('GET', base)).json().id).tokens.find((x) => x.id === goblin.id).conditions.includes('grappled'));
+    // Undo takes it off.
+    await t.request('POST', `${base}/attacks/${card.id}`, { body: { do: 'undo' } });
+    assert.ok(!(await t.request('GET', base)).json().tokens.find((x) => x.id === goblin.id).conditions.includes('grappled'));
+
+    // Shove to push: the goblin goes 5 ft (one square) further away.
+    dice.next(15, 2);
+    res = await go({ attacker: thorin.id, target: goblin.id, kind: 'shove', push: true });
+    assert.equal(res.json().map.tokens.find((x) => x.id === goblin.id).x, 122.5);
+
+    // Too big, too far.
+    assert.match((await go({ attacker: thorin.id, target: giant.id, kind: 'grapple' })).json().error, /too big/);
+    assert.match((await go({ attacker: thorin.id, target: far.id, kind: 'shove' })).json().error, /too far/);
+  } finally {
+    await t.cleanup();
+  }
+});

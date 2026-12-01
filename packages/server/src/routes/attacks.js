@@ -8,7 +8,8 @@
  */
 import { z } from 'zod';
 import { ROLL_MODES, parseRoll, rollDice } from '@dndapp/shared/dice.js';
-import { PLAYER_KINDS, fallDamage, ownToken, tokensInTemplate } from '@dndapp/shared/map.js';
+import { PLAYER_KINDS, fallDamage, ownToken, snapToken, squarePx, tokensInTemplate } from '@dndapp/shared/map.js';
+import { MANOEUVRES, creatureGrapple, pushedTo, resolveManoeuvre, sheetGrapple } from '@dndapp/shared/manoeuvres.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { conditionsAtHp, damageCharacter } from '@dndapp/shared/dying.js';
 import { spendForAttack } from '@dndapp/shared/attack-extras.js';
@@ -701,6 +702,69 @@ export function registerAttacks(app, r) {
       if (t) t.elevation = 0;
     }, { by: a.userId, reason: `${token.name} fell ${feet} ft` });
     return { ...out, map: maps.view(after, a), feet };
+  });
+
+  /**
+   * Grapple or shove (shared/manoeuvres.js): { attacker, target, kind: grapple | shove, push? }. A player with their
+   * own token, at a creature they can see within 5 ft (the DM: any, anywhere). 2014: Athletics against the target's
+   * better of Athletics or Acrobatics; 2024: the target's better of a Strength or Dexterity save against DC 8 + Str
+   * + proficiency. A win gives Grappled, or Prone, or pushes the target 5 ft away. It goes in the Attack log as a
+   * card (Undo takes the condition off) and, in a fight, uses the attacker's action on their turn. Returns
+   * { map, attack, rolls }.
+   */
+  app.post('/campaigns/:cid/maps/:mid/manoeuvre', async (request) => {
+    const a = access(request);
+    mustBeOn(a.cid);
+    const { map, view } = viewableMap(request);
+    const dm = a.role === 'dm';
+    const body = z.object({ attacker: z.string().max(20), target: z.string().max(20), kind: z.enum(Object.keys(MANOEUVRES)), push: z.boolean().default(false) }).parse(request.body ?? {});
+    const attacker = actorOf(request, a, map, view, body.attacker);
+    const seen = (dm ? map.tokens : view.tokens).find((t) => t.id === body.target);
+    if (!seen || seen.id === attacker.id) throw new NotFoundError('No such target');
+    const target = map.tokens.find((t) => t.id === seen.id);
+    if (!dm && tokenGap(map, attacker, target) > 5) throw new BadRequestError(`${target.name} is too far away: you have to be next to them.`);
+    const edition = await editions.of(a.cid);
+    const numbers = (t) => {
+      const s = sheetOf(a.cid, t, edition);
+      return { name: t.name, size: t.size, conditions: t.conditions, ...(s ? sheetGrapple(s.calc.values) : creatureGrapple(t.stats)) };
+    };
+    const defenses = defensesOf(a.cid, target, edition);
+    const res = resolveManoeuvre({ kind: body.kind, push: body.push, edition: edition === '2024' ? '2024' : '2014', attacker: numbers(attacker), target: { ...numbers(target), saves: defenses.saves, sheetSave: defenses.sheetSave }, random });
+    if (!res.ok) throw new BadRequestError(res.why);
+    const id = newTokenId();
+    const what = body.kind === 'grapple' ? 'Grapple' : body.push ? 'Shove (push 5 ft)' : 'Shove (knock prone)';
+    const saved = maps.change(a.cid, map.id, (m) => {
+      const t = m.tokens.find((x) => x.id === target.id);
+      const entry = {
+        id, at: new Date().toISOString(), by: a.userId, status: 'done',
+        attacker: { id: attacker.id, name: attacker.name, kind: attacker.kind },
+        action: { name: res.by ? `${what} · Athletics ${res.by.total}` : `${what} · DC ${res.dc}`, kind: 'save', manoeuvre: body.kind, dc: res.dc, save: res.save.ability, half: false, slot: null, used: null, dice: '', riders: [], two_hands: false },
+        template: null, targets: [],
+      };
+      const fighter = m.combat?.entries.find((e) => e.id === attacker.id);
+      if (fighter) {
+        const use = m.combat.turn === attacker.id ? 'action' : 'reaction';
+        if (!(fighter.used ?? []).includes(use)) {
+          fighter.used = [...(fighter.used ?? []), use];
+          entry.action.turn_use = use;
+        }
+      }
+      const line = { id: target.id, name: target.name, kind: target.kind, status: 'none', save: res.save, rolled: [], amount: 0, conditions: [], notes: [], change: null, before: null, after: null, concentration: null };
+      if (t && res.condition) {
+        line.conditions = [res.condition];
+        line.conditions_added = t.conditions.includes(res.condition) ? [] : [res.condition];
+        t.conditions = [...new Set([...t.conditions, res.condition])];
+      }
+      if (t && res.push) {
+        Object.assign(t, snapToken(m, t, ...Object.values(pushedTo(m, attacker, t, squarePx(m)))));
+        line.notes.push('pushed 5 ft away');
+      }
+      if (!res.success) line.notes.push(body.kind === 'grapple' ? 'breaks the hold' : 'stands firm');
+      entry.targets.push(line);
+      m.attacks = [...(m.attacks ?? []), entry];
+    }, { by: a.userId, reason: `${body.kind}: ${attacker.name} → ${target.name}` });
+    const out = maps.view(saved, a);
+    return { map: out, attack: out.attacks.find((e) => e.id === id) ?? null, rolls: res.rolls };
   });
 
   /**

@@ -48,6 +48,7 @@ import { actionSpells, spells } from './spells.js';
 import { applyMode, sheetHeader, sheetMode } from './header.js';
 import { spendBox } from './spend.js';
 import { houseRulesBox } from './modules.js';
+import { downtimeBox } from './downtime.js';
 import { toolsBox } from './tools.js';
 import { showHistory } from './history.js';
 
@@ -182,6 +183,12 @@ async function save() {
     if (!res) return; // logged out: the login screen is showing
     state.version = res.version;
     state.savedSheet = sent;
+    // Timers on the campaign clock are the server's (durations.js): take what it saved.
+    if (res.sheet?.timers && JSON.stringify(res.sheet.timers) !== JSON.stringify(state.sheet.timers ?? [])) {
+      state.sheet.timers = res.sheet.timers;
+      state.savedSheet.timers = res.sheet.timers;
+      refresh();
+    }
     announce();
     status(state.dirty ? 'Saving soon…' : 'Saved');
   } catch (err) {
@@ -1352,7 +1359,7 @@ function sheetBody() {
     actions: () => [actionsList()],
     spells: () => [spells()],
     inventory: () => [inventoryPanel, equipment()],
-    features: () => [features(), houseRulesBox({ campaignId: state.campaignId, userId: state.userId, guarded: state.guarded }), box('Additional features & traits', 'd-additional', markdownField('additional_features', { label: 'Additional features & traits', rows: 5 }))],
+    features: () => [features(), houseRulesBox({ campaignId: state.campaignId, userId: state.userId, guarded: state.guarded }), downtimeBox({ state, changed, flush, useSheet }), box('Additional features & traits', 'd-additional', markdownField('additional_features', { label: 'Additional features & traits', rows: 5 }))],
     companions: () => [companions()],
     about: () => [infoBox(), traits(), details()],
   };

@@ -20,9 +20,11 @@ import { normalizeCompanions } from './companions.js';
 import { d20Rule, featsOf } from './feats.js';
 import { str, int, newId } from './clean.js';
 import { conditionEffects, normalizeConditions } from './conditions.js';
+import { normalizeDowntime } from './downtime.js';
 import { sheetFlight } from './flight.js';
 import { moduleSheetEffects } from './module-sheet.js';
 import { normalizeLanguages, normalizeTools } from './tools.js';
+import { normalizeTimers } from './durations.js';
 
 export { WEAPONS };
 
@@ -208,9 +210,11 @@ export function emptySheet({ name = '', player_name = '' } = {}) {
     point_buy: normalizePointBuy(), // the point buy calculator (point-buy.js): off until the player turns it on
     levels_granted: 0, // levels the DM has given that the player hasn't taken yet (level-up.js); only the server changes it
     conditions: [], // conditions the character has now (conditions.js SHEET_CONDITIONS)
+    downtime: { days: 0, projects: [] }, // downtime days banked and the projects spent on (downtime.js)
     exhaustion: 0, // exhaustion level, 0 to 6
     concentration: '', // the spell the character is concentrating on, '' for none
     flying: '', // what they're flying by now (flight.js: a source's id, e.g. 'wings_of_flying'), '' for none
+    timers: [], // what runs out on the campaign clock: a spell, a Wild Shape form, a companion (durations.js); only the server sets them
     level_log: [], // each level up taken with Level up: { class, level, die, hp (the die rolled, null: the average), asi, feat, at } (level-up.js)
     overrides: {},
   };
@@ -356,7 +360,9 @@ export function normalizeSheet(input = {}) {
   out.class_features = normalizeClassFeatures(s.class_features);
   out.combat = normalizeCombat(s.combat);
   Object.assign(out, normalizeConditions(s));
+  out.downtime = normalizeDowntime(s.downtime);
   out.flying = /^[a-z_]{1,40}$/.test(String(s.flying ?? '')) ? String(s.flying) : '';
+  out.timers = normalizeTimers(s.timers);
   // Sheets from before the class features box kept Wild Shape uses spent with the forms.
   const oldUses = int(s.wild_shape?.uses_spent, { min: 0, max: 20, fallback: 0 });
   if (oldUses && s.class_features?.spent?.wild_shape == null) out.class_features.spent.wild_shape = oldUses;

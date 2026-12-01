@@ -68,3 +68,13 @@ A chat inside the app (Discord covers it for most groups, but whispers to the DM
 - **Archivist:** doesn't get the chat (like dice rolls). An open question for the owner whether it should (whispers would be known only by their sender, reader and the DM).
 - **Page** (`campaign/table-chat.js`): a 💬 **Chat** button in the top bar opens a panel (the dice tray's frame): the messages (yours on the right, whispers dashed, the DM's name in the accent colour), a box (Enter sends, Shift+Enter a new line) and Everyone or "Whisper to …". Messages are Markdown, so `[[1d20+3]]` is an inline roll. With the panel shut, a new message from someone else counts on the button and pops up briefly.
 - **Not built:** editing or deleting a message, sending a roll's result into the chat, a chat beside the map.
+
+## Downtime and crafting (gaps list, 2026-12-01)
+
+Days between adventures and what characters spend them on. Rules in `shared/src/downtime.js`; kept on the character sheet as `downtime: { days, projects: [{ id, name, kind, goal_days, done_days, cost_gp, spent_gp, notes, finished }] }` (`normalizeDowntime`), so it's versioned and archived with the sheet.
+
+- **Kinds and presets** (`projectPreset`): crafting from the item's price (2014 PHB: 5 gp of progress a day; 2024: 10 gp; materials half the price), training 250 days and 250 gp (PHB 2014), research, work and other with no preset. The campaign's edition picks the crafting rate. Nothing is locked: days, goals and gold are all editable on the sheet.
+- **Spending** (`spendDays`, `POST /campaigns/:cid/sheet/downtime/spend { project, days, pay }`, players): never more days than banked or than the project still needs; the gold for those days is its cost shared over its days (`dayCost`); with `pay` it comes out of the coins (`payCoins`; 400 if they can't). Saved with a reason ("downtime: 2 days on Craft a longsword (paid 6 gp)").
+- **The DM gives days** (`POST /campaigns/:cid/downtime { days, to, reason }`): each chosen player's sheet banks them (saved with the reason and `by` the DM); players without a sheet are skipped. In the Rest dialog's Downtime row (`campaign/rests.js`).
+- **Page:** the Downtime box on the sheet's Features tab (`sheet/downtime.js`).
+- **Not built:** XGtE's downtime activities (carousing, crime, pit fighting, buying magic items with rolls and complications), lifestyle expenses, downtime days moving the in-game clock, the archivist hearing about projects beyond the sheet's saved reason.
