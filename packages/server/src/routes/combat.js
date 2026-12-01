@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, dexModifier, stepTurn } from '@dndapp/shared/map.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { endMapSpell, expireMapSpells } from '@dndapp/shared/spell-effects.js';
+import { endAllTimed } from '@dndapp/shared/turn-effects.js';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
@@ -44,14 +45,22 @@ export function registerCombat(app, r) {
    * Rolls are d20 + the token's initiative modifier, by the server.
    * Returns { map, rolls: [{ id, name, d20, mod, total }] }.
    */
-  /** round.start and turn.start for modules; returns what they did, in words. */
-  const turnModules = (a, map, roundBefore, by) => {
+  /** turn.end (the creature whose turn just ended, `before`), round.start and turn.start for modules; returns what they did, in words. */
+  const turnModules = (a, map, roundBefore, by, before = null) => {
     const sheetOf = (tok) => {
       if (tok.user_id == null) return null;
       const { sheet, version } = sheets.get(a.cid, tok.user_id);
       return version ? { sheet, calc: computeSheet(sheet, store.getSettings(a.cid)) } : null;
     };
     const notes = [];
+    const endToken = before && map.tokens.find((t) => t.id === before);
+    if (endToken) {
+      const fx = { creature: tokenFacts(map, endToken, { sheetOf }), combat: { round: roundBefore, turn: tokenFacts(map, endToken, { sheetOf }) }, map: mapFacts(map) };
+      const res = modules.emit(a.cid, 'turn.end', fx, { by });
+      notes.push(...res.notes.filter((n) => n.to === 'table').map((n) => `${n.name}: ${n.text}`));
+      notes.push(...applyToMap({ maps, cid: a.cid, mapId: map.id, actions: res.actions, fx, by }));
+      map = maps.get(a.cid, map.id);
+    }
     const turnToken = map.tokens.find((t) => t.id === map.combat?.turn);
     const creature = turnToken ? tokenFacts(map, turnToken, { sheetOf }) : null;
     const combatFacts = { round: map.combat?.round ?? null, turn: creature };
@@ -115,6 +124,8 @@ export function registerCombat(app, r) {
         m.combat = { round: 1, turn: null, entries: m.tokens.filter((t) => ids.has(t.id)).map((t) => ({ id: t.id, init: null, mod: null })) };
         for (const e of m.combat.entries) if (m.tokens.find((t) => t.id === e.id).kind !== 'pc') roll(m, e);
       } else if (body.action === 'end') {
+        // Timed effects last only as long as the fight (their conditions come off with them).
+        endAllTimed(m);
         m.combat = null;
       } else if (body.action === 'next' || body.action === 'prev') {
         Object.assign(m.combat, stepTurn(m.combat, body.action === 'next' ? 1 : -1));
@@ -137,9 +148,15 @@ export function registerCombat(app, r) {
         Object.assign(m.combat.entries.find((e) => e.id === token.id), { init: body.init, mod: initiativeMod(a.cid, token) });
       }
     }, { by: request.user.id, reason: reasons[body.action] ?? 'initiative' });
-    // Campaign modules: a new round, then the new turn's creature (regeneration, ongoing damage, morale…).
-    const notes = body.action === 'next' && modules ? turnModules(a, saved, combat.round, request.user.id) : [];
-    const latest = notes.length ? maps.get(a.cid, map.id) : saved;
+    const notes = [];
+    if (body.action === 'next') {
+      // The end of the last turn and the start of the new one: saves again, ongoing damage, timed effects
+      // running out (routes/turns.js). Then campaign modules: turn.end, a new round, the new turn's creature.
+      const before = combat.turn ?? null;
+      if (r.turnMoments) notes.push(...await r.turnMoments({ a, mapId: map.id, from: before, to: saved.combat?.turn ?? null, roundUp: (saved.combat?.round ?? 0) > combat.round, by: request.user.id }));
+      if (modules) notes.push(...turnModules(a, maps.get(a.cid, map.id), combat.round, request.user.id, before));
+    }
+    const latest = notes.length || body.action === 'next' ? maps.get(a.cid, map.id) : saved;
     return { map: maps.view(latest, a), rolls, ...(notes.length && { notes }) };
   });
 
