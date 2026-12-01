@@ -3,7 +3,7 @@
  * rolls, and what campaign modules hear of it (fight.started, initiative.rolled, fight.ended).
  */
 import crypto from 'node:crypto';
-import { dexModifier } from '@dndapp/shared/map.js';
+import { dexModifier, initiativeGroup } from '@dndapp/shared/map.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { rollAmount } from '@dndapp/shared/modules.js';
 import { fightStartUses, monsterFeatures } from '@dndapp/shared/monster-actions.js';
@@ -49,15 +49,37 @@ export function combatFacts(map, sheetOf) {
  * Start a fight on a map (in the map being changed): `ids` who's in it (default every token); `surprised` the
  * ones caught by surprise; NPCs and enemies roll straight away. Returns the rolls.
  */
-export function beginFight(sheets, cid, m, ids = null, { surprised = [], edition = '2014' } = {}) {
+export function beginFight(sheets, cid, m, ids = null, { surprised = [], edition = '2014', grouped = false } = {}) {
   const set = new Set(ids ?? m.tokens.map((t) => t.id));
-  m.combat = { round: 1, turn: null, entries: m.tokens.filter((t) => set.has(t.id)).map((t) => ({ id: t.id, init: null, mod: null, ...(surprised.includes(t.id) && { surprised: true }) })) };
+  m.combat = { round: 1, turn: null, entries: m.tokens.filter((t) => set.has(t.id)).map((t) => ({ id: t.id, init: null, mod: null, ...(surprised.includes(t.id) && { surprised: true }) })), ...(grouped && { grouped: true }) };
   // Monster turns (monster-actions.js): Recharge abilities and legendary actions ready; a stat block with lair
   // actions gives the fight a lair turn on initiative 20.
   const fighting = m.tokens.filter((t) => set.has(t.id));
   for (const t of fighting) if (t.spent) t.spent = fightStartUses(t.spent);
   m.combat.lair = fighting.some((t) => t.kind !== 'pc' && t.stats?.text && !!monsterFeatures(t.stats.text).lair);
-  return m.combat.entries.filter((e) => m.tokens.find((t) => t.id === e.id).kind !== 'pc').map((e) => rollEntry(sheets, cid, m, e, edition));
+  return rollNpcs(sheets, cid, m, m.combat.entries.filter((e) => m.tokens.find((t) => t.id === e.id).kind !== 'pc'), edition);
+}
+
+/**
+ * Roll these entries (NPCs and enemies, in a map being changed). In a grouped fight (the gaps list, 2026-11-30:
+ * "group identical monsters"), creatures of one kind ("Goblin 1".."Goblin 4", the same name less its number) that
+ * haven't rolled share one roll, and one already rolled gives its number to the rest. Returns the rolls.
+ */
+export function rollNpcs(sheets, cid, m, entries, edition = '2014') {
+  if (!m.combat?.grouped) return entries.map((e) => rollEntry(sheets, cid, m, e, edition));
+  const nameOf = (e) => initiativeGroup(m.tokens.find((t) => t.id === e.id)?.name);
+  const rolls = [];
+  for (const e of entries) {
+    const mate = m.combat.entries.find((x) => x !== e && x.init != null && !x.delayed && m.tokens.find((t) => t.id === x.id)?.kind !== 'pc' && nameOf(x) === nameOf(e));
+    if (mate) {
+      const t = m.tokens.find((x) => x.id === e.id);
+      Object.assign(e, { init: mate.init, mod: mate.mod });
+      rolls.push({ id: t.id, name: t.name, d20: null, mod: mate.mod, total: mate.init, group: mate.id });
+    } else {
+      rolls.push(rollEntry(sheets, cid, m, e, edition));
+    }
+  }
+  return rolls;
 }
 
 /**

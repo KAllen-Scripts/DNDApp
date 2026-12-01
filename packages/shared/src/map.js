@@ -441,6 +441,7 @@ export function normalizeMap(input = {}) {
   out.combat = normalizeCombat(m.combat, out.tokens);
   out.attacks = normalizeAttackLog(m.attacks);
   out.spells = normalizeMapSpells(m.spells, out);
+  out.timed = normalizeTimed(m.timed, out.tokens);
   return out;
 }
 
@@ -484,8 +485,68 @@ export function normalizeMapSpells(list, map) {
         .map((a) => ({ id: a.id, conditions: [...new Set((Array.isArray(a.conditions) ? a.conditions : []).filter((c) => CONDITIONS.includes(c)))] })),
       attack: typeof sp.attack === 'string' && isTokenId(sp.attack) ? sp.attack : null,
       at: str(sp.at, 40),
+      // On the turns of whoever is under it (shared/turn-effects.js): the save again, ongoing damage.
+      repeat: normalizeRepeat(sp.repeat),
+      ongoing: normalizeOngoing(sp.ongoing),
       // The DM's own effect (action 'custom'): what they filled in, to roll it again (the server checks it then).
       ...(sp.custom && typeof sp.custom === 'object' && { custom: smallJson(sp.custom) }),
+    });
+  }
+  return out;
+}
+
+const TURN_POINTS = ['start', 'end'];
+const ABILITY_IDS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const DICE_RE = /^\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?$|^\d{1,3}$/;
+/** The save again on a turn: { at: 'start' | 'end', ability, dc? } or null. */
+function normalizeRepeat(r) {
+  if (!r || !TURN_POINTS.includes(r.at)) return null;
+  return { at: r.at, ability: ABILITY_IDS.includes(r.ability) ? r.ability : '', ...(Number.isInteger(r.dc) && r.dc >= 1 && r.dc <= 40 && { dc: r.dc }) };
+}
+/** Damage on a turn: { at, dice, type, save (an ability to avoid it, or ''), dc?, once } or null. */
+function normalizeOngoing(o) {
+  const dice = String(o?.dice ?? '').replace(/\s+/g, '');
+  if (!o || !TURN_POINTS.includes(o.at) || !DICE_RE.test(dice)) return null;
+  return {
+    at: o.at, dice, type: str(o.type, 20).toLowerCase(), save: ABILITY_IDS.includes(o.save) ? o.save : '',
+    ...(Number.isInteger(o.dc) && o.dc >= 1 && o.dc <= 40 && { dc: o.dc }), once: !!o.once,
+  };
+}
+
+/** How many timed effects a map keeps at once. */
+export const MAX_TIMED = 80;
+
+/**
+ * Timed effects on tokens (shared/turn-effects.js works them on each turn; the server writes them,
+ * routes/turns.js): { id, name, note, on (the token it's on), by (the token whose turns time it, or null),
+ * user_id (who put it on), condition ('' or a map condition it gives while it lasts), until: { at: 'start' |
+ * 'end', of (a token id or null: by the round), left (how many of those moments still to pass) } | null (until
+ * it's saved off or ended by hand), save (the save again: as a spell's repeat, with a dc), damage (as a spell's
+ * ongoing), spell (the spell in play it came from, or null) }.
+ */
+export function normalizeTimed(list, tokens = []) {
+  const ids = new Set(tokens.map((t) => t.id));
+  const out = [];
+  const seen = new Set();
+  for (const x of Array.isArray(list) ? list : []) {
+    if (!x || !isTokenId(x.id) || seen.has(x.id) || !ids.has(x.on) || out.length >= MAX_TIMED) continue;
+    seen.add(x.id);
+    const until = x.until && TURN_POINTS.includes(x.until.at)
+      ? { at: x.until.at, of: ids.has(x.until.of) ? x.until.of : null, left: Math.max(1, Math.min(14400, Math.trunc(Number(x.until.left) || 1))) }
+      : null;
+    const save = normalizeRepeat(x.save);
+    out.push({
+      id: x.id,
+      name: str(x.name, 60) || 'Effect',
+      note: str(x.note, 200),
+      on: x.on,
+      by: ids.has(x.by) ? x.by : null,
+      user_id: Number.isInteger(x.user_id) && x.user_id > 0 ? x.user_id : null,
+      condition: CONDITIONS.includes(x.condition) && x.condition !== 'concentrating' ? x.condition : '',
+      until,
+      save: save && save.ability && save.dc ? save : null,
+      damage: normalizeOngoing(x.damage),
+      spell: typeof x.spell === 'string' && isTokenId(x.spell) ? x.spell : null,
     });
   }
   return out;
@@ -693,6 +754,9 @@ export function formatDistance(d) {
 
 // ---------- initiative ----------
 
+/** What a creature has once a turn (its reaction: once between the starts of its own turns). */
+export const TURN_USES = ['action', 'bonus', 'reaction'];
+
 /**
  * A fight on a map: the turn order, whose turn it is and the round, or null
  * when there's no fight. Each entry is a token on the map with its
@@ -714,15 +778,20 @@ export function normalizeCombat(c, tokens = []) {
       mod: num(e.mod, { min: -99, max: 99, fallback: null }),
       // How far it has moved on its turn so far (in the map's unit).
       moved: round(num(e.moved, { min: 0, max: 1_000_000, fallback: 0 }), 2),
+      // What it has used since its turn started: its action, bonus action, reaction (TURN_USES).
+      used: TURN_USES.filter((u) => Array.isArray(e.used) && e.used.includes(u)),
       // Surprised at the start of the fight (until its first turn is over).
       ...(e.surprised === true && { surprised: true }),
+      // Holding its turn back (Delay) until it says it acts; what it readied (the Ready action), until its next turn.
+      ...(e.delayed === true && { delayed: true }),
+      ...(typeof e.ready === 'string' && e.ready.trim() && { ready: e.ready.trim().slice(0, 120) }),
     });
   }
   const sorted = sortCombat(entries, tokens);
   // Lair actions (monster-actions.js): a turn of its own on initiative 20, losing ties; `turn` is 'lair' on it.
   const lair = c.lair === true;
   const turn = sorted.some((e) => e.id === c.turn && e.init != null) || (lair && c.turn === LAIR_TURN) ? c.turn : null;
-  return { round: Math.round(num(c.round, { min: 1, max: 9999, fallback: 1 })), turn, entries: sorted, lair };
+  return { round: Math.round(num(c.round, { min: 1, max: 9999, fallback: 1 })), turn, entries: sorted, lair, ...(c.grouped === true && { grouped: true }) };
 }
 
 /**
@@ -747,7 +816,7 @@ export const LAIR_TURN = 'lair';
 
 /** Who takes turns, in order: entries with an initiative, and the lair's turn after everyone on 20 or more. */
 export function turnOrder(combat) {
-  const rolled = combat.entries.filter((e) => e.init != null);
+  const rolled = combat.entries.filter((e) => e.init != null && !e.delayed);
   const order = rolled.map((e) => e.id);
   if (combat.lair && rolled.length) {
     const at = rolled.findIndex((e) => e.init < 20);
@@ -757,18 +826,30 @@ export function turnOrder(combat) {
 }
 
 /**
- * The next (dir 1) or previous (dir -1) turn: { round, turn }. Only entries
- * with an initiative take turns. Going past the last one starts the next
- * round; going back past the first returns to the previous round (never
- * before round 1). Null when nobody has rolled yet.
- */
-/**
  * Surprise (the gaps list, 2026-11-30). 2014 PHB: a surprised creature can't move or act on its first turn, so in
  * round 1 its turn is passed over (and its surprise ends). 2024 PHB: it rolls initiative with disadvantage and
  * takes its turns as usual. Moving on from `combat` (next turn): returns { round, turn, skipped: [ids] }, the
  * turn after stepTurn with surprised entries passed over in round 1 under 2014 rules. The caller clears their
  * `surprised` (surpriseOver).
  */
+/** Creatures that share an initiative when grouped: the same name less a number ("Goblin 3" → "goblin"). */
+export const initiativeGroup = (name) => String(name ?? '').replace(/\s*#?\d+$/, '').trim().toLowerCase();
+
+/**
+ * Where a delayed entry goes when it acts (the gaps list, 2026-11-30: delay a turn): straight after the turn now
+ * (after all who share its number, such as a group of goblins; at the top when no turn has started). Returns { init, mod } for it: between the current one's
+ * initiative and the next one's (the current one's, a tenth lower, when they're level).
+ */
+export function actAfterTurn(combat, id) {
+  const order = combat.entries.filter((e) => e.init != null && !e.delayed && e.id !== id);
+  const at = order.findIndex((e) => e.id === combat.turn);
+  if (at < 0) return { init: order.length ? Math.round((order[0].init + 0.5) * 100) / 100 : 10, mod: order[0]?.mod ?? 0 };
+  const cur = order[at];
+  const next = order[at + 1];
+  const init = next && next.init < cur.init ? (cur.init + next.init) / 2 : cur.init - 0.1;
+  return { init: Math.round(init * 100) / 100, mod: cur.mod ?? 0 };
+}
+
 export function nextTurnPastSurprise(combat, edition = '2014') {
   const skipped = [];
   let at = stepTurn(combat, 1);
@@ -786,6 +867,12 @@ export function surpriseOver(combat, ids = []) {
   for (const e of combat.entries) if (combat.round > 1 || ids.includes(e.id)) delete e.surprised;
 }
 
+/**
+ * The next (dir 1) or previous (dir -1) turn: { round, turn }. Only entries
+ * with an initiative take turns, and not one holding its turn back (`delayed`). Going past the last one starts the next
+ * round; going back past the first returns to the previous round (never
+ * before round 1). Null when nobody has rolled yet.
+ */
 export function stepTurn(combat, dir = 1) {
   const order = turnOrder(combat);
   if (!order.length) return null;

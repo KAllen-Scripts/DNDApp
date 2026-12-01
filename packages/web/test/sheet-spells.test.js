@@ -144,3 +144,19 @@ test('sheet spells: a costly component is checked in the Inventory (asked when m
     assert.equal(page.requests.filter((r) => r.path.endsWith('/sheet/spells/cast')).length, casts);
   });
 });
+
+test('sheet spells: what runs out on the campaign clock shows in the header with the time it ends', async () => {
+  await withPage(sheetPage({
+    before: async (t) => {
+      t.sheets.save(t.campaign.id, t.sam.id, {
+        ...emptySheet({ name: 'Lyra' }), classes: [{ name: 'Wizard', level: 5 }], concentration: 'Fly',
+        timers: [{ kind: 'concentration', name: 'Fly', ends: 8 * 60 + 10 }, { kind: 'spell', name: 'Mage Armor', ends: 16 * 60 }],
+      }, { timers: true });
+    },
+  }), async (page) => {
+    page.click('[data-tab=sheet]');
+    const chips = page.text('#sheet .sh-conditions');
+    assert.match(chips, /Concentrating: Fly \(until Day 1, 08:10\)/);
+    assert.match(chips, /Mage Armor \(until Day 1, 16:00\)/);
+  });
+});

@@ -20,6 +20,7 @@ import { activeForm, formHasHp, setFormHp } from '@dndapp/shared/wild-shape.js';
 import { companionTokenStats, setCompanionHp } from '@dndapp/shared/companions.js';
 import { attackLogFor } from '@dndapp/shared/attacks.js';
 import { endConcentration, mapSpellsFor } from '@dndapp/shared/spell-effects.js';
+import { timedFor } from '@dndapp/shared/turn-effects.js';
 import { sameConditions, sheetConditionsFromToken, tokenConditionsFromSheet } from '@dndapp/shared/conditions.js';
 import { createSight } from './sight.js';
 import { mapEvents, mapJourneys } from './events.js';
@@ -453,6 +454,8 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
         templates: areas,
         // Spells in play: theirs, and ones where they can see the caster, someone under it or its area.
         spells: mapSpellsFor(map.spells, { dm: false, visible, own: new Set(map.tokens.filter((t) => ownToken(t, userId)).map((t) => t.id)), templates: areas }),
+        // Timed effects (Dodge, Sap, burning): on tokens they get.
+        timed: timedFor(map.timed, { dm: false, visible, own: new Set(map.tokens.filter((t) => ownToken(t, userId)).map((t) => t.id)) }),
         // The turn order holds only the tokens they can see; on an unseen token's turn, `turn` is null and `turn_unseen` says so.
         combat: map.combat && {
           ...map.combat,

@@ -304,7 +304,7 @@ test('normalizeCombat keeps the turn order sorted, drops tokens that are gone, a
   assert.equal(c.turn, null, "Hal hasn't rolled, so it can't be his turn");
   assert.equal(c.round, 2);
   assert.equal(normalizeCombat(null, tokens), null);
-  assert.deepEqual(normalizeMap({ tokens: [{ id: 'aaaaaa' }], combat: { entries: [{ id: 'aaaaaa', init: 5 }], turn: 'aaaaaa' } }).combat, { round: 1, turn: 'aaaaaa', entries: [{ id: 'aaaaaa', init: 5, mod: null, moved: 0 }], lair: false });
+  assert.deepEqual(normalizeMap({ tokens: [{ id: 'aaaaaa' }], combat: { entries: [{ id: 'aaaaaa', init: 5, used: ['reaction', 'nonsense'] }], turn: 'aaaaaa' } }).combat, { round: 1, turn: 'aaaaaa', entries: [{ id: 'aaaaaa', init: 5, mod: null, moved: 0, used: ['reaction'] }], lair: false });
 });
 
 test('stepTurn goes round the rolled entries, into the next round and back', () => {

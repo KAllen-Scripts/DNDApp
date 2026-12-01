@@ -82,3 +82,16 @@ test('spells in play end with their area and conditions (kept when another spell
   assert.deepEqual(m.tokens[1].conditions, []);
   assert.deepEqual(endConcentration(m, 'caster'), []);
 });
+
+test('spellBeams: Magic Missile darts by slot, Scorching Ray rays, Eldritch Blast beams by character level; other spells none', async () => {
+  const { spellBeams } = await import('../src/spell-effects.js');
+  const mm = { name: 'Magic Missile', level: 1, description: 'You create three glowing darts of magical force… you can direct them to hit one creature or several.', higher_levels: 'the spell creates one more dart for each slot level above 1st.' };
+  assert.deepEqual(spellBeams(mm, { slot: 1 }), { word: 'dart', count: 3 });
+  assert.deepEqual(spellBeams(mm, { slot: 3 }), { word: 'dart', count: 5 });
+  const eb = { name: 'Eldritch Blast', level: 0, description: 'The spell creates more than one beam when you reach higher levels: two beams at 5th level, three beams at 11th level, and four beams at 17th level. You can direct the beams at the same target or at different ones.' };
+  assert.deepEqual([1, 5, 11, 17].map((level) => spellBeams(eb, { level }).count), [1, 2, 3, 4]);
+  // Read from the text alone, for a spell not named in the list.
+  const homebrew = { name: 'Frost Needles', level: 2, description: 'You hurl four needles of ice… four rays that can strike one target or several.', higher_levels: 'one additional ray for each slot level above 2nd' };
+  assert.deepEqual(spellBeams(homebrew, { slot: 3 }), { word: 'ray', count: 5 });
+  assert.equal(spellBeams({ name: 'Fireball', level: 3, description: 'A bright streak flashes… 20-foot-radius sphere' }, { slot: 3 }), null);
+});

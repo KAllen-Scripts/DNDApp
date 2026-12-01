@@ -66,3 +66,7 @@
 .attack-row.multiattack .attack-go { border-left: 3px solid var(--accent, #e8743b); }
 .attack-row.legendary { grid-template-columns: 1fr auto; align-items: center; }
 .attack-uses { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+/* Cover against the picked target, and a weapon out of ammunition. */
+.attack-picker .attack-cover { margin: 0.25rem 0; }
+.attack-picker .attack-cover select { max-width: 100%; }
+.attack-picker .attack-out { color: var(--danger, #c0392b); }

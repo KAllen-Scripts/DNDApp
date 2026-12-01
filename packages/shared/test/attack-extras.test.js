@@ -158,7 +158,20 @@ test('choice groups follow the class: fighting styles, invocations, 2024 Blessed
   assert.deepEqual(groups([{ name: 'Paladin', level: 1 }]), []);
   assert.deepEqual(groups([{ name: 'Fighter', subclass: 'Champion', level: 10 }]), ['style:2']);
   assert.deepEqual(groups([{ name: 'Cleric', level: 7 }], '2024'), ['blessed:1']);
-  assert.deepEqual(groups([{ name: 'Warlock', level: 2 }]), ['invocation:null']);
+  assert.deepEqual(groups([{ name: 'Warlock', level: 2 }]), ['invocation:2']);
+  assert.deepEqual(groups([{ name: 'Warlock', level: 1 }], '2024'), ['invocation:1']);
+  assert.deepEqual(groups([{ name: 'Fighter', subclass: 'Battle Master', level: 7 }]), ['style:1', 'maneuver:5']);
+  assert.deepEqual(groups([{ name: 'Sorcerer', level: 10 }]), ['metamagic:3']);
+  assert.deepEqual(groups([{ name: 'Sorcerer', level: 10 }], '2024'), ['metamagic:4']);
+  // 2024-only options are left out of a 2014 game.
+  const opts = (ed) => choiceGroups(normalizeSheet({ classes: [{ name: 'Sorcerer', level: 3 }] }), ed)[0].options.map((o) => o.id);
+  assert.ok(!opts('2014').includes('seeking_spell') && opts('2024').includes('seeking_spell'));
+});
+
+test('a Battle Master\'s superiority die names the damage manoeuvres picked, with their save DC', () => {
+  const r = armed({ classes: [{ name: 'Fighter', subclass: 'Battle Master', level: 3 }], abilities: { str: 16 }, combat: { choices: ['trip_attack', 'parry', 'riposte'] } }, 'Longsword').plan();
+  const sup = r.extras.find((x) => x.id === 'superiority');
+  assert.match(sup.note, /Your manoeuvres: Riposte, Trip Attack \(save DC 13\)/);
 });
 
 test('rests end raging, Hunter\'s Mark and Hex', () => {

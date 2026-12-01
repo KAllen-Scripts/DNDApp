@@ -99,7 +99,7 @@ test('initiative: the DM starts a fight (enemies roll with their Dex), players r
     assert.equal((await fight({ action: 'set', id: goblin.id, init: 1 })).json().map.combat.entries.at(-1).id, goblin.id);
     assert.equal((await fight({ action: 'remove', id: goblin.id })).json().map.combat.entries.length, 1);
     c = (await fight({ action: 'add', ids: [goblin.id] })).json().map.combat;
-    assert.deepEqual(c.entries.at(-1), { id: goblin.id, init: null, mod: null, moved: 0 });
+    assert.deepEqual(c.entries.at(-1), { id: goblin.id, init: null, mod: null, moved: 0, used: [] });
     const all = (await fight({ action: 'roll' })).json();
     assert.deepEqual(all.rolls.map((x) => x.id), [goblin.id]); // only those not rolled yet
 
@@ -141,7 +141,7 @@ test('initiative from the dice (the sheet or the map): it goes into every fight 
     const res = (await roll({ notation: '1d20+3', label: 'Initiative', initiative: true })).json();
     assert.deepEqual(res.initiative, [{ map_id: res.initiative[0].map_id, map: 'Cave', token_id: thorin.id, name: 'Thorin' }]);
     let combat = (await t.request('GET', base)).json().combat;
-    assert.deepEqual(combat.entries.find((e) => e.id === thorin.id), { id: thorin.id, init: res.total, mod: 3, moved: 0 });
+    assert.deepEqual(combat.entries.find((e) => e.id === thorin.id), { id: thorin.id, init: res.total, mod: 3, moved: 0, used: [] });
     assert.equal(combat.entries.find((e) => e.id === mira.id).init, null);
     const seen = (await t.request('GET', `/campaigns/${t.campaign.id}/rolls`, { as: t.alex.token })).json().rolls;
     assert.equal(seen[0].label, 'Initiative');
@@ -159,7 +159,7 @@ test('initiative from the dice (the sheet or the map): it goes into every fight 
     // Alex's roll with advantage: the modifier is what's added to the kept die.
     const adv = (await roll({ notation: '1d20+1', mode: 'advantage', initiative: true }, t.alex.token)).json();
     combat = (await t.request('GET', base)).json().combat;
-    assert.deepEqual(combat.entries.find((e) => e.id === mira.id), { id: mira.id, init: adv.total, mod: 1, moved: 0 });
+    assert.deepEqual(combat.entries.find((e) => e.id === mira.id), { id: mira.id, init: adv.total, mod: 1, moved: 0, used: [] });
     assert.equal(adv.natural + 1, adv.total);
   } finally {
     await t.cleanup();
@@ -292,6 +292,57 @@ test('surprise: 2014 passes over a surprised creature in round 1; 2024 rolls its
     await fight({ action: 'set', id: goblin.id, init: 20 });
     res = await fight({ action: 'next' });
     assert.equal(res.map.combat.turn, goblin.id, '2024: no turn is passed over');
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('initiative extras: grouped creatures share a roll; delay holds a turn back until it acts; ready lasts until its next turn', async () => {
+  const t = await setup({ llm: createFakeLLM({ structured: async () => readOut }) });
+  try {
+    const { base, add } = await shownMap(t);
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    const g1 = await add({ kind: 'enemy', name: 'Goblin 1', x: 122.5, y: 52.5, stats: { text: GOBLIN } });
+    const g2 = await add({ kind: 'enemy', name: 'Goblin 2', x: 157.5, y: 52.5, stats: { text: GOBLIN } });
+    const wolf = await add({ kind: 'enemy', name: 'Wolf', x: 192.5, y: 52.5 });
+    const fight = async (body, as) => (await t.request('POST', `${base}/combat`, { body, as })).json();
+    const call = (body, as) => t.request('POST', `${base}/combat`, { body, as });
+
+    let res = await fight({ action: 'start', group: true });
+    const init = (id) => res.map.combat.entries.find((e) => e.id === id).init;
+    assert.equal(init(g1.id), init(g2.id), 'the goblins share one roll');
+    assert.equal(res.rolls.filter((r) => r.group).length, 1);
+    assert.equal(res.map.combat.grouped, true);
+
+    // Order: Thorin 20, goblins 15, wolf 10.
+    await fight({ action: 'set', id: thorin.id, init: 20 });
+    await fight({ action: 'set', id: g1.id, init: 15 });
+    await fight({ action: 'set', id: g2.id, init: 15 });
+    res = await fight({ action: 'set', id: wolf.id, init: 10 });
+    res = await fight({ action: 'next' });
+    assert.equal(res.map.combat.turn, thorin.id);
+
+    // Sam readies, then delays on Thorin's turn; not on someone else's.
+    res = await fight({ action: 'ready', id: thorin.id, text: 'Shoot the first goblin through the door' }, t.sam.token);
+    assert.equal(res.map.combat.entries.find((e) => e.id === thorin.id).ready, 'Shoot the first goblin through the door');
+    res = await fight({ action: 'delay', id: thorin.id }, t.sam.token);
+    assert.ok([g1.id, g2.id].includes(res.map.combat.turn), 'the goblins go');
+    assert.equal(res.map.combat.entries.find((e) => e.id === thorin.id).delayed, true);
+    assert.equal((await call({ action: 'delay', id: thorin.id }, t.sam.token)).statusCode, 403, 'not his turn now');
+
+    // Two turns on (both goblins), the wolf's up: Thorin is passed over while delayed.
+    res = await fight({ action: 'next' });
+    res = await fight({ action: 'next' });
+    assert.equal(res.map.combat.turn, wolf.id);
+    // He acts: straight after the wolf, and keeps that place.
+    res = await fight({ action: 'act', id: thorin.id }, t.sam.token);
+    const order = res.map.combat.entries.map((e) => e.id);
+    assert.equal(order.indexOf(thorin.id), order.indexOf(wolf.id) + 1);
+    assert.equal(res.map.combat.entries.find((e) => e.id === thorin.id).delayed, undefined);
+    res = await fight({ action: 'next' });
+    assert.equal(res.map.combat.turn, thorin.id);
+    assert.equal(res.map.combat.entries.find((e) => e.id === thorin.id).ready, undefined, 'his ready ends as his turn starts');
+    assert.equal((await call({ action: 'act', id: thorin.id }, t.sam.token)).statusCode, 400, "he isn't holding back now");
   } finally {
     await t.cleanup();
   }
