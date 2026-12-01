@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: About the app fills the window
+- The guide was a ~500px strip on a 2560px PC (`.map-dialog`'s width won). Now nearly full window, a 14rem index, and features as cards (name, text, example under it); regression test in `web/test/about.test.js`.
+
 ### 2026-11-30: View as a player on the map
 - Gaps list, Maps (DM tools) 1: the DM's **View as…** on the map bar shows the map exactly as one player gets it (`GET .../maps/:mid?as=<id>`, the same `maps.view`), drawn as their page draws it (fog and darkvision from their tokens), look only, with Back to your view (`map/view-as.js`). Tests: server maps.test.js "View as", web map-view-as.test.js.
 
