@@ -21,4 +21,4 @@ button.inline-roll {
   background: none; color: var(--accent); font: inherit; font-weight: 600; line-height: 1.35; cursor: pointer; white-space: nowrap;
 }
 button.inline-roll::before { content: "🎲"; font-size: 0.85em; }
-button.inline-roll:hover, button.inline-roll:focus-visible { background: var(--accent); color: var(--bg, #fff); }
+button.inline-roll:hover, button.inline-roll:focus-visible { background: var(--accent); color: var(--accent-text); }
