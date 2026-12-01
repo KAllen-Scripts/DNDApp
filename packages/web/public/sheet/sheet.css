@@ -351,6 +351,9 @@ input.num, .sheet .num { text-align: center; }
 .slot.pact { grid-column: span 2; }
 .pact-nums { display: flex; gap: 0.6rem; }
 .slot-help { margin: -0.25rem 0 0; }
+.spell-counts { margin: 0.25rem 0 0; color: var(--muted, inherit); }
+.spell-counts.over { color: var(--error); }
+.spell-counts .spell-over { font-weight: 600; }
 .add-spell { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .add-spell input { flex: 1 1 14rem; width: auto; }
 .add-spell button { height: var(--ctl); padding: 0 1rem; }
@@ -508,3 +511,13 @@ details.spell > summary::-webkit-details-marker { display: none; }
   .md-preview { max-height: none; overflow: visible; border: none; padding: 0; }
 }
 .gear-attack .gear-ammo { font-weight: 400; }
+
+/* Tools & languages (sheet/tools.js) */
+.proficiencies .tool-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin: 0.15rem 0; }
+.proficiencies .tool-row .roll-name { flex: 1 1 8rem; text-align: left; }
+.proficiencies .tool-bonus { min-width: 2.2rem; font-weight: 600; }
+.proficiencies .lang-list { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.proficiencies .chip.lang { display: inline-flex; align-items: center; gap: 0.2rem; }
+.proficiencies .add-prof input { width: 100%; margin: 0.25rem 0; }
+.proficiencies h4 { margin: 0.5rem 0 0.2rem; }
+.proficiencies .found-profs .chip { margin: 0.1rem 0.2rem; }

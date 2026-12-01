@@ -4,14 +4,15 @@
  */
 import { classKey, formatBonus } from '/shared/sheet.js';
 import { addButton, announce, attackCtx, base, changed, field, flush, labelled, loadNote, markdownField, refresh, removeButton, state, useSheet } from './sheet.js';
-import { ammoFor, attunementLimit, carriedWeight, classProficient, EFFECT_TARGETS, inventoryGroups, MAX_EFFECTS, normalizeGear, normalizeInventory, recoverAmmo, spendAmmo, usesAmmo } from '/shared/gear.js';
+import { ammoFor, attunementLimit, carriedWeight, classProficient, EFFECT_TARGETS, inventoryGroups, MAX_EFFECTS, normalizeGear, normalizeInventory, recoverAmmo, scrollSpellName, spendAmmo, usesAmmo } from '/shared/gear.js';
 import { $, cap, h, note, setChildren } from '../page/dom.js';
 import { api, fileUrl } from '../page/api.js';
 import { effectText, GEAR_KINDS, gearCard } from '../items/item-card.js';
 import { WEIGHT_RULES } from '/shared/settings.js';
-import { gearRolls } from '/shared/rolls.js';
+import { gearRolls, spellRolls } from '/shared/rolls.js';
 import { actionSummary } from '/shared/item-actions.js';
 import { inventoryMastery } from './attacks.js';
+import { concentrateOn } from './spells.js';
 import { roll } from '../dice/dice.js';
 
 // ---------- the Inventory tab (players): items carried, looked up by name, equipped ----------
@@ -259,6 +260,7 @@ function gearRow(g) {
         gearStatus(`Picked up ${r.back} ${g.name.toLowerCase()}.`);
       } }, `Pick up ${Math.floor(g.ammo_spent / 2)}`) : null,
       g.heal ? h('button', { type: 'button', class: 'ghost small', 'aria-label': `Drink ${g.name}`, title: `Heals ${g.heal}: the server rolls it and adds the hit points; one ${g.name} is used up`, onclick: () => drink(g) }, 'Drink') : null,
+      scrollSpellName(g.name) ? h('button', { type: 'button', class: 'ghost small', 'aria-label': `Read ${g.name}`, title: `Cast ${scrollSpellName(g.name)} from the scroll (with its own DC and attack bonus); the scroll is used up. A spell above what you can cast needs a check first.`, onclick: () => readScroll(g) }, 'Read') : null,
       sum,
       g.weapon ? inventoryMastery(attackCtx(), g) : null,
       removeButton(`Remove ${g.name}`, () => {
@@ -324,6 +326,33 @@ async function drink(g) {
       gearStatus(`Drank ${g.name}: ${res.healed ? `regained ${res.healed} hit point${res.healed === 1 ? '' : 's'}` : 'no hit points regained'}.`);
     },
   });
+}
+
+/**
+ * Read a spell scroll: the server looks the spell up, rolls the check for a spell above what the character can
+ * cast, and uses the scroll up; then its dice roll here with the scroll's own DC and attack bonus.
+ */
+async function readScroll(g) {
+  if (!confirm(`Read ${g.name}? The scroll is used up.`)) return;
+  await flush();
+  let res;
+  try {
+    res = await state.guarded(() => api('POST', `${base()}/sheet/gear/scroll`, { id: g.id }));
+  } catch (err) {
+    return gearStatus(err.message, true);
+  }
+  if (!res) return;
+  useSheet(res.sheet, res.version, res.number);
+  announce();
+  const check = res.check ? ` Check: ${res.check.total} against DC ${res.check.dc}.` : '';
+  if (!res.cast) return gearStatus(`The magic fails and ${g.name} crumbles to dust.${check}`, true);
+  const sp = res.spell;
+  const r = spellRolls(sp, { values: { ...state.calc.values, spell_attack: res.attack, spell_dc: res.dc }, level: state.calc.level });
+  gearStatus(`Cast ${sp.name} from the scroll${r.kind === 'save' ? ` (DC ${res.dc} ${cap(r.save)} save)` : r.kind === 'attack' ? ` (+${res.attack} to hit)` : ''}.${check}`);
+  concentrateOn(sp);
+  const what = /heal/i.test(r.type) ? 'healing' : 'damage';
+  if (r.kind === 'attack') roll(r.hit, { label: `${sp.name} (scroll): to hit`, then: r.damage && { label: `${sp.name} (scroll): damage`, notation: r.damage } });
+  else if (r.damage) roll(r.damage, { label: `${sp.name} (scroll): ${what}${r.kind === 'save' ? ` (DC ${res.dc} ${cap(r.save)} save)` : ''}` });
 }
 
 /** What a magic item does to the sheet while equipped (and attuned): read from its description, changeable here. */

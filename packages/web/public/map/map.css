@@ -26,6 +26,10 @@
 .map-bar select { max-width: 14rem; }
 .map-panel:not(.can-edit) .dm-only { display: none; }
 .map-panel.can-edit .player-only { display: none; }
+/* View as a player (the DM, map/view-as.js): their page, look only, with a bar to go back. */
+.map-panel.viewing-as .player-only { display: none; }
+.map-view-as-bar { border-style: solid; border-color: var(--accent); align-items: center; }
+.map-view-as-bar .map-view-as-who { flex: 1; min-width: 12rem; }
 .companion-roll { align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 /* Edit map (the DM, map.js): the edit bar instead of the play tools. */
 .map-panel.editing #map-main-bar > :is(#map-bring, #map-pin, #map-ping, #map-draw, #map-template, #map-combat-open, #map-add-companion, #map-beside, #map-sheet-window, #map-edit, .map-play-tool) { display: none; }
