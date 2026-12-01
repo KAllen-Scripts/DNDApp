@@ -4,6 +4,7 @@
  * walls the server sends, and the DM's fog tools.
  */
 import { base, report, state } from './state.js';
+import { viewer } from './view-as.js';
 import { $ } from '../page/dom.js';
 import { fogMask, fogRect, isPinMap, playerFogMask, snapToken, moveBlocked, squarePx } from '/shared/map.js';
 import { onMap, svgEl } from './map.js';
@@ -24,7 +25,7 @@ export function renderFog() {
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.replaceChildren();
   const view = state.canEdit ? map : fogView(map);
-  const shapes = state.canEdit ? fogMask(map) : playerFogMask(view, state.userId);
+  const shapes = state.canEdit ? fogMask(map) : playerFogMask(view, viewer());
   state.fogShapes = shapes;
   // Soft edges (owner, 2026-11-28: not "painted on"), unless the Look dialog says plain.
   const soft = shapes.length && lightsStyle() !== 'plain' ? Math.max(2, Math.round((isPinMap(map) ? Math.max(width, height) / 300 : squarePx(map)) * 0.12)) : 0;

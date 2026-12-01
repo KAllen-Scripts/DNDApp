@@ -76,7 +76,8 @@ DNDApp/
                            map-art-outdoors.js (the assets' drawings), map-art-pieces.js and map-paint.js (drawing helpers),
                   map-generate.js with map-generate-kit.js and map-generate-more.js (starting maps made from a seed),
                   map-stamps.js (the stamps that come with the creator),
-                  coins.js (prices in copper, paying from a purse with change),
+                  coins.js (prices in copper, paying from a purse with change, paying into one),
+                  prices.js (what gear is worth when sold: PHB prices by name, magic items by rarity, a merchant's offer),
                   rolls.js (what the sheet rolls: attacks, spells and equipped weapons with their modifiers),
                   gear.js (the inventory: PHB weapons and armour, what an item does when equipped, the equip rules, AC from armour,
                            weight and encumbrance, charges, attunement, magic item effects, typed attacks needing the weapon carried,
@@ -156,7 +157,7 @@ DNDApp/
         maps/             store.js (maps and pins, archived; who sees what), assets.js and stamps.js (the DM's own pictures and stamps for the map creator), read.js (the AI's reading, measuring the grid, drafting and tidying walls),
                           design.js (drawing a map made in the creator into its picture) with design-draw.js (the drawing, in a worker thread), design-draft.js (the AI's draft of a map from a description or sketch),
                           fonts.js (the label fonts),
-                          uvtt.js (walls from Universal VTT files, and maps as one), sight.js (players' line of sight and explored areas),
+                          uvtt.js (walls from Universal VTT files, and maps as one), undo.js (the DM's map Undo), sight.js (players' line of sight and explored areas),
                           stats.js (AI stat blocks), pdf.js (drawing a PDF page), events.js (what happened on the maps, for the archivist)
         cli/              admin.js (init, set-password, list), rebuild.js
         example/          seed.js (the example campaign put in through the API, no AI), startup.js (seeding an empty example folder at start), region-map.js (its region map, painted)
@@ -189,7 +190,7 @@ DNDApp/
                               fog.js (fog of war and the DM's fog tools), walls.js (walls, doors, terrain, raised areas, roofs, stairs, lights,
                               AI walls), pins.js, signals.js (pings and quick drawings), ruler.js (measuring), dm-tools.js (the DM's
                               tools), combat.js (turn order) with timed.js (timed effects in it), markers.js (the Markers toggle, M to peek), lighting.js (night, glows,
-                              darkvision grey), shadows.js (height shadows), roofs.js (roofs drawn in play), badges.js (campaign modules' badges on tokens),
+                              darkvision grey), shadows.js (height shadows), roofs.js (roofs drawn in play), badges.js (campaign modules' badges on tokens), view-as.js (the DM's View as a player),
                               companions.js (a player's companions and summons), spell-templates.js, attacks.js (attacks and area spells:
                               the picker, targeting, the cards, the Attack log), full-screen.js, places.js (the world: places, the breadcrumb,
                               who sees a map or a place), world.js, travel.js, wiki-layers.js, wiki-link.js;
