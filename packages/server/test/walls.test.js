@@ -205,3 +205,21 @@ test('one-way walls: the DM draws one and turns it round; players get it as one-
     await t.cleanup();
   }
 });
+
+test('weather and water: the DM sets a map\'s weather and draws water; players get both', async () => {
+  const t = await setup();
+  try {
+    const png = await terrain(700, 490, { size: 35 });
+    const map = (await t.request('POST', `/campaigns/${t.campaign.id}/maps`, { body: { filename: 'river.png', data: png.toString('base64') } })).json();
+    const base = `/campaigns/${t.campaign.id}/maps/${map.id}`;
+    assert.equal(map.weather, 'none');
+    assert.equal((await t.request('PATCH', base, { body: { shown: true, weather: 'rain' } })).json().weather, 'rain');
+    assert.equal((await t.request('PATCH', base, { body: { weather: 'hail' } })).statusCode, 400);
+    await t.request('PATCH', `${base}/terrain`, { body: { add: { points: [[0, 0], [200, 0], [200, 100]], water: true } } });
+    const seen = (await t.request('GET', base, { as: t.sam.token })).json();
+    assert.equal(seen.weather, 'rain');
+    assert.equal(seen.terrain[0].water, true);
+  } finally {
+    await t.cleanup();
+  }
+});

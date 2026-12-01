@@ -56,6 +56,7 @@ export function fitCanvas(canvas, image, pad = 0) {
 }
 
 const rgb = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`;
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 const polygonPath = (points) => {
   const p = new Path2D();
   points.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
@@ -133,6 +134,13 @@ function drawDark(canvas, map, lights, vision, dark, k) {
   for (const l of lights) {
     const r = (l.bright + l.dim) * k;
     if (!(r > 0)) continue;
+    // Light bleeds a little round corners and past walls (soft, a third of its reach, faint), so a lit
+    // room's doorway glows instead of stopping dead. Only the look: who sees what is still the fog's.
+    const bleed = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, r * 0.6);
+    bleed.addColorStop(0, rgb(mix(night, DIM, 0.45)));
+    bleed.addColorStop(1, rgb(night));
+    g.fillStyle = bleed;
+    g.fillRect(l.x - r, l.y - r, r * 2, r * 2);
     const b = l.bright / (l.bright + l.dim);
     const gr = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, r);
     gr.addColorStop(0, 'rgb(255,255,255)');
@@ -261,6 +269,7 @@ export function initLighting() {
     if (state.current) {
       redrawLighting();
       import('./roofs.js').then(({ redrawRoofs }) => state.current && redrawRoofs());
+      import('./weather.js').then(({ renderWeather }) => state.current && renderWeather());
       import('./fog.js').then(({ renderFog }) => state.current && renderFog());
     }
   });

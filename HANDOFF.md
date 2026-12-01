@@ -43,12 +43,8 @@ Where the project stands, what to do next, open questions, decisions and lessons
 4. **Waiting on his calls** (defaults in place): map attacks on by default with damage applied straight away; item charges never recharging by themselves (a Recharge at dawn button could follow); should a summon's "until" also run out on the clock; Sonnet's answers good enough (`MODEL_QA_FAST=off` undoes it). Also "Open questions" below.
 5. **Not built yet, if wanted** (by feature; designs in docs/spec/):
    - *Recording:* transcribing during the session; playing a line's audio.
-   - *Sheet:* multiclass proficiencies; Battle Master manoeuvre choices, Metamagic and Invocation choices, rows that refill on initiative; feats outside `shared/src/feats.js` (War Caster, Sentinel… are the player's to apply); Luck and Elven Accuracy on Wild Shape forms' attacks; the AI sheet review checks 2014 numbers (its prompt: bump `PIPELINE_VERSION`); re-checking the 2024 PHB subclass rows against the PDF; subclasses and other books' races in the creation help; backgrounds from books not in the folder; Wild Shape's hours and the 2024 form swap; companions ending when their time runs out, Wild Companion spending the use, drag from sheet to map; homebrew weapon names in attacks; pictures for players' own inventory lines and looked-up items; magic item effects beyond the listed ones; Q&A reading the asker's own sheet; the DM seeing or switching a player's other characters.
-<<<<<<< HEAD
-   - *Map combat:* mythic actions, a Multiattack split between targets, Magic Missile darts and Scorching Ray beams, cover, once-a-turn limits on extra damage, attacks in the roll log and in the archivist's map events (bump `PIPELINE_VERSION`); Bless's d4 and Shield's AC by themselves, auras following the caster, rolling on entering an area, durations outside a fight; saved custom effects. New on-hit damage goes in `shared/src/attack-riders.js`; feats and features in `feats.js` / `subclass-traits.js`, numbers in `weaponExtras` (attack-extras.js) or `computeSheet`.
-=======
-   - *Map combat:* Multiattack in one go, Magic Missile darts and Scorching Ray beams on the map (the sheet has them), cover, once-a-turn limits on extra damage, attacks in the roll log and in the archivist's map events (bump `PIPELINE_VERSION`); Bless's d4 and Shield's AC by themselves, auras following the caster, rolling on entering an area, durations outside a fight; saved custom effects, counting an NPC's slots and uses a day. New on-hit damage goes in `shared/src/attack-riders.js`; feats and features in `feats.js` / `subclass-traits.js`, numbers in `weaponExtras` (attack-extras.js) or `computeSheet`.
->>>>>>> origin/main
+   - *Sheet:* Battle Master manoeuvre choices, Metamagic and Invocation choices, rows that refill on initiative; feats outside `shared/src/feats.js` (War Caster, Sentinel… are the player's to apply); Luck and Elven Accuracy on Wild Shape forms' attacks; the AI sheet review checks 2014 numbers (its prompt: bump `PIPELINE_VERSION`); re-checking the 2024 PHB subclass rows against the PDF; subclasses and other books' races in the creation help; backgrounds from books not in the folder; Wild Shape's hours and the 2024 form swap; companions ending when their time runs out, Wild Companion spending the use, drag from sheet to map; homebrew weapon names in attacks; pictures for players' own inventory lines and looked-up items; magic item effects beyond the listed ones; Q&A reading the asker's own sheet; the DM seeing or switching a player's other characters.
+   - *Map combat:* mythic actions, a Multiattack split between targets, Magic Missile darts and Scorching Ray beams on the map (the sheet has them), cover, once-a-turn limits on extra damage, attacks in the roll log and in the archivist's map events (bump `PIPELINE_VERSION`); Bless's d4 and Shield's AC by themselves, auras following the caster, rolling on entering an area, durations outside a fight; saved custom effects. New on-hit damage goes in `shared/src/attack-riders.js`; feats and features in `feats.js` / `subclass-traits.js`, numbers in `weaponExtras` (attack-extras.js) or `computeSheet`.
    - *Maps:* raised edges blocking moves except at stairs, cover hints, a Height box on creatures, the measure tool counting height, "last seen" markers, hiding from some players, one-way walls, heights in the explored-places memory; bridges in the creator and too-tall creatures under bridges; one editor for imported pictures too (the creator only edits maps it made); snapping AI walls to dark lines (option 4 in `docs/notes/ai-walls-options.md`); party-shared sight; dim light looking different.
    - *Map creator and art:* sails on generated ships; a premade creature and asset library; asset packs from a folder on the host (part 2 of `docs/notes/picture-assets-research.md`), per-asset heights, a hex grid; ~300 props still drawn in code, trees, the grandfather clock (art picks in `scripts/art/picks.js`, rebuild with `node scripts/art/build.js <downloads> <renders>`, downloads in `D:\Code\map-assets`). Known limit: a small map grown to 60 squares keeps its px a square (8400 px pictures).
    - *The world:* weather, getting lost, a mount's gallop, wagons' cargo, food and water, layers, AI help.
@@ -80,6 +76,7 @@ Every question still waiting on Kenny, in one place (SPEC §9 points here). When
 13. How well does the archivist hold up over dozens of sessions (record sprawl, pinned budget, consistency)? A late-uploaded earlier session is seen after later ones until a rebuild; acceptable?
 14. Is Ask fast enough now ([docs/notes/ask-speed.md](docs/notes/ask-speed.md))?
 15. Hosting: start the server with Windows too?
+16. Should the archivist read the table chat (whispers known only by their sender, reader and the DM)? Today it doesn't, like dice rolls.
 
 ## Getting running on a new machine
 
@@ -186,10 +183,19 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
-<<<<<<< HEAD
 ### 2026-12-01: Monster turns (Multiattack, Recharge, legendary, lair)
 - Gaps list pick 5. New `shared/src/monster-actions.js` reads a stat block's Multiattack, Recharge 5–6, N/Day, legendary actions and their costs, Legendary Resistance, lair actions and spell slots; what a creature used is on its token (`spent`, DM only). Server: `multiattack` and `legendary` on POST …/attack, `uses` per token, `resist` on an attack card, recharge d6s on its turn, a lair turn on 20 (`combat.lair`, `turnOrder`). Page: picker rows, turn order chips and Lair row, Legendary Resistance on cards. Spec: docs/spec/map-combat.md "Monster turns". Tests: shared/monster-actions, server/monster-turns, web/monster-turns.
-=======
+
+### 2026-12-01: Weather, water and light spilling past walls
+- Gaps list, Maps (DM tools) 6: Fog & sight's **Weather** (`map.weather`: rain, snow, mist), Edit map's **Water** (terrain with `water`, ripples), and at night a faint unclipped lift round each light (`map/weather.js`, lighting.js). Looks only. Tests: server walls.test.js "weather", web map-weather.test.js. Needs a look on Kenny's phone (docs/vscode-checks.md).
+
+### 2026-12-01: Sheet gaps 7: level up picks
+- The Level up dialog asks for Expertise, fighting styles and other `combat.choices` picks the level adds, and a new class's multiclass skill; multiclass proficiencies written on the sheet (`expertiseAt`, `newChoicePicks`, `MULTICLASS_PROFICIENCIES`, `multiclassSkills` in shared/level-up.js; the route takes `skills`, `expertise`, `choices`). Tests: shared and web level-up.
+
+### 2026-12-01: Table chat and whispers
+- From the gaps list (Table and DM): the 💬 **Chat** in the top bar, to everyone or a whisper to one person (the DM sees every whisper); archived (`chat.jsonl`, table `chat_messages`, restored), live (`chat`), not given to the archivist (`server/src/table/chat.js`, `campaign/table-chat.js`; docs/spec/table.md).
+- Tests: server test/chat.test.js, web test/table-chat.test.js.
+
 ### 2026-12-01: Campaign module engine gaps (PRs #192, #197, #212)
 - From the gaps list (Campaign modules, engine): new moments `turn.end`, `fight.started`, `fight.ended`, `initiative.rolled`, `damage.taken`, `healed`, `condition.added/removed`, `level.up`, `death_save.made`, `concentration.ended`, `spell.ended`, `item.used`, `item.bought`, `item.sold`; new actions `set_initiative`, `start_fight`, `give_item`, `give_coins` (docs/spec/modules.md stage 9). The damage/condition/level/death-save/spell moments come from a watcher on every map and sheet change (`modules/watch.js`, `maps.watch`, `sheets.watch`), so the dying-rules thread's death saves are heard already when they tick the sheet's pips.
 - Still open: followers trailing a dragged leader, a companion's checks, nothing tried with the real AI.
@@ -210,7 +216,6 @@ Gaps audit pick 2. A **Give** button in the top bar for everyone: the DM gives c
 
 ### 2026-12-01: Surprise at the start of a fight (map combat gaps)
 - **With surprise…** in the turn order (and a ! per row in round 1): 2014 passes over a surprised creature's first turn, 2024 rolls its initiative with disadvantage (`nextTurnPastSurprise`/`surpriseOver` in shared map.js, `rollEntry` in maps/fight.js, routes/combat.js, table.js for a player's roll). Tests: server and web combat.test.js.
->>>>>>> origin/main
 
 ### 2026-12-01: The players' compendium
 - From the gaps list (Table and DM): ⚙ → **Compendium** for everyone: the SRD 5.1's spells, monsters, magic items, equipment, conditions and rules, searched on the server, dice as inline rolls (`server/src/compendium/`, `routes/compendium.js`, `campaign/compendium.js`, `scripts/compendium/build.js`; docs/spec/table.md).

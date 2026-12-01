@@ -76,3 +76,31 @@ test('levels given by the DM and the level log survive normalising', () => {
   assert.equal(s.level_log[0].class, 'wizard');
   assert.equal(normalizeSheet({}).levels_granted, 0);
 });
+
+test('level up picks: expertise, a fighting style and multiclass proficiencies with a skill', async () => {
+  const { newChoicePicks, expertiseAt } = await import('../src/level-up.js');
+  assert.equal(expertiseAt('rogue', 6), 2);
+  assert.equal(expertiseAt('bard', 3, '2014'), 2);
+  assert.equal(expertiseAt('bard', 2, '2024'), 2);
+  const rogue = normalizeSheet({ ...emptySheet(), classes: [{ name: 'Rogue', level: 5 }], skills: { stealth: 'proficient', perception: 'proficient' } });
+  const choices = levelUpChoices(rogue);
+  assert.equal(choices.classes[0].expertise, 2);
+  const up = levelUp(rogue, { class: 0, hp: null, expertise: ['stealth', 'perception'] }).sheet;
+  assert.equal(up.skills.stealth, 'expertise');
+
+  // A paladin's fighting style comes at 2nd level.
+  const pal = normalizeSheet({ ...emptySheet(), classes: [{ name: 'Paladin', level: 1 }], abilities: { str: 14, dex: 10, con: 10, int: 10, wis: 10, cha: 14 } });
+  const after = levelUp(pal, { class: 0, hp: null }).sheet;
+  const picks = newChoicePicks(pal, after);
+  assert.equal(picks[0].group, 'style');
+  assert.equal(picks[0].count, 1);
+  assert.deepEqual(levelUp(pal, { class: 0, hp: null, choices: ['defense'] }).sheet.combat.choices, ['defense']);
+
+  // Multiclassing into rogue: its proficiencies are written down, and a skill from its list is ticked.
+  const other = levelUpChoices(pal).others.find((o) => o.key === 'rogue');
+  assert.match(other.proficiencies, /thieves' tools/);
+  assert.ok(other.skills.from.includes('stealth'));
+  const mc = levelUp({ ...pal, abilities: { ...pal.abilities, dex: 13 } }, { new_class: 'Rogue', hp: null, skills: ['stealth'], expertise: ['stealth'] }).sheet;
+  assert.match(mc.proficiencies_languages, /Multiclass Rogue: Light armour, thieves' tools/);
+  assert.equal(mc.skills.stealth, 'expertise');
+});
