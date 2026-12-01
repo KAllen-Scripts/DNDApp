@@ -185,6 +185,18 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 ### 2026-12-01: About the app fills the window
 - The guide was a ~500px strip on a 2560px PC (`.map-dialog`'s width won). Now nearly full window, a 14rem index, and features as cards (name, text, example under it); regression test in `web/test/about.test.js`.
 
+### 2026-12-01: Undo for map editing
+- Gaps list, Maps (DM tools) 2: the DM's **Undo** (map bar, or Ctrl+Z) takes back their last change to a map's set-up or a token they added or removed, from the archived change lines (`maps/undo.js`, `POST .../maps/:mid/undo`; design in docs/spec/maps.md). Tests: server map-undo.test.js, web map-undo.test.js.
+
+### 2026-12-01: Sheet gaps 3: costly components
+- `costlyMaterial` / `materialLine` (shared/gear.js): casting asks when the Inventory lacks the priced component; a consumed one is used up by `rests.castSpell`. Tests: web sheet-spells.
+
+### 2026-11-30: Selling to merchants
+- Players sell their things in a merchant's shop (Sell to <name>): the merchant pays its buy rate (50% by default, the DM's per merchant, or doesn't buy) of the merchant's price, the DM's item price, the PHB price or a magic item's rarity price (`shared/src/prices.js`); coins onto the sheet, line down, the merchant's stock up, a "sold" line in Sales. `POST …/merchants/:mid/sell`; docs/spec/creatures-items.md. Tests: merchants (server, web), coins.
+
+### 2026-12-01: Sheet gaps 2: spell scrolls
+- Read on a scroll in the Inventory (`POST /sheet/gear/scroll`; `scrollSpellName`, `scrollReading`, `useUpOne` in shared/gear.js): the check for a spell above the character's level, the scroll used up, the spell rolled with the scroll's DC/attack. Tests: web sheet-spells.
+
 ### 2026-11-30: View as a player on the map
 - Gaps list, Maps (DM tools) 1: the DM's **View as…** on the map bar shows the map exactly as one player gets it (`GET .../maps/:mid?as=<id>`, the same `maps.view`), drawn as their page draws it (fog and darkvision from their tokens), look only, with Back to your view (`map/view-as.js`). Tests: server maps.test.js "View as", web map-view-as.test.js.
 

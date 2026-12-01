@@ -55,6 +55,7 @@ const MODULES = {
   'shared/map-art-library.js': '@dndapp/shared/map-art-library.js',
   'shared/map-art-files.js': '@dndapp/shared/map-art-files.js',
   'shared/coins.js': '@dndapp/shared/coins.js',
+  'shared/prices.js': '@dndapp/shared/prices.js',
   'shared/point-buy.js': '@dndapp/shared/point-buy.js',
   'shared/backgrounds.js': '@dndapp/shared/backgrounds.js',
   'shared/creation-help.js': '@dndapp/shared/creation-help.js',
