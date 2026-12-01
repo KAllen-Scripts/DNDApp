@@ -88,6 +88,10 @@ The **server rolls** (a secure random number). The page then throws 3D dice with
 
 If one can't start (no WebGL), the other is tried, then the result just appears. The dice libraries are sent compressed (about 2.4 MB down to about 0.4 MB) and start loading when the dice tray opens, so the first roll doesn't wait for them.
 
+## The compendium
+
+**⚙ → Compendium** (everyone) holds the free rules, the SRD 5.1 (2014 rules): **spells** (grouped by level), **monsters** (full stat blocks), **magic items**, **equipment**, **conditions** and **rules** sections. Search by name, or tick **In the text too**. Dice in an entry roll when clicked (a monster's to-hit and damage, a weapon's damage). It doesn't have the books' other content or the DM's own creatures and items.
+
 ## Handouts
 
 The **Handouts** tab: the DM gives players a picture and/or text (a letter, a wanted poster, a riddle), to everyone or to chosen players, and can change who gets it or take it back. Players see only the ones given to them; a new one arrives straight away and puts a count on the tab. Handouts are archived, and the archivist gets them (with who got them) between sessions.
