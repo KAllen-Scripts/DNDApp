@@ -74,6 +74,7 @@ export const GUIDE = [
       { name: 'Spell counts', what: 'The Spells tab shows cantrips and spells known or prepared against your class\'s limit, and warns when over.', example: 'Wizard 5, Int +3: "Prepared 9 of 8 · Over the limit".' },
       { name: 'Rituals', what: 'A ritual spell\'s slot list has "Ritual (no slot, +10 min)". Out of slots, casting offers it as a ritual.', example: 'Detect Magic as a ritual keeps your last 1st-level slot.' },
       { name: 'Spell scrolls', what: 'A scroll in your Inventory has Read: it casts the spell with the scroll\'s DC and is used up. Too high a level? A check comes first.', example: 'Spell Scroll (Fireball): DC 15 Dex save, 8d6 fire.' },
+      { name: 'Costly components', what: 'Casting a spell that needs a priced component checks your Inventory, asks if it\'s missing, and uses it up if the spell consumes it.', example: 'Revivify takes the Diamond (300 gp) line away.' },
       { name: 'Upload a sheet', what: 'A PDF, a photo or a text file. The AI copies it in, keeping numbers that differ from the rules.', example: 'Upload a photo of your paper sheet from last campaign.' },
       { name: 'Review sheet', what: 'Has the AI check the sheet against the books and say what looks off.' },
       { name: 'Several characters', what: 'Characters lists yours: New character, Make active, Rename, Delete. The active one is your token and the one the DM sees.' },

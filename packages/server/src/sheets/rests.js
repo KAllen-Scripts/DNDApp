@@ -27,7 +27,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { computeSheet, hitDice, longRest, shortRest, spendHitDie, formatBonus } from '@dndapp/shared/sheet.js';
 import { featureRow, healFeature, healWithSlot, restText, setRolled } from '@dndapp/shared/class-features.js';
-import { drinkPotion, scrollReading, useUpOne } from '@dndapp/shared/gear.js';
+import { costlyMaterial, drinkPotion, materialLine, scrollReading, useUpOne } from '@dndapp/shared/gear.js';
 import { castWithSlot } from '@dndapp/shared/spell-slots.js';
 import { BadRequestError } from '../store.js';
 import { createEditions } from './editions.js';
@@ -197,8 +197,11 @@ export function createRests({ db, archive, store, sheets, rolls, books = null, c
       } catch (err) {
         throw new BadRequestError(err.message);
       }
-      const saved = sheets.save(cid, userId, cast.sheet, { reason: `cast ${spell.name} (${ordinal(cast.level)}-level ${cast.used === 'pact' ? 'Pact Magic ' : ''}slot)` });
-      return { level: cast.level, used: cast.used, ...saved };
+      // A costly component the spell consumes (Revivify's diamond) is taken from the inventory when it's there.
+      const line = costlyMaterial(spell)?.consumed ? materialLine(cast.sheet, spell) : null;
+      const after = line ? useUpOne(cast.sheet, line.id) : cast.sheet;
+      const saved = sheets.save(cid, userId, after, { reason: `cast ${spell.name} (${ordinal(cast.level)}-level ${cast.used === 'pact' ? 'Pact Magic ' : ''}slot${line ? `, used up ${line.name}` : ''})` });
+      return { level: cast.level, used: cast.used, material: line?.name ?? null, ...saved };
     },
 
     /** A player's own short rest. */
