@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError } from '../store.js';
 import { HIT_DIE_SIZES } from '@dndapp/shared/sheet.js';
+import { ROLL_MODES } from '@dndapp/shared/dice.js';
 import { scrollSpellName } from '@dndapp/shared/gear.js';
 import { ROLL_VISIBILITY } from '../table/rolls.js';
 import { REST_KINDS } from '../sheets/rests.js';
@@ -49,6 +50,18 @@ export function registerRests(app, r) {
       .object({ die: z.number().int().refine((d) => HIT_DIE_SIZES.includes(d), 'not a hit die size'), visibility: z.enum(ROLL_VISIBILITY).default('party') })
       .parse(request.body);
     return rests.spendHitDie(cid, request.user.id, die, { visibility });
+  });
+
+  /**
+   * Roll a death save at 0 hit points: { mode?, visibility? }. The server rolls the d20, ticks the
+   * successes or failures (a natural 1 is two failures; a natural 20 brings you back up with 1 hit point)
+   * and saves your sheet. Returns the roll as POST /roll does, plus { death_save: { result, words }, sheet,
+   * version, updated_at } (death_save null when the DM switched the dying rules off: it's only a roll).
+   */
+  app.post('/campaigns/:cid/sheet/death-save', async (request) => {
+    const { cid } = player(request);
+    const { mode, visibility } = z.object({ mode: z.enum(ROLL_MODES).default('normal'), visibility: z.enum(ROLL_VISIBILITY).default('party') }).parse(request.body ?? {});
+    return rests.deathSave(cid, request.user.id, { mode, visibility });
   });
 
   /**

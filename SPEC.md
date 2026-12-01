@@ -64,7 +64,7 @@ DNDApp/
                   transcript.js (transcript parser), citations.js (the [S12 01:23:45] citation format),
                   modules.js (campaign modules: the format, its checker, the rules engine), module-sheet.js (their sheet rules, worked out with
                   the sheet) and module-catalogue.js (the ready-made ones),
-                  sheet.js (character sheet rules), dice.js (dice notation and rolling),
+                  sheet.js (character sheet rules), dice.js (dice notation and rolling), manoeuvres.js (grapple and shove on the map),
                   map.js (map documents: tokens, pins, fog, initiative, templates, snapping and distances) re-exporting map-world.js
                            (places, maps inside maps, journeys, travel times, roads, random encounters), map-sight.js (walls and doors,
                            line of sight, lights, the players' fog mask) and map-height.js (raised areas, stairs, bridges, seeing over
@@ -134,7 +134,7 @@ DNDApp/
         compendium/       index.js (the players' compendium: SRD spells, monsters, items, equipment, conditions, rules),
                           srd-compendium.json (built by scripts/compendium/build.js)
         items/            store.js (the DM's items), find.js (look up: your items, the books, the AI; Find online),
-                          merchants.js (stock, prices, sales, restocking after long rests)
+                          merchants.js (stock, prices, sales, restocking after long rests), stash.js (the party stash)
         recording/        recording sessions from Discord (§6.12): discord-bot.js (the bot: /record, /stop, /norecord,
                           each voice saved separately), recordings.js (data/recordings, transcribing one at a time),
                           ogg.js (Ogg Opus files), audio.js (decoding to 16 kHz), engines.js (speech-to-text: local
@@ -187,7 +187,7 @@ DNDApp/
                               traits.js, attacks.js, class-features.js, wild-shape.js, companions.js, downtime.js, item-actions.js, level-up.js, modules.js (the House rules box), fold.js
                               (options that open when asked)
                   items/      items.js (the DM's Items, shown in the wiki's space), merchants.js (the DM's Merchants and the shop players buy
-                              from), item-card.js (an item's card)
+                              from and sell to), stash.js (the party stash), item-card.js (an item's card)
                   creatures/  creatures.js (the DM's Bestiary tab), creatures/encounter.js (the encounter builder), creatures/stat-block.js (the stat block dialog)
                   dice/       dice.js (tray, rolls) with deluxe.js, physics.js, shapes.js (the Deluxe roller) and effects.js
                   map/        map.js (Map tab: loading, drawing, tokens, selection, panning and zooming) with state.js (shared state),
@@ -332,6 +332,7 @@ Also accepted: `[MM:SS]`, fractional seconds, no brackets, `0:01:30 - Name: text
 | `wiki_chronicle` | derived | How far the AI has read `kb_journal` for the wiki. Schema v19. |
 | `wiki_pages` | source | The DM's wiki pages (JSON: title, aliases, kind, parent, tags, `available`, sections with heading, text, `by`, `available`; version, removed). Schema v18. |
 | `wiki_boards` | source | Boards: the DM's and each player's canvases of cards and arrows (docs/spec/wiki.md, stage 10). Schema v21. |
+| `stashes` | source | The party stash, one per campaign (JSON: coins, inventory lines, the last 100 moves). Made by schema.sql, no new version. |
 | `merchants` | source | Merchants (JSON: name, description, notes, colour, picture, open, `stock`: lines of item, price, qty, restock level; `restock`: every N long rests and the count; the last 50 `sales`, removed). Schema v14. |
 | `modules`, `module_data` | source | Campaign modules (JSON: the module, enabled, order, version, source, paused, removed) and their fields' values (`values: { key: { field: value } }`), library storage (§6.13). Schema v22. |
 | `module_log` | operational | What modules did (event, action, who), for the DM's log. Not archived. Schema v22. |
@@ -387,6 +388,7 @@ data/archive/
     items/<id>/changes.jsonl          append-only: the whole item after each change
     merchants/<id>/<picture>          a merchant's picture, as uploaded
     merchants/<id>/changes.jsonl      append-only: the whole merchant (stock, prices, recent sales) after each change
+    stashes/<id>/changes.jsonl        append-only: the party stash (coins, items, who moved what) after each change
     map_assets/<id>/<picture>         one of the DM's own pictures for the map creator, as uploaded
     map_assets/<id>/changes.jsonl     append-only: the whole asset after each change
     map_stamps/<id>/changes.jsonl     append-only: the whole stamp (one of the DM's own, for the map creator) after each change
@@ -403,7 +405,7 @@ data/archive/
 
 - **Deleting a campaign** removes it and everything derived or mirrored from it from the database (foreign-key cascades), but never touches the archive: the folder gets `deleted.json` and restore skips it. New campaigns never reuse an existing archive folder's slug. Undo by hand: remove the marker, restart, rebuild.
 - A transcript can never be replaced (different bytes for an existing session number → 409).
-- **Restore:** on start-up, accounts, campaigns, members, campaign settings, sessions, speakers, glossary, corrections, notes (with their edits and deletes), character sheets and maps (both replayed from their change lines), character pictures, handouts, the DM's creatures, rests the DM called, items, merchants, the DM's map creator assets and stamps, and private map pins missing from the database are restored from the archive, and notes are re-indexed. Then run a rebuild to regenerate the knowledge base.
+- **Restore:** on start-up, accounts, campaigns, members, campaign settings, sessions, speakers, glossary, corrections, notes (with their edits and deletes), character sheets and maps (both replayed from their change lines), character pictures, handouts, the DM's creatures, rests the DM called, items, merchants, the party stash, the DM's map creator assets and stamps, and private map pins missing from the database are restored from the archive, and notes are re-indexed. Then run a rebuild to regenerate the knowledge base.
 - **Rebuild:** `npm run rebuild -- --campaign <id> --yes` (or `POST /rebuild`) wipes all derived data, re-indexes notes, then replays every session in order, each correction right after the session it was made against. Sheet changes and handouts are read in time order between the sessions (those from before a session's day, before it; the rest at the end). The archivist is non-deterministic, so a rebuild gives an equivalent knowledge base, not an identical one.
 - Bump `PIPELINE_VERSION` (now 23, since the AI proposes wiki changes, 2026-10-21) when prompts, tools or the memory design change.
 

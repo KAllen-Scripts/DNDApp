@@ -1,3 +1,5 @@
+import { DEFAULT_DYING, conditionsAtHp, damageCharacter, normalizeDying } from './dying.js';
+
 /**
  * Conditions, exhaustion and concentration on a character sheet, and hit
  * points going up and down: what the sheet's header shows and what it does
@@ -95,34 +97,43 @@ export function normalizeConditions(s = {}) {
 
 /**
  * Hit points taking damage or healing (the header's Damage and Heal), or temporary hit points given.
- * Damage comes off temporary hit points first. Healing goes up to the maximum (none: no limit) and
- * clears death saves. Temporary hit points don't add up: the bigger number is kept.
+ * Damage comes off temporary hit points first, then the dying rules (dying.js): dropping to 0 puts on
+ * unconscious and prone, damage at 0 is a failed death save, massive damage kills. Healing goes up to the
+ * maximum (none: no limit), clears death saves and takes unconscious off. Temporary hit points don't add
+ * up: the bigger number is kept.
  * @param {object} sheet
  * @param {number|null} max the hit point maximum (computeSheet's hp_max, as shown)
- * @param {{ kind: 'damage'|'heal'|'temp', amount: number }} change
- * @returns {{ sheet, concentrationDC: number|null, down: boolean }} a new sheet; the Constitution save
- *   to keep concentrating (damage while concentrating); down: dropped to 0.
+ * @param {{ kind: 'damage'|'heal'|'temp', amount: number, crit?: boolean }} change
+ * @param {{ rules?: object }} opts rules: the campaign's `dying` settings
+ * @returns {{ sheet, concentrationDC: number|null, down: boolean, failed: number, dead: boolean, massive: boolean }}
+ *   a new sheet; the Constitution save to keep concentrating (damage while concentrating); down: dropped to 0;
+ *   failed: failed death saves the damage added; dead: died now (massive: from massive damage).
  */
-export function changeHp(sheet, max, { kind, amount }) {
+export function changeHp(sheet, max, { kind, amount, crit = false }, { rules = DEFAULT_DYING } = {}) {
   const n = Math.max(0, Math.trunc(Number(amount) || 0));
   const out = structuredClone(sheet);
   const now = out.hp.current ?? max ?? 0;
+  const on = normalizeDying(rules).on;
   let concentrationDC = null;
-  let down = false;
+  const res = { down: false, failed: 0, dead: false, massive: false };
   if (kind === 'temp') {
     out.hp.temp = Math.max(out.hp.temp ?? 0, n) || null;
   } else if (kind === 'heal') {
     out.hp.current = max == null ? now + n : Math.max(now, Math.min(max, now + n));
     if (out.hp.current > 0) out.death_saves = { successes: 0, failures: 0 };
+    out.conditions = conditionsAtHp(out.conditions, now, out.hp.current, on);
   } else if (n) {
-    const temp = out.hp.temp ?? 0;
-    const fromTemp = Math.min(temp, n);
-    out.hp.temp = temp - fromTemp || null;
-    out.hp.current = Math.max(0, now - (n - fromTemp));
-    down = now > 0 && out.hp.current === 0;
-    if (out.concentration) concentrationDC = Math.max(10, Math.floor(n / 2));
+    const d = damageCharacter({ current: now, temp: out.hp.temp ?? 0, max, death_saves: out.death_saves }, n, { crit, rules });
+    out.hp.temp = d.temp || null;
+    out.hp.current = d.current;
+    out.death_saves = d.death_saves;
+    out.conditions = conditionsAtHp(out.conditions, now, d.current, on);
+    Object.assign(res, { down: d.down, failed: d.failed, dead: d.dead, massive: d.massive });
+    // Unconscious ends concentration; otherwise damage calls for the Constitution save.
+    if (out.concentration && on && d.current <= 0 && now > 0) out.concentration = '';
+    else if (out.concentration) concentrationDC = Math.max(10, Math.floor(n / 2));
   }
-  return { sheet: out, concentrationDC, down };
+  return { sheet: out, concentrationDC, ...res };
 }
 
 /**

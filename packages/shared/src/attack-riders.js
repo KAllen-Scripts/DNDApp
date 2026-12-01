@@ -23,6 +23,30 @@ import { actionExtras } from './attack-extras.js';
 
 const plain = (n) => (n < 0 ? `${n}` : `+${n}`);
 
+/**
+ * Once a turn (the gaps list, 2026-11-30: "Sneak Attack twice in a turn"): riders marked `once` that landed are
+ * kept on the attacker's fight entry for the turn they landed in ({ at: 'round:turn id', ids }). A turn is
+ * anyone's: Sneak Attack on a reaction in someone else's turn counts for that turn. Outside a fight nothing is
+ * counted. turnKey: this turn's key (null before the first turn or outside a fight).
+ */
+export const turnKey = (combat) => (combat?.turn ? `${combat.round}:${combat.turn}` : null);
+
+/** The once-a-turn riders this fight entry has already landed this turn. */
+export function onceUsed(combat, id) {
+  const key = turnKey(combat);
+  const e = combat?.entries?.find((x) => x.id === id);
+  return key && e?.once?.at === key ? e.once.ids : [];
+}
+
+/** Note these once-a-turn riders as landed this turn (in a fight being changed); returns { at, ids } or null. */
+export function markOnce(combat, id, ids) {
+  const key = turnKey(combat);
+  const e = combat?.entries?.find((x) => x.id === id);
+  if (!key || !e || !ids.length) return null;
+  e.once = { at: key, ids: [...new Set([...(e.once?.at === key ? e.once.ids : []), ...ids])] };
+  return { at: key, ids };
+}
+
 export const RIDERS = [
   {
     id: 'sneak_attack',

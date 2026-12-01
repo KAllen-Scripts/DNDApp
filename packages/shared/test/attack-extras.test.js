@@ -201,3 +201,19 @@ test('the map\'s riders come from the same extras: Divine Smite (not ticked), Ra
   const eb = sheetActions(lock, calc).find((x) => x.name === 'Eldritch Blast');
   assert.deepEqual(attackRiders(lock, calc.values, eb).map((r) => [r.id, r.dice, r.suggest('normal', false)]), [['agonizing_blast', '4', true], ['hex', '1d6', true]]);
 });
+
+test('choice groups: subclass picks (Hunter tactics, Pact Boon, Totem Warrior animals) and artificer infusions, by level and edition', () => {
+  const groups = (classes, ed = '2014') => Object.fromEntries(choiceGroups({ classes }, ed).map((g) => [g.group, g]));
+  const hunter = groups([{ name: 'Ranger', subclass: 'Hunter', level: 15 }]);
+  for (const g of ['prey', 'tactics', 'multiattack', 'hunter_defense']) assert.equal(hunter[g]?.count, 1, g);
+  assert.equal(hunter.prey.options.length, 3);
+  const hunter24 = groups([{ name: 'Ranger', subclass: 'Hunter', level: 15 }], '2024');
+  assert.ok(hunter24.tactics && !hunter24.multiattack);
+  assert.deepEqual(hunter24.tactics.options.map((o) => o.name), ['Escape the Horde', 'Multiattack Defense']);
+  assert.equal(groups([{ name: 'Warlock', level: 3 }]).pact.options.length, 4);
+  assert.equal(groups([{ name: 'Warlock', level: 3 }], '2024').pact, undefined);
+  const totem = groups([{ name: 'Barbarian', subclass: 'Totem Warrior', level: 6 }]);
+  assert.ok(totem.totem && totem.aspect && !totem.attunement);
+  assert.equal(groups([{ name: 'Artificer', level: 6 }]).infusion.count, 6);
+  assert.equal(groups([{ name: 'Artificer', level: 1 }]).infusion, undefined);
+});

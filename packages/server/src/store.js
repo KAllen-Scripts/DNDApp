@@ -18,6 +18,7 @@ import { normalizeChat } from './table/chat.js';
 import { normalizeCreature } from './creatures/store.js';
 import { normalizeItem } from './items/store.js';
 import { normalizeMerchant } from './items/merchants.js';
+import { normalizeStash } from './items/stash.js';
 import { normalizeMapAsset } from './maps/assets.js';
 import { normalizeMapStamp } from './maps/stamps.js';
 
@@ -385,7 +386,7 @@ export function createStore({ db, archive, config }) {
           }
         }
         for (const entry of archive.readAll()) {
-          const { campaign, sessions, members, speakers, settings = null, ai = null, glossary, corrections, playerNotes, sheets = [], characterLists = [], maps = [], characters = [], handouts = [], creatures = [], rests = [], chat = [], items = [], merchants = [], mapAssets = [], mapStamps = [], modules = [], moduleData = [], wiki = [], wikiProposals = [], wikiBoards = [] } = entry;
+          const { campaign, sessions, members, speakers, settings = null, ai = null, glossary, corrections, playerNotes, sheets = [], characterLists = [], maps = [], characters = [], handouts = [], creatures = [], rests = [], chat = [], items = [], merchants = [], stashes = [], mapAssets = [], mapStamps = [], modules = [], moduleData = [], wiki = [], wikiProposals = [], wikiBoards = [] } = entry;
           if (db.prepare('SELECT 1 FROM campaigns WHERE slug = ?').get(campaign.slug)) continue;
           const cid = Number(
             db
@@ -465,6 +466,8 @@ export function createStore({ db, archive, config }) {
           for (const x of items.map(normalizeItem)) insItem.run(x.id, cid, JSON.stringify(x), x.created_at, x.updated_at);
           const insMerchant = db.prepare('INSERT OR IGNORE INTO merchants (id, campaign_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
           for (const m of merchants.map(normalizeMerchant)) insMerchant.run(m.id, cid, JSON.stringify(m), m.created_at, m.updated_at);
+          const insStash = db.prepare('INSERT OR IGNORE INTO stashes (id, campaign_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
+          for (const x of stashes.filter((x) => x?.id).map(normalizeStash).slice(-1)) insStash.run(x.id, cid, JSON.stringify(x), x.created_at, x.updated_at);
           const insAsset = db.prepare('INSERT OR IGNORE INTO map_assets (id, campaign_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
           for (const x of mapAssets.map(normalizeMapAsset)) insAsset.run(x.id, cid, JSON.stringify(x), x.created_at, x.updated_at);
           const insStamp = db.prepare('INSERT OR IGNORE INTO map_stamps (id, campaign_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
