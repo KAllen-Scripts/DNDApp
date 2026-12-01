@@ -12,3 +12,9 @@
 .stat-block-head { display: flex; align-items: center; gap: 0.5rem; }
 .stat-block-head button { margin-left: auto; padding: 0.15rem 0.6rem; font-size: 0.85rem; }
 .map-dialog-actions input { flex: 1; min-width: 10rem; }
+
+/* Roll buttons under a stat block (statRolls). */
+.stat-rolls { display: grid; gap: 0.3rem; margin-top: 0.5rem; }
+.stat-rolls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.stat-rolls-label { min-width: 6rem; }
+.stat-rolls p { margin: 0.2rem 0 0; }

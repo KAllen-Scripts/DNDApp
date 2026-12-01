@@ -804,31 +804,58 @@ export function abilityModifier(text, ability) {
 /** A creature's Dexterity modifier from its stat block's text, or null (see abilityModifier). */
 export const dexModifier = (text) => abilityModifier(text, 'DEX');
 
+const STAT_ABILITY = { str: 'STR', dex: 'DEX', con: 'CON', int: 'INT', wis: 'WIS', cha: 'CHA' };
+/** "Saving Throws Dex +5, Wis +3" / "Skills Perception +4, Stealth +6": [[name, mod]], from the line that starts with `head`. */
+function bonusList(s, head) {
+  const line = s.split('\n').find((l) => new RegExp(`^[\\s>*_|-]*${head}\\b`, 'i').test(l));
+  if (!line) return [];
+  const rest = line.replace(new RegExp(`^[\\s>*_|-]*${head}[*_:|\\s]*`, 'i'), '');
+  return [...rest.matchAll(/([A-Za-z][A-Za-z' ]{1,30}?)\s*([+-]\s*\d{1,2})/g)].map((m) => [m[1].trim(), Number(m[2].replace(/\s+/g, ''))]).slice(0, 18);
+}
+/** Dice in a piece of a stat block: "7 (2d4 + 2)", or bare ("2d8 + 4 bludgeoning"). */
+function diceIn(text) {
+  const dice = (re) => [...text.matchAll(re)].map((m) => m[1].replace(/\s+/g, ''));
+  let damage = dice(/\(\s*(\d{1,2}d\d{1,3}(?:\s*[+-]\s*\d{1,3})?)\s*\)/gi);
+  if (!damage.length) damage = dice(/\b(\d{1,2}d\d{1,3}(?:\s*[+-]\s*\d{1,3})?)/gi);
+  return [...new Set(damage)].slice(0, 4);
+}
+
 /**
- * What a stat block lets you roll: its ability checks ({ ability, mod }) and
- * its attacks ({ name, hit, damage: ['1d8+3', ...] }), read from the text
- * ("Bite. Melee Weapon Attack: +4 to hit ... Hit: 7 (1d8 + 3) piercing
- * damage", and 2024's "Melee Attack Roll: +4"). Used for a player's
- * companions and summons, so they roll from the creature's own numbers.
+ * What a stat block lets you roll: its ability checks ({ ability, mod }),
+ * saving throws ({ ability, mod, proficient }: the "Saving Throws" line, else
+ * the ability's modifier), skills ({ name, mod }), its attacks ({ name, hit,
+ * damage: ['1d8+3', ...] }), read from the text ("Bite. Melee Weapon Attack:
+ * +4 to hit ... Hit: 7 (1d8 + 3) piercing damage", and 2024's "Melee Attack
+ * Roll: +4") and actions that call for a save ({ name, dc, ability, damage }:
+ * "DC 13 Dexterity saving throw… 21 (6d6) fire damage", 2024's "Dexterity
+ * Saving Throw: DC 13"). Used for a player's companions and summons, the
+ * Bestiary's stat blocks and the wiki's, so they roll from the creature's own numbers.
  */
 export function statBlockRolls(text) {
   const s = String(text ?? '').replace(/[−–]/g, '-');
   const abilities = ABILITY_KEYS.map((ability) => ({ ability, mod: abilityModifier(s, ability) })).filter((a) => a.mod != null);
+  const listed = new Map(bonusList(s, 'saving throws?').map(([name, mod]) => [STAT_ABILITY[name.slice(0, 3).toLowerCase()], mod]).filter(([k]) => k));
+  // 2024 blocks put saves in the ability table ("| DEX | 14 | +2 | +4 |"): only the listed ones are read here.
+  const saves = abilities.map((a) => ({ ability: a.ability, mod: listed.get(a.ability) ?? a.mod, proficient: listed.has(a.ability) }));
+  const skills = bonusList(s, 'skills').map(([name, mod]) => ({ name: name.slice(0, 30), mod }));
   const attacks = [];
+  const actions = [];
   for (const line of s.split('\n')) {
     const hit = line.match(/(?:attack(?: roll)?)[*_]*\s*:[*_\s]*([+-]\s*\d{1,2})|([+-]\s*\d{1,2})\s+to hit/i);
-    if (!hit) continue;
+    const save = hit ? null : line.match(/DC\s*(\d{1,2})\s+(strength|dexterity|constitution|intelligence|wisdom|charisma)\s+saving throw/i)
+      ?? line.match(/(strength|dexterity|constitution|intelligence|wisdom|charisma)\s+saving throw[*_]*\s*:[*_\s]*DC\s*(\d{1,2})/i);
+    if (!hit && !save) continue;
     const name = line.replace(/^[\s>*_#-]+/, '').match(/^([^.:*_]{1,60}?)[*_]*\s*[.:]/)?.[1].trim();
-    if (!name) continue;
-    const after = line.slice(Math.max(0, line.search(/hit\s*:/i)));
-    // Damage is usually "7 (2d4 + 2)"; some write the dice bare ("2d8 + 4 bludgeoning").
-    const dice = (re) => [...after.matchAll(re)].map((m) => m[1].replace(/\s+/g, ''));
-    let damage = dice(/\(\s*(\d{1,2}d\d{1,3}(?:\s*[+-]\s*\d{1,3})?)\s*\)/gi);
-    if (!damage.length) damage = dice(/\b(\d{1,2}d\d{1,3}(?:\s*[+-]\s*\d{1,3})?)/gi);
-    attacks.push({ name: name.slice(0, 60), hit: Number((hit[1] ?? hit[2]).replace(/\s+/g, '')), damage: [...new Set(damage)].slice(0, 4) });
-    if (attacks.length >= 12) break;
+    if (!name || /^(saving throws?|skills|senses)$/i.test(name)) continue;
+    if (hit) {
+      if (attacks.length >= 12) continue;
+      attacks.push({ name: name.slice(0, 60), hit: Number((hit[1] ?? hit[2]).replace(/\s+/g, '')), damage: diceIn(line.slice(Math.max(0, line.search(/hit\s*:/i)))) });
+    } else if (actions.length < 8) {
+      const [dc, ability] = /^\d/.test(save[1]) ? [save[1], save[2]] : [save[2], save[1]];
+      actions.push({ name: name.slice(0, 60), dc: Number(dc), ability: ability.slice(0, 3).toUpperCase(), damage: diceIn(line.slice(Math.max(0, line.search(/DC|saving throw/i)))) });
+    }
   }
-  return { abilities, attacks };
+  return { abilities, saves, skills, attacks, actions };
 }
 
 // ---------- spell templates ----------

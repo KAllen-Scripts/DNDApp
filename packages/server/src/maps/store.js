@@ -106,6 +106,8 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
   const sight = createSight({ db });
   // What each character's token last showed from its sheet (hit points, speed), so unrelated saves don't resend maps.
   const sheetShown = new Map();
+  // Who hears each change of a map (before, after): campaign modules (modules/watch.js).
+  const watchers = [];
 
   const fromRow = (r) => ({ id: r.id, campaign_id: r.campaign_id, ...normalizeMap(JSON.parse(r.data)), version: r.version, created_at: r.created_at, updated_at: r.updated_at });
   const row = (cid, id) => (isMapId(id) ? db.prepare('SELECT * FROM maps WHERE id = ? AND campaign_id = ?').get(id, cid) : null);
@@ -128,6 +130,7 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
     const map = fromRow(row(campaignId, id));
     events.emit('update', map);
     if (!created) conditionsToSheets(campaignId, before.doc, after, by);
+    if (!created) for (const fn of watchers) fn(campaignId, before.doc, after, { by, reason, map });
     return map;
   }
 
@@ -153,6 +156,11 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
   const journeyCache = new Map(); // the Timeline's journeys, per campaign and viewer
   const maps = {
     events,
+
+    /** fn(campaignId, beforeDoc, afterDoc, { by, reason, map }) after each change of a map (not its creation). */
+    watch(fn) {
+      watchers.push(fn);
+    },
 
     /** Every map in the campaign that isn't removed (unfiltered: use view() before sending). */
     list(campaignId) {

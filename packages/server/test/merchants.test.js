@@ -261,6 +261,51 @@ test('merchants: a player buys; coins come off their sheet (with change), the it
   }
 });
 
+test('merchants: a player sells at the merchant\'s rate; coins onto the sheet, the line goes down, the merchant\'s stock goes up', async () => {
+  const t = await setup({ llm: llm() });
+  try {
+    const { m, base } = await shop(t);
+    assert.equal(m.buy_rate, 50, 'half price by default');
+    giveCoins(t, t.sam, { gp: 1 }, [{ id: 'p1', name: 'Potion of Healing', kind: 'potion', qty: 3 }, { id: 'sw', name: 'Longsword', kind: 'weapon', equipped: 1 }, { id: 'odd', name: 'Lucky pebble' }, { id: 'rg', name: 'Ring of Swimming', rarity: 'uncommon' }]);
+    const sell = (body, as = t.sam.token) => t.request('POST', `${base}/sell`, { as, body });
+
+    const shopView = (await t.request('GET', `${base}/shop`, { as: t.sam.token })).json();
+    assert.equal(shopView.buy_rate, 50);
+    assert.deepEqual(shopView.offers.map((o) => [o.name, o.each]), [['Potion of Healing', 2500], ['Longsword', 750], ['Lucky pebble', null], ['Ring of Swimming', 25000]], "the merchant's own price, the PHB's, nothing, the rarity's");
+
+    const res = await sell({ line: 'p1', qty: 2 });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.deepEqual(res.json().sold, { name: 'Potion of Healing', qty: 2, paid: 5000 });
+    let sheet = t.sheets.get(t.campaign.id, t.sam.id).sheet;
+    assert.deepEqual(sheet.coins, { cp: 0, sp: 0, ep: 0, gp: 51, pp: 0 });
+    assert.deepEqual(sheet.inventory.map((g) => [g.name, g.qty]), [['Potion of Healing', 1], ['Longsword', 1], ['Lucky pebble', 1], ['Ring of Swimming', 1]]);
+    assert.equal(res.json().shop.stock[0].qty, 4, 'two more potions to sell');
+
+    assert.equal((await sell({ line: 'sw' })).statusCode, 200, 'equipped things can be sold');
+    sheet = t.sheets.get(t.campaign.id, t.sam.id).sheet;
+    assert.deepEqual(sheet.coins, { cp: 0, sp: 5, ep: 0, gp: 58, pp: 0 });
+    assert.ok(!sheet.inventory.some((g) => g.name === 'Longsword'), 'the last one goes from the list');
+
+    assert.equal((await sell({ line: 'odd' })).statusCode, 400, "can't price it");
+    assert.equal((await sell({ line: 'p1', qty: 2 })).statusCode, 400, 'more than you have');
+    assert.equal((await sell({ line: 'gone' })).statusCode, 404);
+    assert.equal((await sell({ line: 'p1' }, t.dmToken)).statusCode, 403);
+
+    await t.request('PATCH', base, { body: { buy_rate: 100 } });
+    assert.equal((await t.request('GET', `${base}/shop`, { as: t.sam.token })).json().offers[0].each, 5000, 'the DM\'s rate');
+    await t.request('PATCH', base, { body: { buy_rate: null } });
+    assert.equal((await sell({ line: 'p1' })).statusCode, 400, "doesn't buy");
+    assert.deepEqual((await t.request('GET', `${base}/shop`, { as: t.sam.token })).json().offers, []);
+
+    const dm = (await t.request('GET', `/campaigns/${t.campaign.id}/merchants`)).json().merchants[0];
+    assert.deepEqual(dm.sales.map((s) => [s.who, s.name, s.qty, s.paid, !!s.sold]), [['Thorin', 'Potion of Healing', 2, 5000, true], ['Thorin', 'Longsword', 1, 750, true]]);
+    const archived = fs.readFileSync(path.join(t.archive.root, t.campaign.slug, 'character-sheets', `${t.sam.id}.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.match(archived.at(-1).reason, /sold Longsword to Mira for 7 gp 5 sp/);
+  } finally {
+    await t.cleanup();
+  }
+});
+
 test("items: a bought item's picture shows in the buyer's inventory (only theirs) and in the DM's equipped list", async () => {
   const t = await setup({ llm: llm() });
   try {
