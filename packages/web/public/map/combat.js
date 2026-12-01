@@ -6,6 +6,7 @@ import { api, storage } from '../page/api.js';
 import { base, report, state, status } from './state.js';
 import { roll, rollModeFromEvent } from '../dice/dice.js';
 import { $, h } from '../page/dom.js';
+import { TURN_USES, ownToken } from '/shared/map.js';
 import { timedChips, timedForm } from './timed.js';
 
 // ---------- initiative (the turn order in a fight) ----------
@@ -26,6 +27,37 @@ async function combat(body) {
   } catch (err) {
     report(err);
   }
+}
+
+// ---------- what a creature has left this turn ----------
+
+const USE_NAMES = { action: 'Action', bonus: 'Bonus', reaction: 'Reaction' };
+const USE_TITLES = { action: 'its action this turn', bonus: 'its bonus action this turn', reaction: 'its reaction (back at the start of its turn)' };
+
+/**
+ * What a token in the fight has left this turn: Action, Bonus, Reaction (crossed out when used) and the
+ * feet it can still move. Whoever runs it (the DM, or its player) taps one to tick it off or give it back;
+ * attacks from the map tick them off by themselves. Null when it isn't in the fight.
+ */
+export function turnStrip(token) {
+  const c = state.current?.combat;
+  const e = c?.entries.find((x) => x.id === token.id);
+  if (!e) return null;
+  const mine = state.canEdit || ownToken(token, state.userId);
+  const used = new Set(e.used ?? []);
+  const pips = TURN_USES.map((u) => {
+    const label = `${USE_NAMES[u]}${used.has(u) ? ' (used)' : ''}`;
+    const attrs = { class: `turn-use${used.has(u) ? ' used' : ''}`, 'data-use': u, title: `${token.name}: ${USE_TITLES[u]}${used.has(u) ? ' is used' : ' is left'}${mine ? '. Tap to change.' : ''}` };
+    return mine
+      ? h('button', { type: 'button', ...attrs, 'aria-pressed': String(used.has(u)), 'aria-label': `${token.name}: ${label}`, onclick: () => combat({ action: 'use', id: token.id, use: { [u]: !used.has(u) } }) }, USE_NAMES[u])
+      : h('span', attrs, USE_NAMES[u]);
+  });
+  const unit = state.current.scale?.unit ?? 'ft';
+  const moved = Math.round((e.moved ?? 0) * 10) / 10;
+  const feet = token.move_speed
+    ? `${Math.max(0, Math.round((token.move_speed - moved) * 10) / 10)} ${unit} left`
+    : moved ? `moved ${moved} ${unit}` : '';
+  return h('span', { class: 'turn-strip small', 'data-turn-strip': token.id }, ...pips, feet ? h('span', { class: 'turn-feet muted', title: token.move_speed ? `Moved ${moved} of ${token.move_speed} ${unit} this turn` : 'How far it has moved this turn' }, feet) : null);
 }
 
 // ---------- moving the panel (its header is the handle) ----------
@@ -194,7 +226,10 @@ function drawCombat() {
     } else {
       init = h('span', { class: 'init' }, e.init ?? '–');
     }
-    return [h('li', { class: `${c.turn === e.id ? 'current' : ''}${t.hidden ? ' hidden-token' : ''}`, 'data-id': t.id },
+    // Whose turn it is: what they have left, on a line of its own; anyone else: only a used reaction.
+    const strip = c.turn === e.id ? turnStrip(t) : null;
+    const reacted = c.turn !== e.id && (e.used ?? []).includes('reaction') ? h('span', { class: 'turn-reacted muted small', title: `${t.name} has used its reaction` }, '↺✕') : null;
+    return [h('li', { class: `${c.turn === e.id ? 'current' : ''}${t.hidden ? ' hidden-token' : ''}${strip ? ' with-strip' : ''}`, 'data-id': t.id },
       h('span', { class: 'swatch', style: `background:${t.color}` }),
       h('button', { class: 'who', title: `${t.name}: show on the map`, onclick: () => select(t.id) }, t.name),
       hpShort(t) ? h('span', { class: 'hp muted small', title: 'Hit points' }, hpShort(t)) : null,
@@ -206,7 +241,9 @@ function drawCombat() {
         // a companion's or summon's is rolled by the server from its stat block, like an NPC's.
         ? roll(null, { label: 'Initiative', initiative: true, mode: rollModeFromEvent(ev) })
         : combat({ action: 'roll', id: t.id })) }, e.init == null ? 'Roll' : '↻') : null,
-      state.canEdit ? h('button', { class: 'ghost icon-btn', 'aria-label': `Take ${t.name} out of the fight`, onclick: () => combat({ action: 'remove', id: t.id }) }, '✕') : null),
+      reacted,
+      state.canEdit ? h('button', { class: 'ghost icon-btn', 'aria-label': `Take ${t.name} out of the fight`, onclick: () => combat({ action: 'remove', id: t.id }) }, '✕') : null,
+      strip),
     // Timed effects on it (Dodge, Sap, burning): until when, and ✕ to end one.
     timedChips(map, t)];
   });

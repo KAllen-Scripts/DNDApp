@@ -99,7 +99,7 @@ test('initiative: the DM starts a fight (enemies roll with their Dex), players r
     assert.equal((await fight({ action: 'set', id: goblin.id, init: 1 })).json().map.combat.entries.at(-1).id, goblin.id);
     assert.equal((await fight({ action: 'remove', id: goblin.id })).json().map.combat.entries.length, 1);
     c = (await fight({ action: 'add', ids: [goblin.id] })).json().map.combat;
-    assert.deepEqual(c.entries.at(-1), { id: goblin.id, init: null, mod: null, moved: 0 });
+    assert.deepEqual(c.entries.at(-1), { id: goblin.id, init: null, mod: null, moved: 0, used: [] });
     const all = (await fight({ action: 'roll' })).json();
     assert.deepEqual(all.rolls.map((x) => x.id), [goblin.id]); // only those not rolled yet
 
@@ -141,7 +141,7 @@ test('initiative from the dice (the sheet or the map): it goes into every fight 
     const res = (await roll({ notation: '1d20+3', label: 'Initiative', initiative: true })).json();
     assert.deepEqual(res.initiative, [{ map_id: res.initiative[0].map_id, map: 'Cave', token_id: thorin.id, name: 'Thorin' }]);
     let combat = (await t.request('GET', base)).json().combat;
-    assert.deepEqual(combat.entries.find((e) => e.id === thorin.id), { id: thorin.id, init: res.total, mod: 3, moved: 0 });
+    assert.deepEqual(combat.entries.find((e) => e.id === thorin.id), { id: thorin.id, init: res.total, mod: 3, moved: 0, used: [] });
     assert.equal(combat.entries.find((e) => e.id === mira.id).init, null);
     const seen = (await t.request('GET', `/campaigns/${t.campaign.id}/rolls`, { as: t.alex.token })).json().rolls;
     assert.equal(seen[0].label, 'Initiative');
@@ -159,7 +159,7 @@ test('initiative from the dice (the sheet or the map): it goes into every fight 
     // Alex's roll with advantage: the modifier is what's added to the kept die.
     const adv = (await roll({ notation: '1d20+1', mode: 'advantage', initiative: true }, t.alex.token)).json();
     combat = (await t.request('GET', base)).json().combat;
-    assert.deepEqual(combat.entries.find((e) => e.id === mira.id), { id: mira.id, init: adv.total, mod: 1, moved: 0 });
+    assert.deepEqual(combat.entries.find((e) => e.id === mira.id), { id: mira.id, init: adv.total, mod: 1, moved: 0, used: [] });
     assert.equal(adv.natural + 1, adv.total);
   } finally {
     await t.cleanup();

@@ -81,6 +81,36 @@ export function spellTargets(spell, slot = null) {
   return { max: Math.min(12, n), self };
 }
 
+/** Spells known to split into several darts, rays or beams, in case a looked-up text words it differently. */
+const BEAM_SPELLS = {
+  'magic missile': { word: 'dart', base: 3 },
+  'scorching ray': { word: 'ray', base: 3 },
+  'eldritch blast': { word: 'beam', base: 1, by_level: [[17, 4], [11, 3], [5, 2]] },
+};
+
+/**
+ * A spell made of several darts, rays or beams that can go at one target or several (Magic Missile's darts,
+ * Scorching Ray's rays, Eldritch Blast's beams), cast at `slot` by a caster of character level `level`:
+ * { word: 'dart' | 'ray' | 'beam', count }, or null for an ordinary spell. Read from its text ("You create
+ * three glowing darts… one creature or several", "one more dart for each slot level above 1st", "two beams
+ * at 5th level, three beams at 11th level"), or the three spells above by name.
+ */
+export function spellBeams(spell, { slot = null, level = 1 } = {}) {
+  const text = `${spell?.description ?? ''} ${spell?.higher_levels ?? ''}`;
+  const known = BEAM_SPELLS[String(spell?.name ?? '').trim().toLowerCase()];
+  const split = /one (?:creature|target) or several|same target or (?:at )?different|one target or (?:more|several)|different (?:creatures|targets)/i.test(text);
+  const said = text.match(/\b(a|an|one|two|three|four|five|six|\d+) (?:\w+ ){0,2}?(dart|ray|beam)s?\b/i);
+  if (!known && !(split && said)) return null;
+  const word = known?.word ?? said[2].toLowerCase();
+  let count = known?.base ?? (Number(said[1]) || COUNT[said[1].toLowerCase()] || 1);
+  // A cantrip's beams by character level ("two beams at 5th level").
+  const steps = known?.by_level ?? [...text.matchAll(new RegExp(`\\b(\\w+) ${word}s? at (\\d+)(?:st|nd|rd|th) level`, 'gi'))].map((m) => [Number(m[2]), Number(m[1]) || COUNT[m[1].toLowerCase()] || 1]);
+  for (const [at, n] of [...steps].sort((a, b) => b[0] - a[0])) if (level >= at) { count = Math.max(count, n); break; }
+  // One more for each slot level above the spell's own.
+  if (spell?.level >= 1 && slot > spell.level && (known || new RegExp(`\\b(?:one|an) (?:more|additional) ${word}\\b`, 'i').test(text))) count += slot - spell.level;
+  return { word, count: Math.min(12, count) };
+}
+
 /**
  * What a spell does that isn't damage, for the map: { conditions, lasting, difficult, targets }. `kind` is
  * the action's: conditions come on a failed save for a save spell, and straight away for a spell with no
