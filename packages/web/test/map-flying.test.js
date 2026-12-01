@@ -101,7 +101,7 @@ test('the DM drags a roof at the height in the box, clicks it to change its heig
   });
 });
 
-test('a flyer knocked prone shows it falls (unless it hovers); the DM moves it down', async () => {
+test('a flyer knocked prone shows it falls (unless it hovers); Fall drops it, rolls the damage and leaves it prone', async () => {
   await withPage({
     setup: { llm: mapLLM() },
     before: async (t) => {
@@ -111,9 +111,23 @@ test('a flyer knocked prone shows it falls (unless it hovers); the DM moves it d
       return { map, dana: await addDm(t) };
     },
     page: (t, { dana }) => ({ as: dana }),
-  }, async (page) => {
+  }, async (page, t, { map }) => {
     await openMapTab(page);
     assert.equal(tokenEl(page, 'Harpy').querySelector('.token-up').textContent, '↑20 falls!');
     assert.equal(tokenEl(page, 'Wisp').querySelector('.token-up').textContent, '↑20');
+
+    // Fall: 2d6 for 20 ft, from "The ground", on a card; it's on the ground after.
+    page.key(tokenEl(page, 'Harpy'), 'Enter');
+    page.window.confirm = () => true;
+    page.click(page.$$('#map-selection button').find((b) => b.textContent === 'Fall'));
+    await page.waitFor(() => t.maps.get(t.campaign.id, map.id).tokens.find((x) => x.name === 'Harpy').elevation === 0, { what: 'the harpy on the ground' });
+    const now = t.maps.get(t.campaign.id, map.id);
+    const after = now.tokens.find((x) => x.name === 'Harpy');
+    assert.ok(after.conditions.includes('prone'));
+    const entry = now.attacks.at(-1);
+    assert.equal(entry.attacker.name, 'The ground');
+    assert.equal(entry.action.name, 'Fall (20 ft)');
+    assert.equal(entry.action.dice, '2d6');
+    assert.ok(entry.targets[0].amount >= 2 && entry.targets[0].amount <= 12);
   });
 });

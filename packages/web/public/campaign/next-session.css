@@ -1,0 +1,13 @@
+/* The next session (next-session.js): the top bar button and its dialog. */
+.next-open.needs-reply { box-shadow: inset 0 -2px 0 var(--accent); }
+.next-session .next-when { margin: 0.25rem 0 0.5rem; }
+.next-session .next-when p { margin: 0.25rem 0 0; }
+.next-mine { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
+.next-who { list-style: none; padding: 0; margin: 0.25rem 0 0.75rem; display: grid; gap: 0.2rem; }
+.next-reply { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2rem 0.4rem; border-radius: 6px; }
+.next-reply.yes strong { color: var(--accent); }
+.next-reply.maybe strong { color: var(--muted); }
+.next-reply.no strong { color: var(--error); }
+.next-reply.none strong { color: var(--muted); font-weight: 400; }
+.next-form { display: grid; gap: 0.4rem; margin-top: 0.5rem; }
+.next-form label { display: grid; gap: 0.15rem; }

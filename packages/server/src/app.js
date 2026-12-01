@@ -16,6 +16,7 @@ import { SpendingCapError } from './llm/index.js';
 import { RateLimitError } from './qa/agent.js';
 import { SheetConflictError } from './sheets/store.js';
 import { registerAccounts } from './routes/accounts.js';
+import { registerCompendium } from './routes/compendium.js';
 import { registerCampaign } from './routes/campaign.js';
 import { registerCharacters } from './routes/characters.js';
 import { registerTable } from './routes/table.js';
@@ -417,6 +418,7 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
   registerLevelUp(app, r);
   registerCompanions(app, r);
   registerItemActions(app, r);
+  registerCompendium(app, r);
   registerWikiOverview(app, r);
   registerWikiTransfer(app, r);
   registerWikiBoards(app, r);
