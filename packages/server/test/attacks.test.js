@@ -501,6 +501,10 @@ test('Magic Missile: its darts shared between targets, each rolled on its own; o
     const four = await attack({ attacker: mira.id, action: mm.id, slot: 2, beams: [goblin.id, goblin.id, orc.id, orc.id] }, t.alex.token);
     assert.equal(four.statusCode, 200, four.body);
     assert.equal(four.json().attack.targets.length, 4);
+  } finally {
+    await t.cleanup();
+  }
+});
 
 const CLERIC_SPELLS = [
   { name: 'Bless', level: 1, school: 'Enchantment', range: '30 feet', concentration: true, duration: 'Concentration, up to 1 minute', description: 'You bless up to three creatures of your choice within range. Whenever a target makes an attack roll or a saving throw before the spell ends, the target can roll a d4 and add the number rolled to the attack roll or saving throw.' },
