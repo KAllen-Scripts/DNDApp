@@ -181,6 +181,12 @@ async function save() {
     if (!res) return; // logged out: the login screen is showing
     state.version = res.version;
     state.savedSheet = sent;
+    // Timers on the campaign clock are the server's (durations.js): take what it saved.
+    if (res.sheet?.timers && JSON.stringify(res.sheet.timers) !== JSON.stringify(state.sheet.timers ?? [])) {
+      state.sheet.timers = res.sheet.timers;
+      state.savedSheet.timers = res.sheet.timers;
+      refresh();
+    }
     announce();
     status(state.dirty ? 'Saving soon…' : 'Saved');
   } catch (err) {

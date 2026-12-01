@@ -186,6 +186,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Sheet gaps 9: durations on the clock
+- `shared/src/durations.js`: `sheet.timers` (server-owned) for concentration, long non-concentration spells (Mage Armor), Wild Shape forms and timed companions; started by `sheets.save` (`stampTimers`) and casts (`spellTimer`), ended when the DM moves the clock forward (`moveClock` → `expireTimers`, note "X ended"); the header shows "until Day N, HH:MM". Tests: shared durations, server durations, web sheet-spells.
+
 ### 2026-12-01: Initiative extras: group, delay, ready (map combat gaps)
 - Group identical creatures (one roll per kind), Delay / Act, Ready… in the turn order (`initiativeGroup`, `actAfterTurn`, `stepTurn` skipping `delayed` in shared map.js; `rollNpcs` in maps/fight.js; routes/combat.js; map/combat.js). Tests: server and web combat.test.js.
 
