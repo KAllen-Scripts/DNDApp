@@ -1385,3 +1385,24 @@ test('sheet: flying (owner, 2026-11-28): wings a race always has, a flying item 
     assert.equal(by.options[0].textContent, 'Winged tiefling (bat wings) only');
   });
 });
+
+test('inventory: an unidentified item shows "Not identified"; Identify asks the server and shows what it really is', async () => {
+  await withPage(sheetPage({
+    before: async (t) => {
+      const ring = (await t.request('POST', `/campaigns/${t.campaign.id}/items`, { body: { name: 'Ring of Protection', kind: 'magic', rarity: 'rare', attunement: true, text: 'You gain a +1 bonus to AC and saving throws while wearing this ring.', unidentified: true } })).json();
+      t.sheets.save(t.campaign.id, t.sam.id, {
+        ...emptySheet({ name: 'Thorin' }), race: 'Human', classes: [{ name: 'Fighter', level: 1 }],
+        inventory: [{ id: 'r1', item_id: ring.id, name: 'Unknown ring', kind: 'magic', attunement: true, unidentified: true, text: 'Not identified yet.' }],
+      });
+    },
+  }), async (page, t) => {
+    page.click('[data-tab=inventory]');
+    assert.match(page.text('#inventory .gear-row[data-id="r1"]'), /Unknown ring.*Not identified/);
+    page.click(page.el('#inventory [aria-label="Identify Unknown ring"]'));
+    await page.waitFor(() => /Unknown ring is Ring of Protection!/.test(page.text('#gear-status')), { what: 'identified' });
+    assert.ok(page.dialogs.some((d) => /Identify Unknown ring\?/.test(d.message ?? d)), 'asked first');
+    assert.deepEqual(page.$$('#inventory .gear-title').map((e) => e.textContent), ['Ring of Protection']);
+    assert.doesNotMatch(page.text('#inventory'), /Not identified/);
+    assert.equal(t.sheets.get(t.campaign.id, t.sam.id).sheet.inventory[0].rarity, 'rare');
+  });
+});

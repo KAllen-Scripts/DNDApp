@@ -125,6 +125,7 @@ export const GUIDE = [
       { name: 'Tracking', what: 'Weight carried, charges, attunement, and magic items\' effects on the sheet.', example: 'Equip a Ring of Protection and your AC and saves go up by 1.' },
       { name: 'Shopping', what: 'Pick a merchant\'s token on the map and press Shop. The coins come off your sheet, with change.', example: 'Buy a Potion of Healing for 50 gp and it lands in your Inventory.' },
       { name: 'Selling', what: 'In a shop, open Sell to see what the merchant pays for each of your things (half their worth unless the DM says).', example: 'Sell a Longsword (15 gp) for 7 gp 5 sp.' },
+      { name: 'Identify', what: 'A magic item you got unidentified shows as "Unknown ring" until you press Identify or attune to it.', example: 'Cast Identify, press Identify: it was a Ring of Protection.' },
     ],
   },
   {
@@ -372,6 +373,7 @@ export const GUIDE = [
       { name: 'Items', what: 'Make one, Look up one by name, or Find online.' },
       { name: 'Merchants', what: 'Items with prices and stock. Restock every so many long rests, or Restock now.', example: 'The chandler: 10 torches, back to 10 every 2 long rests.' },
       { name: 'On the map', what: 'Place on map puts the merchant down as a token with a gold badge.' },
+      { name: 'Unidentified items', what: 'Tick "Players get it unidentified" on an item: players see only its guise until they identify it.', example: 'A Cloak of Elvenkind sold as "A grey hooded cloak".' },
       { name: 'Buying from players', what: 'Each merchant pays a share of what things are worth (50% by default), or buys nothing. Edit sets it.', example: 'A fence who pays 30%.' },
       { name: 'Sales', what: 'Who bought and sold what.' },
       { name: 'What players carry', what: 'Items shows each player\'s equipped gear, AC, weight and attunements.' },

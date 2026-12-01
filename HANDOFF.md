@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Unidentified magic items
+- Gaps list, Items 2: the DM ticks "Players get it unidentified" on an item (optional guise); players see "Unknown ring" in shops and their Inventory until Identify (or attuning) fills in the real item on the server (`POST /sheet/gear/identify`, `giveItem`/`identified` in `items/store.js`). docs/spec/creatures-items.md. Tests: server merchants, web sheet.
+
 ### 2026-11-30: Selling to merchants
 - Players sell their things in a merchant's shop (Sell to <name>): the merchant pays its buy rate (50% by default, the DM's per merchant, or doesn't buy) of the merchant's price, the DM's item price, the PHB price or a magic item's rarity price (`shared/src/prices.js`); coins onto the sheet, line down, the merchant's stock up, a "sold" line in Sales. `POST …/merchants/:mid/sell`; docs/spec/creatures-items.md. Tests: merchants (server, web), coins.
 
