@@ -6,6 +6,7 @@ import { api, storage } from '../page/api.js';
 import { base, report, state, status } from './state.js';
 import { roll, rollModeFromEvent } from '../dice/dice.js';
 import { $, h } from '../page/dom.js';
+import { TURN_USES, ownToken } from '/shared/map.js';
 import { timedChips, timedForm } from './timed.js';
 
 // ---------- initiative (the turn order in a fight) ----------
@@ -26,6 +27,37 @@ async function combat(body) {
   } catch (err) {
     report(err);
   }
+}
+
+// ---------- what a creature has left this turn ----------
+
+const USE_NAMES = { action: 'Action', bonus: 'Bonus', reaction: 'Reaction' };
+const USE_TITLES = { action: 'its action this turn', bonus: 'its bonus action this turn', reaction: 'its reaction (back at the start of its turn)' };
+
+/**
+ * What a token in the fight has left this turn: Action, Bonus, Reaction (crossed out when used) and the
+ * feet it can still move. Whoever runs it (the DM, or its player) taps one to tick it off or give it back;
+ * attacks from the map tick them off by themselves. Null when it isn't in the fight.
+ */
+export function turnStrip(token) {
+  const c = state.current?.combat;
+  const e = c?.entries.find((x) => x.id === token.id);
+  if (!e) return null;
+  const mine = state.canEdit || ownToken(token, state.userId);
+  const used = new Set(e.used ?? []);
+  const pips = TURN_USES.map((u) => {
+    const label = `${USE_NAMES[u]}${used.has(u) ? ' (used)' : ''}`;
+    const attrs = { class: `turn-use${used.has(u) ? ' used' : ''}`, 'data-use': u, title: `${token.name}: ${USE_TITLES[u]}${used.has(u) ? ' is used' : ' is left'}${mine ? '. Tap to change.' : ''}` };
+    return mine
+      ? h('button', { type: 'button', ...attrs, 'aria-pressed': String(used.has(u)), 'aria-label': `${token.name}: ${label}`, onclick: () => combat({ action: 'use', id: token.id, use: { [u]: !used.has(u) } }) }, USE_NAMES[u])
+      : h('span', attrs, USE_NAMES[u]);
+  });
+  const unit = state.current.scale?.unit ?? 'ft';
+  const moved = Math.round((e.moved ?? 0) * 10) / 10;
+  const feet = token.move_speed
+    ? `${Math.max(0, Math.round((token.move_speed - moved) * 10) / 10)} ${unit} left`
+    : moved ? `moved ${moved} ${unit}` : '';
+  return h('span', { class: 'turn-strip small', 'data-turn-strip': token.id }, ...pips, feet ? h('span', { class: 'turn-feet muted', title: token.move_speed ? `Moved ${moved} of ${token.move_speed} ${unit} this turn` : 'How far it has moved this turn' }, feet) : null);
 }
 
 // ---------- moving the panel (its header is the handle) ----------
@@ -114,6 +146,16 @@ function initMoving(panel) {
   window.addEventListener('dndlook', placeCombat);
 }
 
+// Creatures of one kind ("Goblin 1".."Goblin 4") share one initiative roll: kept per browser.
+const GROUP_KEY = 'dndapp.groupInitiative';
+const groupOn = () => storage.get(GROUP_KEY) === '1';
+
+/** Ready: what it's waiting for, until its next turn (empty takes it off). */
+function readyDialog(t, e) {
+  const text = prompt(`${t.name} readies an action. What's the trigger and what happens? (Empty takes it off.)`, e.ready ?? '');
+  if (text !== null) combat({ action: 'ready', id: t.id, text: text.slice(0, 120) });
+}
+
 /** Start a fight with some caught by surprise: tick who. */
 function surpriseDialog() {
   const dialog = $('#map-dialog');
@@ -124,7 +166,7 @@ function surpriseDialog() {
       e.preventDefault();
       const surprised = boxes.map((b) => b.querySelector('input')).filter((i) => i.checked).map((i) => i.value);
       dialog.close();
-      combat({ action: 'start', surprised });
+      combat({ action: 'start', surprised, group: groupOn() });
     } },
       h('h2', {}, 'Start a fight with surprise'),
       h('p', { class: 'muted small' }, 'Tick who is caught by surprise. 2014 rules: they get no turn in the first round. 2024 rules: they roll initiative with disadvantage.'),
@@ -171,14 +213,15 @@ function drawCombat() {
     renderCombat();
   } }, '✕');
   if (!c) {
-    return panel.replaceChildren(
+    return panel.replaceChildren(...[
       h('header', { title: MOVE_HINT }, h('strong', {}, 'Initiative'), close),
       h('p', { class: 'muted small' }, state.canEdit
         ? 'No fight on this map. Start one: everyone on the map joins, and NPCs and enemies roll straight away (with their Dexterity from the stat block). Players roll their own.'
         : 'No fight on this map.'),
-      h('footer', {}, state.canEdit ? h('button', { class: 'primary', onclick: () => combat({ action: 'start' }) }, 'Start a fight') : null,
+      state.canEdit ? h('label', { class: 'map-check small', title: 'Goblin 1, Goblin 2… roll once and go together' }, h('input', { type: 'checkbox', checked: groupOn(), 'aria-label': 'Group identical creatures', onchange: (ev) => storage.set(GROUP_KEY, ev.target.checked ? '1' : null) }), ' Group identical creatures') : null,
+      h('footer', {}, state.canEdit ? h('button', { class: 'primary', onclick: () => combat({ action: 'start', group: groupOn() }) }, 'Start a fight') : null,
         state.canEdit && map.tokens.length ? h('button', { class: 'ghost', title: 'Some are caught by surprise', onclick: surpriseDialog }, 'With surprise…') : null),
-    );
+    ].filter(Boolean));
   }
   const byId = new Map(map.tokens.map((t) => [t.id, t]));
   const turnToken = byId.get(c.turn);
@@ -194,19 +237,27 @@ function drawCombat() {
     } else {
       init = h('span', { class: 'init' }, e.init ?? '–');
     }
-    return [h('li', { class: `${c.turn === e.id ? 'current' : ''}${t.hidden ? ' hidden-token' : ''}`, 'data-id': t.id },
+    // Whose turn it is: what they have left, on a line of its own; anyone else: only a used reaction.
+    const strip = c.turn === e.id ? turnStrip(t) : null;
+    const reacted = c.turn !== e.id && (e.used ?? []).includes('reaction') ? h('span', { class: 'turn-reacted muted small', title: `${t.name} has used its reaction` }, '↺✕') : null;
+    return [h('li', { class: `${c.turn === e.id ? 'current' : ''}${t.hidden ? ' hidden-token' : ''}${strip ? ' with-strip' : ''}`, 'data-id': t.id },
       h('span', { class: 'swatch', style: `background:${t.color}` }),
       h('button', { class: 'who', title: `${t.name}: show on the map`, onclick: () => select(t.id) }, t.name),
       hpShort(t) ? h('span', { class: 'hp muted small', title: 'Hit points' }, hpShort(t)) : null,
       e.surprised && !(state.canEdit && c.round === 1) ? h('span', { class: 'surprised small', title: 'Surprised: under 2014 rules no turn this round; under 2024, initiative with disadvantage' }, '!') : null,
       state.canEdit && c.round === 1 ? h('button', { class: `ghost icon-btn surprise-toggle${e.surprised ? ' on' : ''}`, 'aria-pressed': String(!!e.surprised), 'aria-label': `${t.name} is surprised`, title: e.surprised ? 'Surprised (press to take it off)' : 'Mark as surprised', onclick: () => combat({ action: 'surprise', id: t.id, surprised: !e.surprised }) }, '!') : null,
+      e.ready ? h('span', { class: 'readied small', title: `Readied: ${e.ready}` }, '⚑') : null,
+      e.delayed ? h('span', { class: 'delayed muted small', title: 'Holding its turn back until it acts' }, 'waiting') : null,
+      e.delayed && mine(t) ? h('button', { class: 'ghost', 'aria-label': `${t.name} acts now`, title: 'Take its turn straight after the one now (and keep that place)', onclick: () => combat({ action: 'act', id: t.id }) }, 'Act') : null,
       init,
       mine(t) && (e.init == null || state.canEdit) ? h('button', { class: 'ghost', 'aria-label': `Roll initiative for ${t.name}`, title: 'Roll a d20 plus their initiative', onclick: (ev) => (e.init == null && !state.canEdit && t.kind === 'pc'
         // A player's own character's roll goes through the dice (3D, shared like any roll) and into the fight;
         // a companion's or summon's is rolled by the server from its stat block, like an NPC's.
         ? roll(null, { label: 'Initiative', initiative: true, mode: rollModeFromEvent(ev) })
         : combat({ action: 'roll', id: t.id })) }, e.init == null ? 'Roll' : '↻') : null,
-      state.canEdit ? h('button', { class: 'ghost icon-btn', 'aria-label': `Take ${t.name} out of the fight`, onclick: () => combat({ action: 'remove', id: t.id }) }, '✕') : null),
+      reacted,
+      state.canEdit ? h('button', { class: 'ghost icon-btn', 'aria-label': `Take ${t.name} out of the fight`, onclick: () => combat({ action: 'remove', id: t.id }) }, '✕') : null,
+      strip),
     // Timed effects on it (Dodge, Sap, burning): until when, and ✕ to end one.
     timedChips(map, t)];
   });
@@ -226,6 +277,12 @@ function drawCombat() {
     footer.push(h('button', { class: 'ghost danger', onclick: () => confirm('End the fight? The turn order is cleared.') && combat({ action: 'end' }) }, 'End fight'));
   } else if (turnToken && turnToken.user_id === state.userId) {
     footer.push(h('button', { class: 'primary', onclick: () => combat({ action: 'next' }) }, 'End my turn'));
+  }
+  // Whoever's turn it is (theirs, or any for the DM) can hold it back or ready an action.
+  const turnEntry = c.entries.find((e) => e.id === c.turn);
+  if (turnToken && turnEntry && mine(turnToken)) {
+    footer.push(h('button', { class: 'ghost', title: `${turnToken.name} waits and acts later (press Act on its row)`, onclick: () => combat({ action: 'delay', id: turnToken.id }) }, 'Delay'));
+    footer.push(h('button', { class: 'ghost', title: 'Ready an action for a trigger, until its next turn', onclick: () => readyDialog(turnToken, turnEntry) }, turnEntry.ready ? 'Readied ⚑' : 'Ready…'));
   }
   panel.replaceChildren(
     h('header', { title: MOVE_HINT }, h('strong', {}, `Round ${c.round}`), h('span', { class: 'muted small whose' }, whose), close),
