@@ -25,6 +25,7 @@ import { TIMED_PRESETS, addTimed, untilLeft } from '@dndapp/shared/turn-effects.
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
+import { markOnce, onceUsed } from '@dndapp/shared/attack-riders.js';
 import { flanking, mapFacts, spellFacts, tokenFacts } from '../modules/facts.js';
 
 /** Which side a token is on, for "an ally within 5 ft" (Sneak Attack): the party, the enemies, or nobody's. */
@@ -172,7 +173,9 @@ export function registerAttacks(app, r) {
       if (sheet) {
         const near = target ? allyNear(map, token, target) : false;
         const rs = attackRiders(sheet.sheet, sheet.calc.values, x, { edition });
-        if (rs.length) riders[x.id] = rs.map((rd) => ({ id: rd.id, name: rd.name, note: rd.note, dice: rd.dice, ...(rd.hit && { hit: rd.hit }), checked: rd.suggest(sit?.mode ?? 'normal', near), ...(rd.options && { options: rd.options, picked: rd.picked }) }));
+        // Once a turn: one already landed this turn is offered unticked, and said so.
+        const spent = onceUsed(map.combat, token.id);
+        if (rs.length) riders[x.id] = rs.map((rd) => ({ id: rd.id, name: rd.name, note: rd.note, dice: rd.dice, ...(rd.hit && { hit: rd.hit }), checked: !(rd.once && spent.includes(rd.id)) && rd.suggest(sit?.mode ?? 'normal', near), ...(rd.once && spent.includes(rd.id) && { used: true }), ...(rd.options && { options: rd.options, picked: rd.picked }) }));
       }
       return { ...actionView(x), ...(sit && { situation: { mode: sit.mode, reasons: sit.reasons } }) };
     });
@@ -444,6 +447,9 @@ export function registerAttacks(app, r) {
     const defenses = new Map(targets.map((t) => [t.id, defensesOf(a.cid, t, edition)]));
     const riders = [...(pre.sheet ? attackRiders(pre.sheet.sheet, pre.sheet.calc.values, action, { edition, picks: body.rider_options }).filter((rd) => body.riders.includes(rd.id)) : []), ...mods.riders];
     // What the riders use up (Divine Smite's slot, a superiority die...): refused now if there's none left, spent below on a hit.
+    // Once a turn (Sneak Attack, Colossus Slayer…): a player can't add one that already landed this turn; the DM can.
+    const again2 = riders.filter((rd) => rd.once && onceUsed(map.combat, attacker?.id).includes(rd.id));
+    if (again2.length && !dm) throw new BadRequestError(`${again2.map((rd) => rd.name).join(' and ')} ${again2.length > 1 ? 'are' : 'is'} once a turn and already landed this turn. Untick ${again2.length > 1 ? 'them' : 'it'} to attack.`);
     const spends = riders.filter((rd) => rd.spend).map((rd) => ({ ...rd.spend, name: rd.name }));
     let sheetAfterSpends = null;
     if (spends.length && pre.sheet) {
@@ -498,6 +504,12 @@ export function registerAttacks(app, r) {
           fighter.used = [...(fighter.used ?? []), use];
           entry.action.turn_use = use;
         }
+      }
+      // Once-a-turn riders that landed (on a hit) count for this turn.
+      const onceIds = riders.filter((rd) => rd.once).map((rd) => rd.id);
+      if (attacker && onceIds.length && result.targets.some((x) => x.hit === true)) {
+        const marked = markOnce(m.combat, attacker.id, onceIds);
+        if (marked) entry.action.once = marked;
       }
       const under = [];
       for (const res of result.targets) {
@@ -884,6 +896,9 @@ export function registerAttacks(app, r) {
         }
         const fighter = e.action.turn_use && m.combat?.entries.find((x) => x.id === e.attacker.id);
         if (fighter) fighter.used = (fighter.used ?? []).filter((u) => u !== e.action.turn_use);
+        // Its once-a-turn riders can be used again this turn.
+        const onceEntry = e.action.once && m.combat?.entries.find((x) => x.id === e.attacker.id);
+        if (onceEntry && onceEntry.once?.at === e.action.once.at) onceEntry.once.ids = onceEntry.once.ids.filter((x) => !e.action.once.ids.includes(x));
         if (e.action.used && e.action.slot) {
           const attacker = m.tokens.find((t) => t.id === e.attacker.id);
           const s = attacker && sheetOf(a.cid, attacker);
