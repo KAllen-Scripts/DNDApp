@@ -183,6 +183,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Loot piles on the map
+- Gaps list, Maps (DM tools) 3: a token's `loot` (coins and things; the DM's **Add loot** dialog, typed or from their items, 💰 on the token); a player next to it presses **Take…** and it lands on their sheet through the DM's Give (`PUT .../tokens/:tid/loot`, `POST .../loot/take`, `normalizeLoot` in shared/map.js, `map/loot.js`). Tests: server map-loot.test.js, web map-loot.test.js.
+
 ### 2026-12-01: Weather, water and light spilling past walls
 - Gaps list, Maps (DM tools) 6: Fog & sight's **Weather** (`map.weather`: rain, snow, mist), Edit map's **Water** (terrain with `water`, ripples), and at night a faint unclipped lift round each light (`map/weather.js`, lighting.js). Looks only. Tests: server walls.test.js "weather", web map-weather.test.js. Needs a look on Kenny's phone (docs/vscode-checks.md).
 

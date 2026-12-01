@@ -137,6 +137,7 @@ For running a fight, the DM has:
 - **Hidden** tokens that players don't see at all.
 - **Stat block (AI)**: fills in an enemy's 5e stat block, hit points and size, copied from the DM's own creature of that name if there is one, else from the group's books (it says which book and page), else from the AI's memory. Only the DM sees it.
 - **Who is it?** in Add token: pick the Kind, then a player, one of your creatures or someone from the campaign's records, with a search box (put someone the archivist knows about on the map and read their record from there).
+- **Loot piles**: pick a token and press **Add loot** (or **Loot…**) to put coins and things on it, typed or from your items; a 💰 shows on it. A player whose character stands next to it (within 2½ squares) picks it, sees what it has and presses **Take…** for some or all; it goes onto their sheet through Give, saying where it came from, and an emptied pile goes away.
 - **Token pictures** for NPCs and enemies (optionally every token with the same name).
 - **Surprise**: **With surprise…** starts a fight and lets the DM tick who's caught off guard (or press ! on a row in round 1). Under 2014 rules their first turn is passed over; under 2024 they roll initiative with disadvantage.
 - **Initiative**: start a fight; NPCs roll with their stat block's Dex, players roll their own (or type it); turns and rounds, a ring on whose turn it is.
