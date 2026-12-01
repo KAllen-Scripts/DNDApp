@@ -186,6 +186,9 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 ### 2026-12-01: Monster turns (Multiattack, Recharge, legendary, lair)
 - Gaps list pick 5. New `shared/src/monster-actions.js` reads a stat block's Multiattack, Recharge 5–6, N/Day, legendary actions and their costs, Legendary Resistance, lair actions and spell slots; what a creature used is on its token (`spent`, DM only). Server: `multiattack` and `legendary` on POST …/attack, `uses` per token, `resist` on an attack card, recharge d6s on its turn, a lair turn on 20 (`combat.lair`, `turnOrder`). Page: picker rows, turn order chips and Lair row, Legendary Resistance on cards. Spec: docs/spec/map-combat.md "Monster turns". Tests: shared/monster-actions, server/monster-turns, web/monster-turns.
 
+### 2026-12-01: Dying and death saves (gap pick 1)
+- 0 HP now means unconscious + prone, damage at 0 = failed death saves (crit 2), massive damage kills, the server rolls death saves and ticks the pips (POST /sheet/death-save), Stabilise, monsters at 0 skipped in the turn order. One rules file, `shared/src/dying.js`, used by the sheet header, map attacks (with Undo) and the roll. DM switches in settings `dying`. Design: docs/spec/map-combat.md **Dying**. Tests: shared dying.test.js, server attacks/rests, web sheet.
+
 ### 2026-12-01: Once-a-turn riders (map combat gaps)
 - Sneak Attack and other `once` riders land once a turn in a fight (`markOnce`/`onceUsed` in attack-riders.js, `once` on fight entries, routes/attacks.js; the picker says "used this turn"). Regression test in server attacks.test.js.
 

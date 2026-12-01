@@ -30,6 +30,8 @@
 /* Every row fits the panel: the name gives way (…), the rest keep their size. */
 .map-combat li { display: flex; align-items: center; gap: 0.35rem; min-width: 0; padding: 0.25rem 0.35rem; border-radius: calc(var(--radius) / 2); border-left: 3px solid transparent; }
 .map-combat li.current { background: color-mix(in srgb, #ffd54a 28%, transparent); border-left-color: #e0a800; font-weight: 600; }
+.map-combat li.out .who { text-decoration: line-through; opacity: 0.6; }
+.map-combat .down-tag { color: var(--error); font-weight: 600; }
 .map-combat li.hidden-token { opacity: 0.6; }
 .map-combat li .swatch { width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: none; }
 .map-combat li .who { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }

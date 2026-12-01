@@ -2,6 +2,7 @@
  * On a map in play: the fight (initiative and turns) and spell templates (areas of effect anyone can place).
  */
 import { LAIR_TURN, MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, TURN_USES, actAfterTurn, nextTurnPastSurprise, ownToken, stepTurn, surpriseOver } from '@dndapp/shared/map.js';
+import { outOfFight } from '@dndapp/shared/dying.js';
 import { endMapSpell, expireMapSpells } from '@dndapp/shared/spell-effects.js';
 import { endAllTimed } from '@dndapp/shared/turn-effects.js';
 import { creatureActions } from '@dndapp/shared/attacks.js';
@@ -138,11 +139,13 @@ export function registerCombat(app, r) {
         endAllTimed(m);
         m.combat = null;
       } else if (body.action === 'next' || body.action === 'prev') {
-        if (body.action === 'prev') Object.assign(m.combat, stepTurn(m.combat, -1));
+        // Monsters and NPCs at 0 hit points are passed over (the DM can switch that off: settings → dying).
+        const skip = store.getSettings(a.cid).dying.skip ? (id) => outOfFight(m.tokens.find((t) => t.id === id)) : null;
+        if (body.action === 'prev') Object.assign(m.combat, stepTurn(m.combat, -1, skip));
         else {
           // Surprise: the turn that ends is over its surprise; under 2014 rules a surprised creature's first turn is passed over.
           const ending = m.combat.turn;
-          const at = nextTurnPastSurprise(m.combat, edition);
+          const at = nextTurnPastSurprise(m.combat, edition, skip);
           skipped = at.skipped;
           Object.assign(m.combat, { round: at.round, turn: at.turn });
           surpriseOver(m.combat, [...(ending ? [ending] : []), ...skipped]);

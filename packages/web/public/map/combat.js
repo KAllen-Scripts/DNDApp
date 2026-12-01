@@ -1,6 +1,7 @@
 /**
  * The turn order panel on the map (initiative): starting and ending a fight, rolling, turns.
  */
+import { outOfFight } from '/shared/dying.js';
 import { onMap, select } from './map.js';
 import { api, storage } from '../page/api.js';
 import { base, report, state, status } from './state.js';
@@ -267,13 +268,15 @@ function drawCombat() {
     } else {
       init = h('span', { class: 'init' }, e.init ?? '–');
     }
+    // A monster or NPC at 0 hit points: down, passed over in the turn order (shared/dying.js).
+    const down = outOfFight(t);
     // Whose turn it is: what they have left, on a line of its own; anyone else: only a used reaction.
     const strip = c.turn === e.id ? turnStrip(t) : null;
     const reacted = c.turn !== e.id && (e.used ?? []).includes('reaction') ? h('span', { class: 'turn-reacted muted small', title: `${t.name} has used its reaction` }, '↺✕') : null;
-    return [h('li', { class: `${c.turn === e.id ? 'current' : ''}${t.hidden ? ' hidden-token' : ''}${strip ? ' with-strip' : ''}`, 'data-id': t.id },
+    return [h('li', { class: `${c.turn === e.id ? 'current' : ''}${t.hidden ? ' hidden-token' : ''}${strip ? ' with-strip' : ''}${down ? ' out' : ''}`, 'data-id': t.id, ...(down && { title: `${t.name} is down: their turns are skipped` }) },
       h('span', { class: 'swatch', style: `background:${t.color}` }),
       h('button', { class: 'who', title: `${t.name}: show on the map`, onclick: () => select(t.id) }, t.name),
-      hpShort(t) ? h('span', { class: 'hp muted small', title: 'Hit points' }, hpShort(t)) : null,
+      down ? h('span', { class: 'down-tag small' }, 'Down') : hpShort(t) ? h('span', { class: 'hp muted small', title: 'Hit points' }, hpShort(t)) : null,
       ...monsterChips(t),
       e.surprised && !(state.canEdit && c.round === 1) ? h('span', { class: 'surprised small', title: 'Surprised: under 2014 rules no turn this round; under 2024, initiative with disadvantage' }, '!') : null,
       state.canEdit && c.round === 1 ? h('button', { class: `ghost icon-btn surprise-toggle${e.surprised ? ' on' : ''}`, 'aria-pressed': String(!!e.surprised), 'aria-label': `${t.name} is surprised`, title: e.surprised ? 'Surprised (press to take it off)' : 'Mark as surprised', onclick: () => combat({ action: 'surprise', id: t.id, surprised: !e.surprised }) }, '!') : null,

@@ -5,6 +5,7 @@
  */
 import { api } from '../page/api.js';
 import { ATTACK_DAMAGE, EDITIONS, TRAVEL_PARTS, TRAVEL_TIME, WEIGHT_RULES, normalizeSettings } from '/shared/settings.js';
+import { DYING_PARTS } from '/shared/dying.js';
 import { setSheetSettings } from '../sheet/sheet.js';
 import { backgroundsSection } from './backgrounds.js';
 import { calendarSection } from './calendar.js';
@@ -95,6 +96,13 @@ function openDialog() {
   attackOn.addEventListener('change', () => save({ attacks: { on: attackOn.checked } }, attackSaved));
   attackDamage.addEventListener('change', () => save({ attacks: { damage: attackDamage.value } }, attackSaved));
   attackAc.addEventListener('change', () => save({ attacks: { show_ac: attackAc.checked } }, attackSaved));
+  // Dropping to 0 hit points (shared/dying.js): each rule can be switched off; the pips stay editable anyway.
+  const dying = Object.entries(DYING_PARTS).map(([k, label]) => {
+    const box = h('input', { type: 'checkbox', 'data-dying': k });
+    box.checked = state.settings.dying[k];
+    box.addEventListener('change', () => save({ dying: { [k]: box.checked } }, 'Saved. Sheets and the map follow it now.'));
+    return h('label', { class: 'check' }, box, ` ${label}`);
+  });
   // The DM's own backgrounds (campaign/backgrounds.js): every player's sheet suggests them.
   // The calendar (campaign/calendar.js): what the clock's days are called, everywhere.
   const calendar = calendarSection({ get: () => state.settings, save });
@@ -119,6 +127,9 @@ function openDialog() {
       h('label', { class: 'fld' }, h('span', {}, 'Damage from players\u2019 attacks lands'), attackDamage),
       h('label', { class: 'check' }, attackAc, ' Players see an enemy\u2019s AC on the result (otherwise just hit or miss)'),
       h('p', { class: 'muted small' }, 'The server rolls to hit against AC, the saves and the damage, and changes the hit points. You can undo any attack from its card or the Attack log.'),
+      h('h3', {}, 'Dying at 0 hit points'),
+      ...dying,
+      h('p', { class: 'muted small' }, 'A character at 0 hit points is unconscious and prone. Players can still tick or untick death saves by hand, so your ruling wins.'),
       backgrounds.el,
       result,
       h('div', { class: 'map-dialog-actions' }, h('span', { class: 'spacer' }), h('button', { type: 'button', class: 'primary', onclick: () => dialog.close() }, 'Done')),

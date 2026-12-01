@@ -52,7 +52,9 @@ test('hit points: damage takes temporary hit points first; heal stops at the max
   r = changeHp(s, 20, { kind: 'damage', amount: 30 });
   assert.equal(r.sheet.hp.current, 0);
   assert.equal(r.down, true);
-  assert.equal(r.concentrationDC, 15);
+  // Dropping to 0 knocks them unconscious, which ends concentration (dying.js); with the rules off, the save.
+  assert.equal(r.concentrationDC, null);
+  assert.equal(changeHp(s, 20, { kind: 'damage', amount: 30 }, { rules: { on: false } }).concentrationDC, 15);
   r = changeHp(sheetWith({ hp: { current: 0, temp: null }, death_saves: { successes: 1, failures: 2 } }), 20, { kind: 'heal', amount: 50 });
   assert.equal(r.sheet.hp.current, 20);
   assert.deepEqual(r.sheet.death_saves, { successes: 0, failures: 0 });
