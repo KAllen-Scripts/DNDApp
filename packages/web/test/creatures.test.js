@@ -286,3 +286,30 @@ test('bestiary: creatures sit under their type by challenge, people have their o
     assert.equal(page.$('#bestiary-switch [aria-selected=true]').dataset.view, 'person', 'shows where it went');
   });
 });
+
+test('creatures tab: the stat block rolls its attacks, saves, checks and skills without a map', async () => {
+  await withPage({
+    before: async (t) => {
+      const dana = await addDm(t);
+      await t.request('POST', `/campaigns/${t.campaign.id}/creatures`, { body: { name: 'Bugbear', kind: 'enemy', stats: { ac: 16, text: '### Bugbear\n| STR | DEX |\n|:-:|:-:|\n| 15 (+2) | 14 (+2) |\n\n**Saving Throws** Dex +4\n\n**Skills** Stealth +6\n\n***Morningstar.*** *Melee Weapon Attack:* +4 to hit, reach 5 ft. *Hit:* 11 (2d8 + 2) piercing damage.' } } });
+      return { dana };
+    },
+    page: (t, { dana }) => ({ as: dana }),
+  }, async (page) => {
+    page.click('[data-tab=creatures]');
+    await page.waitFor(() => page.text('#creatures').includes('Bugbear'));
+    const sent = () => page.requests.filter((r) => r.path.endsWith('/roll')).at(-1)?.body;
+    const rollButton = (text) => button(page, '#creature-dialog .stat-rolls', text);
+    for (const [text, notation, label] of [['To hit +4', '1d20+4', 'Bugbear: Morningstar to hit'], ['Damage 2d8+2', '2d8+2', 'Bugbear: Morningstar damage'], ['DEX +4', '1d20+4', 'Bugbear: DEX save'], ['Stealth +6', '1d20+6', 'Bugbear: Stealth']]) {
+      page.click(button(page, '#creatures .creature', 'Stat block'));
+      assert.ok(rollButton(text), text);
+      page.click(rollButton(text));
+      await page.settle();
+      assert.equal(sent().notation, notation);
+      assert.equal(sent().label, label);
+      assert.ok(!page.$('#creature-dialog').open, 'the dialog closes so the dice show');
+    }
+    page.click(button(page, '#creatures .creature', 'Stat block'));
+    assert.match(page.text('#creature-dialog .stat-rolls'), /Checks\s*STR \+2\s*DEX \+2/);
+  });
+});
