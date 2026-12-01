@@ -23,7 +23,7 @@ export const GUIDE = [
     items: [
       { name: 'Logging in', what: 'The admin makes your account and tells you your name and password. A login lasts 30 days from when you last used it.', example: 'Log in as "Mags", then choose a new password if asked.' },
       { name: 'Campaigns', what: 'Each campaign is separate: its own records, notes, maps and chats. In more than one? Pick after logging in.', example: '⚙ → Switch campaign to go from "Saltreach" to your other game.' },
-      { name: 'The top bar', what: 'Your tabs, then Pop out, Dice and the ⚙ menu (settings, Look, password, log out, this guide).', example: '⚙ → About the app opens this page.' },
+      { name: 'The top bar', what: 'Your tabs, then Pop out, Chat, Dice and the ⚙ menu (settings, Look, password, log out, this guide).', example: '⚙ → About the app opens this page.' },
       { name: 'Next session', what: 'The DM sets when and where the group plays next; it shows in everyone\'s top bar. Say Coming, Maybe or Can\'t make it, and see who else is.', example: '📅 Next: Fri 5 Dec, 19:00 → Coming.' },
       { name: 'Pop out', what: 'Opens the tab you are on in its own window, to keep beside another or on a second screen.', example: 'Pop out the Sheet and keep it next to the Map.' },
       { name: 'On a phone', what: 'The page fills the screen. ☰ (top right) opens the pages and settings; ⋯ on a toolbar opens the tools that didn\'t fit.', example: 'On the map, Fit, Measure, Ping and Draw float along the bottom.' },
@@ -93,6 +93,7 @@ export const GUIDE = [
     intro: 'Step-by-step character making, backgrounds, and levelling up.',
     spec: [],
     items: [
+      { name: 'Level up picks', what: 'The Level up dialog asks for Expertise, a fighting style (or other pick) and a new class\'s multiclass skill when the level gives them.', example: 'Rogue 6: pick two skills to double.' },
       { name: 'The character builder', what: 'Class, Race, Background, Ability scores, Skills, Equipment, Spells, Details, one step at a time. Nothing is required.', example: 'Point buy, the standard array, or roll 4d6 (rolled on the server).' },
       { name: 'Undo and Start over', what: 'Undo takes back one change at a time; Start over puts the sheet back as it was. ⚒ Build reopens it.' },
       { name: 'Backgrounds', what: 'Pick one and it fills in skills, its feature or feat, tools, languages, and starting gear where empty.', example: 'Pick Sailor: Athletics and Perception ticked, plus a belaying pin.' },
@@ -289,6 +290,20 @@ export const GUIDE = [
     ],
   },
   {
+    id: 'table-chat',
+    icon: '💬',
+    title: 'Table chat',
+    who: 'Everyone',
+    intro: 'The 💬 Chat button in the top bar: talk to the table, or whisper to one person.',
+    spec: [],
+    items: [
+      { name: 'To everyone', what: 'Type and press Enter; everyone in the campaign sees it at once.', example: 'Back in 5, grabbing pizza.' },
+      { name: 'Whispers', what: 'Pick "Whisper to…" to send it to one person. The DM sees every whisper.', example: 'Whisper to the DM: I pocket the gem.' },
+      { name: 'New messages', what: 'With the chat shut, the button counts new messages and each pops up briefly.' },
+      { name: 'Rolls in a message', what: 'Dice in double brackets become a roll button.', example: 'Can I try [[1d20+5]]?' },
+    ],
+  },
+  {
     id: 'compendium',
     icon: '📖',
     title: 'Compendium',
@@ -444,6 +459,7 @@ export const GUIDE = [
       { name: 'Page code failed', what: 'The AI tries to fix it; the DM sees why on the card, with Fix with the AI. Add ?safe to the address to run none.' },
       { name: 'After an update', what: 'Every module is checked again; the AI fixes any that broke (a new version you can go back from), or pauses it and says why.' },
       { name: 'Moments they hear', what: 'Attacks, damage and healing, conditions on and off, turns and fights starting and ending, initiative, death saves, a level gained, rests, rolls, checks, spells cast or ending, moves, the clock.', example: 'A sorcerer\'s spell has a 5% chance to surge.' },
+      { name: 'Giving things', what: 'A module can give a character an item or coins, or take coins back, on their sheet. It also hears items used, bought and sold.', example: 'Reward button: a Lucky coin and 25 gp.' },
       { name: 'Fights', what: 'A module can start a fight on a map, or change a creature\'s place in the initiative order.', example: 'Ambush: bringing the players here starts a fight.' },
       { name: 'The AI in play', what: 'A module can ask the AI for a few words at the table, a few times an hour at most.', example: 'A crit, narrated in a sentence.' },
       { name: 'Sheet numbers', what: 'A module can add to a character\'s AC, speed, saves, hit point maximum or spell DC, shown on their sheet.', example: 'Hardy heroes: +5 to every hit point maximum.' },

@@ -6,9 +6,9 @@
  * Improvement or a feat at the levels that give one; it shows what the level brings before it's taken.
  */
 import { api } from '../page/api.js';
-import { ABILITIES, ABILITY_NAMES, CLASSES, classKey } from '/shared/sheet.js';
+import { ABILITIES, ABILITY_NAMES, CLASSES, SKILLS, classKey } from '/shared/sheet.js';
 import { classHelp } from '/shared/creation-help.js';
-import { levelUp, levelUpChanges, levelUpChoices } from '/shared/level-up.js';
+import { levelUp, levelUpChanges, levelUpChoices, newChoicePicks } from '/shared/level-up.js';
 import { GENERAL_FEATS } from '/shared/feats.js';
 import { roll } from '../dice/dice.js';
 import { h } from '../page/dom.js';
@@ -72,6 +72,16 @@ export async function openLevelUp(ctx) {
   const feat = h('input', { type: 'text', 'aria-label': 'Feat', maxlength: 100, list: 'level-up-feats', placeholder: 'Which feat' });
   const asiBox = h('fieldset', { class: 'level-up-asi' }, h('legend', {}, edition === '2024' ? 'Ability Score Improvement (or another feat)' : 'Ability Score Improvement'),
     asiKind, first, second, feat, h('datalist', { id: 'level-up-feats' }, FEATS.map((f) => h('option', { value: f }))));
+  // Skills: a new class's multiclass skill, and expertise at the levels that give it.
+  const mcBox = h('fieldset', { class: 'level-up-multiclass' }, h('legend', {}, 'Multiclass proficiencies'));
+  const mcText = h('p', { class: 'small' });
+  const mcSkill = h('select', { 'aria-label': 'Multiclass skill' });
+  mcBox.append(mcText, h('label', { class: 'fld' }, h('span', {}, 'A skill'), mcSkill));
+  const expertBox = h('fieldset', { class: 'level-up-expertise' });
+  let expertPicks = [];
+  // Fighting styles and other picks the sheet keeps (shared/attack-extras.js).
+  const picksBox = h('div', { class: 'level-up-picks' });
+  let choicePicks = [];
   const changes = h('ul', { class: 'small level-up-changes' });
   const result = h('p', { class: 'small', role: 'status' });
 
@@ -88,10 +98,53 @@ export async function openLevelUp(ctx) {
       ...(!subclassBox.hidden && subclass.value.trim() && { subclass: subclass.value.trim() }),
       ...(asi() && { asi: asi() }),
       ...(!asiBox.hidden && asiKind.value === 'feat' && feat.value.trim() && { feat: feat.value.trim() }),
+      ...(!mcBox.hidden && mcSkill.value && { skills: [mcSkill.value] }),
+      ...(expertPicks.some((p) => p.value) && { expertise: [...new Set(expertPicks.map((p) => p.value).filter(Boolean))] }),
+      ...(choicePicks.some((p) => p.value) && { choices: [...new Set(choicePicks.map((p) => p.value).filter(Boolean))] }),
     };
+  };
+  /** The skill and pick lists for the class chosen (drawn again only when the class changes). */
+  let drawnFor = null;
+  const drawPicks = (c) => {
+    if (drawnFor === c.value) return;
+    drawnFor = c.value;
+    const skillName = (k) => SKILLS[k]?.name ?? k;
+    mcBox.hidden = !c.value.startsWith('n') || !(c.proficiencies || c.skills);
+    mcText.textContent = c.proficiencies ? `${c.name} gives: ${c.proficiencies}. Added to Other proficiencies & languages.` : '';
+    mcSkill.closest('label').hidden = !c.skills;
+    mcSkill.replaceChildren(new Option('Pick one', ''), ...(c.skills?.from ?? []).filter((k) => !state.sheet.skills[k]).map((k) => new Option(skillName(k), k)));
+    // Expertise: skills you're proficient in (or the new skill), not yet expert.
+    const n = c.expertise || 0;
+    expertBox.hidden = !n;
+    const can = Object.keys(SKILLS).filter((k) => state.sheet.skills[k] === 'proficient');
+    expertPicks = Array.from({ length: n }, (_, i) => {
+      const s = h('select', { 'aria-label': `Expertise ${i + 1}` }, new Option('Pick a skill', ''), ...can.map((k) => new Option(skillName(k), k)));
+      s.addEventListener('change', draw);
+      return s;
+    });
+    expertBox.replaceChildren(h('legend', {}, `Expertise: ${n} skill${n === 1 ? '' : 's'} you're proficient in, doubled`), ...expertPicks,
+      can.length ? '' : h('p', { class: 'muted small' }, 'No proficient skills yet: tick them on the sheet first.'));
+    // Fighting style and the like that this level adds.
+    let groups = [];
+    try {
+      const { class: idx, new_class } = c.value.startsWith('c') ? { class: c.index } : { new_class: CLASSES[c.key].name };
+      groups = newChoicePicks(state.sheet, levelUp(state.sheet, { class: idx, new_class, hp: null }, { edition }).sheet, edition);
+    } catch { groups = []; }
+    choicePicks = [];
+    picksBox.replaceChildren(...groups.map((g) => {
+      const sels = Array.from({ length: g.count }, (_, i) => {
+        const s = h('select', { 'aria-label': `${g.name}${g.count > 1 ? ` ${i + 1}` : ''}` }, new Option('Pick one (or later on the sheet)', ''), ...g.options.map((o) => new Option(o.name, o.id)));
+        s.title = '';
+        s.addEventListener('change', () => { s.title = g.options.find((o) => o.id === s.value)?.text ?? ''; draw(); });
+        choicePicks.push(s);
+        return s;
+      });
+      return h('fieldset', { class: 'level-up-pick' }, h('legend', {}, g.name), ...sels);
+    }));
   };
   const draw = () => {
     const c = chosen();
+    drawPicks(c);
     const con = Math.floor((state.sheet.abilities.con - 10) / 2);
     const plus = con ? ` ${con > 0 ? '+' : '−'} ${Math.abs(con)} Constitution` : '';
     averageText.textContent = ` Take the average: ${c.average}${plus}`;
@@ -114,6 +167,7 @@ export async function openLevelUp(ctx) {
   };
   for (const el of [pick, asiKind, first, second]) el.addEventListener('change', draw);
   for (const el of [subclass, feat]) el.addEventListener('input', draw);
+  mcSkill.addEventListener('change', draw);
 
   const take = async () => {
     const body = { ...choiceNow(), hp: hpRoll.checked ? 'roll' : 'average' };
@@ -149,6 +203,9 @@ export async function openLevelUp(ctx) {
       h('label', { class: 'check' }, hpAverage, averageText), h('label', { class: 'check' }, hpRoll, rollText)),
     subclassBox,
     asiBox,
+    mcBox,
+    expertBox,
+    picksBox,
     h('h3', {}, 'What you get'),
     changes,
     h('p', { class: 'muted small' }, 'Class features are added to your sheet. New spells and anything else the level gives you are yours to add; everything stays editable.'),
