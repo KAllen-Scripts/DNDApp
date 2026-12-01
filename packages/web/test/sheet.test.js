@@ -815,10 +815,7 @@ test('sheet: dying: Damage to 0 knocks you unconscious, damage at 0 ticks a fail
     assert.equal(byLabel(page, 'Failures 1').checked, true);
     await saved(page);
     page.click('#sheet .ds-roll');
-    await page.waitFor(async () => {
-      const { sheet } = await serverSheet(t);
-      return sheet.death_saves.successes + sheet.death_saves.failures !== 1 || sheet.hp.current > 0;
-    }, { what: 'the server to tick a death save' });
+    await page.waitFor(() => byLabel(page, 'Successes 1').checked || byLabel(page, 'Failures 2').checked || byLabel(page, 'Current hit points').value === '1', { what: 'the server to tick a death save' });
     const { sheet } = await serverSheet(t);
     assert.ok(sheet.hp.current === 1 || sheet.death_saves.successes === 1 || sheet.death_saves.failures >= 2, JSON.stringify(sheet.death_saves));
     // Stabilise: three successes, no more rolls.
