@@ -270,6 +270,8 @@ export function normalizeGear(g = {}) {
     proficient: !!g.proficient,
     attuned: !!g.attuned,
     attunement: !!g.attunement,
+    // Got unidentified (the DM's item, items/store.js giveItem): shown by its guise until identified.
+    unidentified: !!g.unidentified,
     // How rare a magic item is ("uncommon"); '' for mundane gear or when nobody said.
     rarity: str(g.rarity, 20).trim().toLowerCase(),
     magic: int(g.magic, { min: -5, max: 5, fallback: 0 }),

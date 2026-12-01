@@ -142,6 +142,43 @@ export function createSheets({ db, archive, store, onSave = () => {}, onSwitch =
     events,
 
     /**
+     * The active character's saved versions, newest first (at most `limit`), from the archive:
+     * [{ version, saved_at, by, reason, name, summary }]. The page autosaves while typing, so a run of plain
+     * saves (no reason) less than 10 minutes apart shows as its last one; saves with a reason (a rest, a level
+     * up, a spell cast) are all kept.
+     */
+    history(campaignId, userId, { limit = 100 } = {}) {
+      const current = sheets.get(campaignId, userId);
+      if (!current.version) return [];
+      const entries = archive.readSheetChanges(store.getCampaign(campaignId).slug, userId, current.number);
+      const keep = entries.map((e, i) => {
+        const next = entries[i + 1];
+        return !next || !!e.reason || !!next.reason || Date.parse(next.saved_at) - Date.parse(e.saved_at) > 10 * 60_000;
+      });
+      const kept = keep.reduce((n, k) => n + (k ? 1 : 0), 0);
+      const out = [];
+      let doc = {};
+      let seen = 0;
+      entries.forEach((e, i) => {
+        doc = applyJson(doc, e.changes);
+        if (!keep[i]) return;
+        seen += 1;
+        if (seen <= kept - limit) return; // only the newest `limit` are worked out
+        const s = normalizeSheet(doc);
+        out.push({ version: e.version, saved_at: e.saved_at, by: e.by ?? null, reason: e.reason ?? '', name: s.name, summary: summaryOf(s) });
+      });
+      return out.reverse();
+    },
+
+    /** The active character's sheet as it was at `version` (replayed from the archive), or null. */
+    atVersion(campaignId, userId, version) {
+      const current = sheets.get(campaignId, userId);
+      const entries = archive.readSheetChanges(store.getCampaign(campaignId).slug, userId, current.number).filter((e) => e.version <= version);
+      if (!entries.length || entries.at(-1).version !== version) return null;
+      return replaySheet(entries).sheet;
+    },
+
+    /**
      * The player's active character's sheet: { sheet, version, updated_at,
      * number }. Someone with none gets a blank sheet (version 0, number 1)
      * with their character and account name filled in. With `number`, that

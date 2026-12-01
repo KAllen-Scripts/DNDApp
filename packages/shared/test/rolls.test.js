@@ -88,3 +88,13 @@ test('rolls: spells add the spell attack bonus or DC, more dice when cast higher
   const cure = normalizeSpell({ name: 'Cure Wounds', level: 1, attack: '', damage: '1d8 healing', damage_mod: true, higher_damage: '1d8' });
   assert.deepEqual(spellRolls(cure, calc, 2), { kind: '', hit: null, bonus: null, dc: null, save: '', damage: '2d8+4', type: 'healing' });
 });
+
+test('spells that scale by count: darts, rays and beams; a roll made n times over', async () => {
+  const { spellShots, timesRoll } = await import('../src/rolls.js');
+  assert.deepEqual(spellShots({ name: 'Magic Missile', level: 1 }, 3), { count: 5, word: 'dart' });
+  assert.deepEqual(spellShots({ name: 'Scorching Ray', level: 2 }, 4), { count: 5, word: 'ray' });
+  assert.deepEqual(spellShots({ name: 'Eldritch Blast', level: 0 }, 0, 11), { count: 3, word: 'beam' });
+  assert.equal(spellShots({ name: 'Fireball', level: 3 }, 3), null);
+  assert.equal(timesRoll('1d4+1', 3), '3d4+3');
+  assert.equal(timesRoll('1d10+3', 1), '1d10+3');
+});

@@ -276,6 +276,14 @@ export async function tokenDialog(token = null) {
   // A player character with a saved sheet has the sheet's hit points.
   if (token?.hp_sheet) Object.assign(hpMax, { disabled: true, title: 'From the player’s character sheet' });
   const hidden = h('input', { type: 'checkbox', checked: !!token?.hidden });
+  // Or hidden from only some players (the rest see it as usual).
+  const hiddenFrom = (state.players ?? []).map((p) => ({ id: p.id, box: h('input', { type: 'checkbox', checked: !!token?.hidden_from?.includes(p.id), 'data-player': String(p.id) }), name: p.character_name || p.name }));
+  const someField = hiddenFrom.length ? h('fieldset', { class: 'map-field hidden-from' },
+    h('legend', { class: 'small' }, 'Or hidden only from'),
+    ...hiddenFrom.map((x) => h('label', { class: 'map-check small' }, x.box, ` ${x.name}`))) : null;
+  const showSome = () => { if (someField) someField.hidden = hidden.checked; };
+  hidden.addEventListener('change', showSome);
+  showSome();
   const darkvision = h('input', { type: 'number', min: '0', step: '5', value: token?.darkvision || '', placeholder: 'none' });
 
   // "Who is it?": one list for everyone a token can stand for, so the dialog
@@ -390,6 +398,7 @@ export async function tokenDialog(token = null) {
       size: Number(size.value),
       color: color.value,
       hidden: hidden.checked,
+      hidden_from: hidden.checked ? [] : hiddenFrom.filter((x) => x.box.checked).map((x) => x.id),
       darkvision: Math.max(0, Number(darkvision.value) || 0),
     };
     // Picking a player keeps whatever record the token was already linked to.
@@ -425,6 +434,7 @@ export async function tokenDialog(token = null) {
       field('Name', name),
       h('div', { class: 'map-row' }, field('Size', size), field('Colour', color), field('Max HP', hpMax), field(`Darkvision (${map.scale?.unit ?? 'ft'})`, darkvision)),
       h('label', { class: 'map-check' }, hidden, ' Hidden from players (an ambush, someone lurking)'),
+      someField,
       lookUpField,
       wikiLink.el,
       token ? null : h('p', { class: 'muted small' }, 'It appears in the middle of what you can see; drag it into place.'),
@@ -448,6 +458,42 @@ export function placeCreature(c) {
   document.querySelector('[data-tab=map]').click();
   if (!state.current) return status('Import a map first, then place your creatures on it.', true);
   placeDialog(c);
+}
+
+/**
+ * Put several of the DM's creatures on the map on screen at once (the encounter builder): [{ creature, count }],
+ * each kind in its own row in the middle of what's on screen. Resolves to what happened, in words.
+ */
+export async function placeCreatures(lines) {
+  const map = state.current;
+  if (!map) return 'Open a map on the Map tab first.';
+  const box = $('#map-view').getBoundingClientRect();
+  const middle = toImage(box.left + box.width / 2, box.top + box.height / 2);
+  const step = map.grid?.size || 70;
+  const names = [];
+  for (const [i, { creature, count }] of lines.entries()) {
+    const y = Math.max(0, Math.min(map.image.height, middle.y + (i - (lines.length - 1) / 2) * step));
+    const res = await state.guarded(() => api('POST', `${base()}/${map.id}/creatures/${creature.id}`, { count, hidden: false, x: middle.x, y }));
+    if (!res) return '';
+    onMap(res.map);
+    names.push(...res.tokens.map((t) => t.name));
+  }
+  return `On ${map.name}: ${names.join(', ')}.`;
+}
+
+/** The enemies on the map on screen, by kind ("Goblin 2" counts as a Goblin), for the encounter builder; null with no map. */
+export function enemiesOnMap() {
+  const map = state.current;
+  if (!map) return null;
+  const kinds = new Map();
+  for (const t of map.tokens.filter((x) => x.kind === 'enemy')) {
+    const name = t.name.replace(/\s+\d+$/, '');
+    const challenge = t.stats?.challenge ?? '';
+    const key = `${name.toLowerCase()}|${challenge}`;
+    const k = kinds.get(key) ?? kinds.set(key, { name, challenge, count: 0 }).get(key);
+    k.count++;
+  }
+  return [...kinds.values()];
 }
 
 function placeDialog(c) {

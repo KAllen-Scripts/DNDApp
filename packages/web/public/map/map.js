@@ -19,7 +19,7 @@ import { openCreator } from './creator/creator.js';
 import { chooseTokenPicture, undoMapEdit, fillStats, forgetPlayers, importMap, newMapDialog, recordDialog, removeToken, removeTokenPicture, saveCreature, settingsDialog, statsDialog, tokenDialog } from './dm-tools.js';
 import { renderCombat, turnStrip } from './combat.js';
 import { companionDialog, companionRolls, dismissCompanion, myCompanion } from './companions.js';
-import { attackControls, attackLog, customForm, pickTarget, seeAttacks, spellTags, stopTargeting } from './attacks.js';
+import { attackControls, attackLog, customForm, fallToken, pickTarget, seeAttacks, spellTags, stopTargeting } from './attacks.js';
 import { initMapFull } from './full-screen.js';
 import { groupsDialog, mapOptions, placeEnd, placeMove, placeStart, renderPlaces, shownNote } from './places.js';
 import { clockDialog, journeyText, onClock, renderClock, renderRoutes, roadMode, travelControls as journeyControls, travelPicked } from './travel.js';
@@ -422,7 +422,7 @@ function heightBadge(map, t, x, y) {
   const deck = t.under && bridgeAt(map, x ?? t.x, y ?? t.y);
   if (deck) return h('span', { class: 'token-up under', title: `Under the bridge (${deck.height} ft up)` }, up ? `under ${up > 0 ? '↑' : '↓'}${Math.abs(up)}` : 'under');
   if (!up) return null;
-  // A flyer knocked prone, incapacitated or held still falls unless it can hover (5e): the DM's to move down.
+  // A flyer knocked prone, incapacitated or held still falls unless it can hover (5e): Fall on its bar drops it.
   if (fallsNow(t)) return h('span', { class: 'token-up falls', title: `${Math.abs(up)} ft up and can't stay up (prone, incapacitated or held): it falls unless it can hover or magic holds it up` }, `↑${Math.abs(up)} falls!`);
   return h('span', { class: 'token-up', title: `${Math.abs(up)} ft ${up > 0 ? 'up' : 'down'}` }, `${up > 0 ? '↑' : '↓'}${Math.abs(up)}`);
 }
@@ -447,7 +447,7 @@ export function renderTokens() {
       const health = t.hp ? healthOf(t.hp) : t.health;
       const picture = tokenPicture(t);
       const el = h('div', {
-        class: `token token-${t.kind}${picture ? ' has-picture' : ''}${canMove(t) ? ' movable' : ''}${t.user_id === viewer() ? ' mine' : ''}${state.selected === t.id ? ' selected' : ''}${dragging ? ' dragging' : ''}${t.hidden ? ' hidden-token' : ''}${health === 'down' ? ' down' : ''}${state.caught.has(t.id) || state.targeting?.picked?.includes(t.id) ? ' caught' : ''}${state.targeting && state.targeting.attacker !== t.id ? ' targetable' : ''}${map.combat?.turn === t.id ? ' turn' : ''}${isUnder(map, t) ? ' under' : ''}${pins ? ' token-pin' : ''}${t.follows ? ' following' : ''}`,
+        class: `token token-${t.kind}${picture ? ' has-picture' : ''}${canMove(t) ? ' movable' : ''}${t.user_id === viewer() ? ' mine' : ''}${state.selected === t.id ? ' selected' : ''}${dragging ? ' dragging' : ''}${t.hidden ? ' hidden-token' : ''}${!t.hidden && t.hidden_from?.length ? ' hidden-some' : ''}${health === 'down' ? ' down' : ''}${state.caught.has(t.id) || state.targeting?.picked?.includes(t.id) ? ' caught' : ''}${state.targeting && state.targeting.attacker !== t.id ? ' targetable' : ''}${map.combat?.turn === t.id ? ' turn' : ''}${isUnder(map, t) ? ' under' : ''}${pins ? ' token-pin' : ''}${t.follows ? ' following' : ''}`,
         title: [t.name, t.merchant ? 'Merchant: pick to shop' : TOKEN_KIND_NAMES[t.kind], hpText(t), ...t.conditions, ...badgeWords(t), t.journey ? journeyText(t.journey) : ''].filter(Boolean).join(' · '),
         role: 'button',
         tabindex: '0',
@@ -708,6 +708,7 @@ export function renderSelection() {
   const more = [
     editable ? h('label', { class: 'map-check small' }, 'Light ', lightSelect(token)) : null,
     ...(editable ? heightInputs(token) : []),
+    editable && token.elevation > 0 && !fallsNow(token) ? h('button', { class: 'ghost', title: 'It falls to the ground: 1d6 bludgeoning for every 10 ft, and lands prone if hurt', onclick: () => fallToken(token) }, 'Fall') : null,
     state.canEdit && token.record ? h('button', { class: 'ghost', title: `What the campaign's records say about ${token.record.title}`, onclick: () => recordDialog(token) }, 'Record') : null,
     state.canEdit && token.page && wikiNav.drawer ? h('button', { class: 'ghost', title: `Wiki: ${token.page.title}`, onclick: () => wikiNav.drawer(token.page.id) }, 'Wiki') : null,
     myCompanion(token) && !state.canEdit && !token.stats ? h('button', { class: 'ghost', title: 'Look up its stat block, hit points and size with the AI', onclick: () => fillStats(token) }, 'Stat block (AI)') : null,
@@ -735,6 +736,7 @@ export function renderSelection() {
       h('span', { class: 'spacer' }),
       editable && !state.canEdit ? h('span', { class: 'muted small' }, 'Drag to move') : null,
       ...attackControls(token),
+      editable && fallsNow(token) ? h('button', { class: 'primary', title: "It can't stay up: it falls to the ground, taking 1d6 bludgeoning for every 10 ft and landing prone if hurt", onclick: () => fallToken(token) }, 'Fall') : null,
       token.merchant ? h('button', { class: 'primary', title: 'See what this merchant sells, and buy', onclick: () => openShop(token.merchant) }, 'Shop') : null,
       token.kind === 'companion' && token.stats && (state.canEdit || myCompanion(token)) ? h('button', { class: 'primary', title: 'Roll its attacks and checks from its stat block', onclick: () => companionRolls(token) }, 'Roll') : null,
       (state.canEdit || myCompanion(token)) && token.stats ? h('button', { class: 'ghost', onclick: () => statsDialog(token) }, 'Stat block') : null,
@@ -1104,7 +1106,7 @@ function viewUp(e) {
       const hit = click && (state.current.raised ?? []).findLast((x) => pointInPolygon(d.a.x, d.a.y, x.points));
       if (hit) return selectRaised(hit.id);
       if (click) return selectRaised(null);
-      if (r.w > 0 && r.h > 0) raised({ add: { points, height: raisedHeight(), ...($('#map-raised-new-bridge')?.checked && { bridge: true }) } });
+      if (r.w > 0 && r.h > 0) raised({ add: { points, height: raisedHeight(), ...($('#map-raised-new-bridge')?.checked && { bridge: true }), ...($('#map-raised-new-sheer')?.checked && { sheer: true }) } });
       return;
     }
     if (state.wallMode === 'roof') {

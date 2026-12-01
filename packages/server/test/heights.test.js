@@ -199,3 +199,29 @@ test('bridges: the DM reshapes a raised area or makes it a bridge; tokens walk u
     await t.cleanup();
   }
 });
+
+test('sheer raised areas: a player can only get up by the stairs; the DM sets sheer and players get it', async () => {
+  const t = await setup();
+  try {
+    const png = await terrain(700, 490, { size: 35 });
+    const map = (await t.request('POST', `/campaigns/${t.campaign.id}/maps`, { body: { filename: 'keep.png', data: png.toString('base64') } })).json();
+    const base = `/campaigns/${t.campaign.id}/maps/${map.id}`;
+    await t.request('PATCH', base, { body: { shown: true, grid: { size: 35, x: 0, y: 0 }, scale: { distance: 5, unit: 'ft', per: 'square' } } });
+    const area = (await t.request('PATCH', `${base}/raised`, { body: { add: { points: [[350, 0], [700, 0], [700, 490], [350, 490]], height: 15, sheer: true } } })).json().raised[0];
+    assert.equal(area.sheer, true);
+    assert.equal((await t.request('GET', base, { as: t.sam.token })).json().raised[0].sheer, true);
+    const thorin = (await t.request('POST', `${base}/tokens`, { body: { kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 297.5, y: 52.5 } })).json().token;
+    const move = (x, y) => t.request('PATCH', `${base}/tokens/${thorin.id}`, { body: { x, y }, as: t.sam.token });
+    const res = await move(402.5, 52.5);
+    assert.equal(res.statusCode, 400);
+    assert.match(res.json().error, /sheer drop/);
+    await t.request('PATCH', `${base}/climbs`, { body: { add: { kind: 'stairs', x1: 297.5, y1: 52.5, x2: 402.5, y2: 52.5 } } });
+    assert.equal((await move(402.5, 52.5)).statusCode, 200);
+    // Not sheer any more: climbing anywhere is allowed (it costs extra).
+    await t.request('PATCH', `${base}/raised`, { body: { set: { id: area.id, sheer: false } } });
+    assert.equal((await move(402.5, 437.5)).statusCode, 200);
+    assert.equal((await move(297.5, 437.5)).statusCode, 200);
+  } finally {
+    await t.cleanup();
+  }
+});

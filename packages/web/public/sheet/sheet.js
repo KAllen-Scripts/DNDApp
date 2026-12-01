@@ -48,6 +48,7 @@ import { applyMode, sheetHeader, sheetMode } from './header.js';
 import { spendBox } from './spend.js';
 import { houseRulesBox } from './modules.js';
 import { toolsBox } from './tools.js';
+import { showHistory } from './history.js';
 
 export const state = {
   campaignId: null,
@@ -1478,6 +1479,8 @@ export function initSheetActions() {
   });
 
   $('#sheet-print').addEventListener('click', () => window.print());
+
+  $('#sheet-history').addEventListener('click', () => showHistory({ state, base, flush, status, adopt: (res) => { useSheet(res.sheet, res.version, res.number); announce(); } }));
 
   $('#sheet-review').addEventListener('click', reviewSheet);
 

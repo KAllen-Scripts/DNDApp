@@ -43,14 +43,14 @@ Where the project stands, what to do next, open questions, decisions and lessons
 4. **Waiting on his calls** (defaults in place): map attacks on by default with damage applied straight away; item charges never recharging by themselves (a Recharge at dawn button could follow); should a summon's "until" also run out on the clock; Sonnet's answers good enough (`MODEL_QA_FAST=off` undoes it). Also "Open questions" below.
 5. **Not built yet, if wanted** (by feature; designs in docs/spec/):
    - *Recording:* transcribing during the session; playing a line's audio.
-   - *Sheet:* multiclass proficiencies; Battle Master manoeuvre choices, Metamagic and Invocation choices, rows that refill on initiative; feats outside `shared/src/feats.js` (War Caster, Sentinel… are the player's to apply); Luck and Elven Accuracy on Wild Shape forms' attacks; the AI sheet review checks 2014 numbers (its prompt: bump `PIPELINE_VERSION`); re-checking the 2024 PHB subclass rows against the PDF; subclasses and other books' races in the creation help; backgrounds from books not in the folder; Wild Shape's hours and the 2024 form swap; companions ending when their time runs out, Wild Companion spending the use, drag from sheet to map; homebrew weapon names in attacks; pictures for players' own inventory lines and looked-up items; magic item effects beyond the listed ones; Q&A reading the asker's own sheet; restoring an earlier sheet version from the page; the DM seeing or switching a player's other characters.
+   - *Sheet:* multiclass proficiencies; Battle Master manoeuvre choices, Metamagic and Invocation choices, rows that refill on initiative; feats outside `shared/src/feats.js` (War Caster, Sentinel… are the player's to apply); Luck and Elven Accuracy on Wild Shape forms' attacks; the AI sheet review checks 2014 numbers (its prompt: bump `PIPELINE_VERSION`); re-checking the 2024 PHB subclass rows against the PDF; subclasses and other books' races in the creation help; backgrounds from books not in the folder; Wild Shape's hours and the 2024 form swap; companions ending when their time runs out, Wild Companion spending the use, drag from sheet to map; homebrew weapon names in attacks; pictures for players' own inventory lines and looked-up items; magic item effects beyond the listed ones; Q&A reading the asker's own sheet; the DM seeing or switching a player's other characters.
    - *Map combat:* Multiattack in one go, cover from heights, once-a-turn limits on extra damage, attacks in the roll log and in the archivist's map events (bump `PIPELINE_VERSION`); Bless's d4 and Shield's AC by themselves, auras following the caster, rolling on entering an area, durations outside a fight; saved custom effects, counting an NPC's slots and uses a day. New on-hit damage goes in `shared/src/attack-riders.js`; feats and features in `feats.js` / `subclass-traits.js`, numbers in `weaponExtras` (attack-extras.js) or `computeSheet`.
    - *Maps:* raised edges blocking moves except at stairs, cover hints, a Height box on creatures, the measure tool counting height, "last seen" markers, hiding from some players, one-way walls, heights in the explored-places memory; bridges in the creator and too-tall creatures under bridges; one editor for imported pictures too (the creator only edits maps it made); snapping AI walls to dark lines (option 4 in `docs/notes/ai-walls-options.md`); party-shared sight; dim light looking different.
    - *Map creator and art:* sails on generated ships; a premade creature and asset library; asset packs from a folder on the host (part 2 of `docs/notes/picture-assets-research.md`), per-asset heights, a hex grid; ~300 props still drawn in code, trees, the grandfather clock (art picks in `scripts/art/picks.js`, rebuild with `node scripts/art/build.js <downloads> <renders>`, downloads in `D:\Code\map-assets`). Known limit: a small map grown to 60 squares keeps its px a square (8400 px pictures).
    - *The world:* weather, getting lost, a mount's gallop, wagons' cargo, food and water, layers, AI help.
    - *Wiki:* as of an in-game day (needs the clock's history), the old map picture in the past, pictures in players' lore; a players' bestiary.
    - *Pop-out windows:* windows other than the sheet's telling each other about changes.
-   - *Later, planned:* sessions built from notes only ([docs/notes/notes-only-sessions.md](docs/notes/notes-only-sessions.md), SPEC §6.3); glossary and speaker-map editing on the page; a creature library from the books; the rest of the DM screen (on hold).
+   - *Later, planned:* sessions built from notes only ([docs/notes/notes-only-sessions.md](docs/notes/notes-only-sessions.md), SPEC §6.3); a creature library from the books; the rest of the DM screen (on hold).
 6. **Books folder (owner):** rename `Players Handbook 5th Edition DD.pdf` to `Player's Handbook (2014).pdf`. The 2014 DMG is an EPUB, which isn't read.
 7. **Hosting:** a short player guide; whether the server should start with Windows; whether Claude Code's WebFetch (Find online) can reach home-network addresses; Cloudflare's Browser Cache TTL to "Respect Existing Headers" (it keeps old .js for 4 hours).
 8. **Install workaround (owner's call):** keep typing `npm install --ignore-scripts`, or add `ignore-scripts=true` to a project `.npmrc`.
@@ -188,9 +188,47 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 - Magic Missile, Scorching Ray, Eldritch Blast (`spellBeams`): tap who each dart/ray/beam goes to; each rolled on its own.
 - Ammunition (`ammoFor`/`spendAmmo`/`recoverAmmo` in gear.js): bows shoot from the Inventory's arrows (map and sheet), refused/asked when empty, Undo refunds, Pick up gives half back; inventory lines can be at 0.
 - Design in docs/spec/map-combat.md; About guide and features.md updated. Tests: shared cover/beams/ammo/resolveAttack, server attacks (turn, cover, arrows, Magic Missile), web combat page.
+
+### 2026-12-01: Sheer raised areas
+- Gaps list, Maps (DM tools) 5 (last part): a raised area ticked **Sheer** can only be walked on or off by stairs or a ladder (or by climbers and flyers): `sheerBlocked` in map-height.js, in `moveBlocked`. Tests: shared sheer-edges.test.js, server heights.test.js "sheer".
+
+### 2026-12-01: Giving loot, coins and XP
+
+Gaps audit pick 2. A **Give** button in the top bar for everyone: the DM gives coins, XP and items (their Items or a typed name) to ticked players, each or split (`sheets/gifts.js`, `routes/gifts.js`, `POST /gifts`); a player hands coins and inventory lines to another player (`POST /sheet/give`). Sheets are saved with the reason (the archivist reads it); `gift` on the live stream shows a note. Design in docs/spec/table.md; tests in server/test/gifts.test.js and web/test/gifts.test.js. Not built: a loot pile token on the map, a party stash, the sheet saying a level is due from XP.
+
+### 2026-12-01: Sheet gaps 6: darts, rays and beams
+- `spellShots` / `timesRoll` (shared/rolls.js); the sheet's spell buttons roll every Magic Missile dart, and each Scorching Ray ray / Eldritch Blast beam in turn for one slot (`sheet/spells.js`). Map attacks not changed. Tests: shared rolls, web sheet-spells.
+
+### 2026-12-01: One-way walls and tokens hidden from some players
+- Gaps list, Maps (DM tools) 5 (part): Edit map's **One-way** wall blocks sight only from its arrow side (`one_way`, `oneWayBlocks` in map-sight.js, `flip`); a token's `hidden_from` hides it from only the players ticked in its dialog. Tests: shared one-way-walls.test.js, server walls.test.js and maps.test.js, web map-hidden-from.test.js.
+
+### 2026-12-01: Surprise at the start of a fight (map combat gaps)
+- **With surprise…** in the turn order (and a ! per row in round 1): 2014 passes over a surprised creature's first turn, 2024 rolls its initiative with disadvantage (`nextTurnPastSurprise`/`surpriseOver` in shared map.js, `rollEntry` in maps/fight.js, routes/combat.js, table.js for a player's roll). Tests: server and web combat.test.js.
+
+### 2026-12-01: The players' compendium
+- From the gaps list (Table and DM): ⚙ → **Compendium** for everyone: the SRD 5.1's spells, monsters, magic items, equipment, conditions and rules, searched on the server, dice as inline rolls (`server/src/compendium/`, `routes/compendium.js`, `campaign/compendium.js`, `scripts/compendium/build.js`; docs/spec/table.md).
+- Tests: server test/compendium.test.js, web test/compendium.test.js.
+
+### 2026-12-01: Sheet gaps 5: restore an earlier sheet version
+- ⋯ More → History (`sheet/history.js`), `GET /sheet/history`, `POST /sheet/restore` (`sheets.history`, `sheets.atVersion`). Tests: web sheet-history.
+
+### 2026-12-01: Encounter builder
+- Gaps list, Maps (DM tools) 3: **Encounter** on the Bestiary bar rates a fight for the party by the campaign's DMG (2014 thresholds and multipliers, 2024 budgets; `shared/encounter.js`), party levels from sheets (`GET .../encounter/party`), creatures from the bestiary or the map, then places them all. Tests: shared encounter.test.js, server creatures.test.js "encounter builder", web encounter.test.js.
+
+### 2026-12-01: Unidentified magic items
+- Gaps list, Items 2: the DM ticks "Players get it unidentified" on an item (optional guise); players see "Unknown ring" in shops and their Inventory until Identify (or attuning) fills in the real item on the server (`POST /sheet/gear/identify`, `giveItem`/`identified` in `items/store.js`). docs/spec/creatures-items.md. Tests: server merchants, web sheet.
+
+### 2026-12-01: Falling damage (map combat gaps)
+- **Fall** on a token's bar drops it to the ground: 1d6 per 10 ft (max 20d6) from "The ground" as a card, prone if hurt (`POST …/tokens/:tid/fall` in routes/attacks.js, `fallDamage` in map-height.js). Tests: web map-flying.test.js.
+
+### 2026-12-01: Who's who and name spellings on the page
+- From the gaps list (Table and DM): the Sessions tab's **Who's who and name spellings** box edits the speaker map and the glossary (`campaign/speakers.js`, the existing PUT routes; SPEC §6.3).
+- Tests: web test/speakers.test.js.
+
 ### 2026-11-30: Next session date and who's coming
 - From the gaps list (Table and DM): the DM's 📅 **Next session** in the top bar sets a date, place and note; players see it there and answer Coming / Maybe / Can't make it (`campaign/next-session.js`; settings `next_session`; `GET …/next-session`, `PUT …/next-session/reply`; docs/spec/table.md).
 - Tests: server test/next-session.test.js, web test/next-session.test.js.
+
 ### 2026-12-01: Sheet gaps 4: tools and languages
 - `tools` and `languages` lists on the sheet (`shared/src/tools.js`, `sheet/tools.js`): tool checks roll with proficiency/expertise; names in the proficiencies text offered as chips. Tests: web sheet-tools.
 
