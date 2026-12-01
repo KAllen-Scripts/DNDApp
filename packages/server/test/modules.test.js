@@ -869,3 +869,51 @@ test('fights: turn.end, a fight starting and ending, initiative rolled or set (s
     await t.cleanup();
   }
 });
+
+test('modules hear damage, healing, conditions, a level, death saves and spells ending, however they changed; what a module does isn’t heard again', async () => {
+  const { t, id, base, add, module, sheet } = await table();
+  try {
+    const said = [];
+    t.modules.events.on('message', (e) => said.push(e.text));
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5, hp: { current: 10, max: 10 } });
+    await sheet(t.sam, { name: 'Thorin', classes: [{ name: 'Fighter', subclass: '', level: 1 }], hp: { current: 8, max: 12 } });
+    await module({
+      key: 'watch', name: 'Watch',
+      rules: [
+        { when: 'damage.taken', do: [{ message: { text: '{creature.name} takes {change.amount} ({change.before} to {change.after})', to: 'table' } }] },
+        { when: 'healed', do: [{ message: { text: '{creature.name} heals {change.amount}', to: 'table' } }] },
+        { when: 'condition.added', do: [{ message: { text: '{creature.name} is now {condition.name}', to: 'table' } }] },
+        // Poisoned knocks you prone: done by the module, so "now prone" isn't heard again.
+        { when: 'condition.added', if: { eq: [{ var: 'condition.name' }, 'poisoned'] }, do: [{ add_condition: { who: 'creature', condition: 'prone' } }] },
+        { when: 'condition.removed', do: [{ message: { text: '{creature.name} is no longer {condition.name}', to: 'table' } }] },
+        { when: 'level.up', do: [{ message: { text: '{creature.name} reaches level {level_up.to} ({level_up.class})', to: 'table' } }] },
+        { when: 'death_save.made', do: [{ message: { text: '{creature.name} death save: {death_save.successes} up, {death_save.failures} down', to: 'table' } }] },
+        { when: 'concentration.ended', do: [{ message: { text: '{creature.name} loses {spell.name}', to: 'table' } }] },
+        { when: 'spell.ended', do: [{ message: { text: '{spell.name} ends', to: 'table' } }] },
+      ],
+    });
+    // A token's hit points and conditions, by hand.
+    await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { hp: { current: 6, max: 10 } } });
+    await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { conditions: ['poisoned'] } });
+    assert.deepEqual(said.splice(0), ['Goblin takes 4 (10 to 6)', 'Goblin is now poisoned']);
+    assert.deepEqual(t.maps.get(t.campaign.id, id).tokens.find((x) => x.id === goblin.id).conditions.sort(), ['poisoned', 'prone']);
+    await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { hp: { current: 9, max: 10 }, conditions: [] } });
+    assert.deepEqual(said.splice(0).sort(), ['Goblin heals 3', 'Goblin is no longer poisoned', 'Goblin is no longer prone']);
+
+    // A character, from their sheet: hit points, a condition, concentration, death saves, a level.
+    await sheet(t.sam, { hp: { current: 3, max: 12 }, conditions: ['frightened'], concentration: 'Bless' });
+    assert.deepEqual(said.splice(0), ['Thorin takes 5 (8 to 3)', 'Thorin is now frightened']);
+    await sheet(t.sam, { concentration: '', death_saves: { successes: 1, failures: 0 } });
+    assert.deepEqual(said.splice(0), ['Thorin loses Bless', 'Thorin death save: 1 up, 0 down']);
+    await sheet(t.sam, { classes: [{ name: 'Fighter', subclass: '', level: 2 }] });
+    assert.deepEqual(said.splice(0), ['Thorin reaches level 2 (fighter)']);
+
+    // A lasting spell ending on the map.
+    t.maps.change(t.campaign.id, id, (m) => { m.spells = [{ id: 'spell01', name: 'Entangle', caster: goblin.id, caster_name: 'Goblin', user_id: null, action: '', slot: 1, concentration: false, rounds: 10, ends: null }]; });
+    said.splice(0);
+    t.maps.change(t.campaign.id, id, (m) => { m.spells = []; });
+    assert.deepEqual(said.splice(0), ['Entangle ends']);
+  } finally {
+    await t.cleanup();
+  }
+});
