@@ -35,7 +35,7 @@ export function normalizeRaised(list, image = {}) {
       .map((p) => [round(num(p?.[0], { min: 0, max: width, fallback: 0 }), 1), round(num(p?.[1], { min: 0, max: height, fallback: 0 }), 1)]);
     if (points.length < 3) continue;
     seen.add(a.id);
-    out.push({ id: String(a.id), points, height: round(num(a.height, { min: -MAX_HEIGHT_FT, max: MAX_HEIGHT_FT, fallback: 0 }), 1), ...(a.bridge === true && { bridge: true }), source: pick(a.source, WALL_SOURCES, 'dm') });
+    out.push({ id: String(a.id), points, height: round(num(a.height, { min: -MAX_HEIGHT_FT, max: MAX_HEIGHT_FT, fallback: 0 }), 1), ...(a.bridge === true && { bridge: true }), ...(a.sheer === true && { sheer: true }), source: pick(a.source, WALL_SOURCES, 'dm') });
   }
   return out;
 }
@@ -465,6 +465,26 @@ export const feetToUnit = (map, feet) => (map.scale ? round(feet / (FEET_PER[map
 export const hasClimbSpeed = (text) => /\bclimb(?:ing)?\s+\d/i.test(String(text ?? ''));
 
 /** The stairs or ladder nearest (x, y) within `reach` pixels, or null. */
+/**
+ * Does a walk from a to b go up or down the edge of a raised area with sheer sides (`sheer`: a castle's
+ * wall-walk, a cliff) away from its stairs and ladders (gaps list, 2026-12-01)? Then it can't be walked:
+ * only by the stairs or a ladder, or by a token with a climbing speed (`climber`) or flying.
+ */
+export function sheerBlocked(map, a, b, token = null) {
+  const sheer = (map.raised ?? []).filter((r) => r.sheer);
+  if (!sheer.length || token?.climber || isFlying(token)) return false;
+  const reach = squarePx(map) * 0.75;
+  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (squarePx(map) / 4)));
+  let last = a;
+  for (let k = 1; k <= n; k++) {
+    const p = { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n };
+    const crossed = sheer.some((r) => pointInPolygon(last.x, last.y, r.points) !== pointInPolygon(p.x, p.y, r.points));
+    if (crossed && groundAt(map, last.x, last.y) !== groundAt(map, p.x, p.y) && !climbNear(map, (last.x + p.x) / 2, (last.y + p.y) / 2, reach)) return true;
+    last = p;
+  }
+  return false;
+}
+
 function climbNear(map, x, y, reach) {
   let best = null;
   let bestD = reach;
@@ -738,7 +758,7 @@ export function wallTopAt(map, w, p) {
  */
 export function moveBlocked(map, a, b, token = null) {
   const walls = blockingWalls(map);
-  if (!isFlying(token)) return walls.some((w) => segmentsCross(a, b, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }));
+  if (!isFlying(token)) return walls.some((w) => segmentsCross(a, b, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 })) || sheerBlocked(map, a, b, token);
   const altitude = groundAt(map, a.x, a.y, !!token.under) + token.elevation;
   return walls.some((w) => {
     const p = crossingPoint(a, b, w);

@@ -1155,8 +1155,8 @@ export function registerMaps(app, r) {
     const HEIGHT = z.number().min(-MAX_HEIGHT_FT).max(MAX_HEIGHT_FT);
     const body = z
       .object({
-        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200), height: HEIGHT, bridge: z.boolean().optional() }).optional(),
-        set: z.object({ id: z.string().max(20), height: HEIGHT.optional(), points: z.array(z.tuple([POINT, POINT])).min(3).max(200).optional(), bridge: z.boolean().optional() }).optional(),
+        add: z.object({ points: z.array(z.tuple([POINT, POINT])).min(3).max(200), height: HEIGHT, bridge: z.boolean().optional(), sheer: z.boolean().optional() }).optional(),
+        set: z.object({ id: z.string().max(20), height: HEIGHT.optional(), points: z.array(z.tuple([POINT, POINT])).min(3).max(200).optional(), bridge: z.boolean().optional(), sheer: z.boolean().optional() }).optional(),
         accept: z.string().max(20).optional(),
         remove: z.string().max(20).optional(),
         clear: z.enum(['ai', 'all']).optional(),
@@ -1176,9 +1176,10 @@ export function registerMaps(app, r) {
         if (body.set.height !== undefined) r.height = body.set.height;
         if (body.set.points) r.points = body.set.points;
         if (body.set.bridge !== undefined) r.bridge = body.set.bridge;
+        if (body.set.sheer !== undefined) r.sheer = body.set.sheer;
         own(r);
       }
-      if (body.add) m.raised.push({ id: newTokenId(), points: body.add.points, height: body.add.height, bridge: !!body.add.bridge, source: 'dm' });
+      if (body.add) m.raised.push({ id: newTokenId(), points: body.add.points, height: body.add.height, bridge: !!body.add.bridge, sheer: !!body.add.sheer, source: 'dm' });
     }, { by: request.user.id, reason: 'raised areas' });
     return maps.view(saved, a);
   });

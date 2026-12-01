@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Sheer raised areas
+- Gaps list, Maps (DM tools) 5 (last part): a raised area ticked **Sheer** can only be walked on or off by stairs or a ladder (or by climbers and flyers): `sheerBlocked` in map-height.js, in `moveBlocked`. Tests: shared sheer-edges.test.js, server heights.test.js "sheer".
+
 ### 2026-12-01: One-way walls and tokens hidden from some players
 - Gaps list, Maps (DM tools) 5 (part): Edit map's **One-way** wall blocks sight only from its arrow side (`one_way`, `oneWayBlocks` in map-sight.js, `flip`); a token's `hidden_from` hides it from only the players ticked in its dialog. Tests: shared one-way-walls.test.js, server walls.test.js and maps.test.js, web map-hidden-from.test.js.
 
