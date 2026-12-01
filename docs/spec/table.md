@@ -48,3 +48,13 @@ Everyone (players and the DM) browses the SRD 5.1 (2014 rules) without asking As
 - **Server** (`compendium/index.js`, `routes/compendium.js`): `GET /campaigns/:cid/compendium?kind=&q=&text=1` searches names (every word), with `text=1` the entries' text too (names first); `GET …/compendium/:kind/:name` gives one entry's Markdown. Loaded on first use.
 - **Page** (`campaign/compendium.js`): ⚙ → **Compendium**: the six parts as tabs with counts, a search box (and "In the text too"), spells grouped by level, the entry beside the list (on a phone, one then the other). Dice in an entry roll.
 - **Not built:** the 2024 SRD, the DM hiding parts (monsters) from players, the DM's own creatures and items in it (they're in the wiki and Bestiary), opening an entry from elsewhere (a condition's name on the sheet).
+
+## The table chat (gaps list, 2026-12-01)
+
+A chat inside the app (Discord covers it for most groups, but whispers to the DM and rolls in a message are handier here).
+
+- **Who sees what** (`server/src/table/chat.js` `canSeeChat`): a message to everyone, everyone in the campaign; a whisper (`to`: one person in the campaign, never yourself), its sender, whoever it's to and the DM (the DM sees every whisper, as in Roll20 and Foundry). Players can whisper to the DM or another player; the DM to anyone. Enforced in `GET …/chat` and on the live stream (`chat` events).
+- **Kept:** source data, archive first (`chat.jsonl`, `{ id, user_id, to, text, sent_at }`), mirrored in `chat_messages`, restored on start-up. Up to 2,000 characters a message; the page loads the last 200.
+- **Archivist:** doesn't get the chat (like dice rolls). An open question for the owner whether it should (whispers would be known only by their sender, reader and the DM).
+- **Page** (`campaign/table-chat.js`): a 💬 **Chat** button in the top bar opens a panel (the dice tray's frame): the messages (yours on the right, whispers dashed, the DM's name in the accent colour), a box (Enter sends, Shift+Enter a new line) and Everyone or "Whisper to …". Messages are Markdown, so `[[1d20+3]]` is an inline roll. With the panel shut, a new message from someone else counts on the button and pops up briefly.
+- **Not built:** editing or deleting a message, sending a roll's result into the chat, a chat beside the map.

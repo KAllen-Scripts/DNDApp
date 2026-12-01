@@ -9,6 +9,7 @@ import { MAX_HANDOUT_TEXT, canSeeHandout } from '../table/handouts.js';
 import { MAX_PICTURE_BYTES } from '../images.js';
 import { ROLL_VISIBILITY, canSeeRoll } from '../table/rolls.js';
 import { canHearRest } from '../sheets/rests.js';
+import { MAX_CHAT_TEXT, canSeeChat } from '../table/chat.js';
 import { sheetInitiative } from './combat.js';
 import { characterFacts } from '../modules/facts.js';
 
@@ -37,7 +38,7 @@ export function checkBefore(res, mode) {
 }
 
 export function registerTable(app, r) {
-  const { access, auth, db, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rests, store } = r;
+  const { access, auth, chat, db, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rests, store } = r;
 
   // ---------- dice ----------
 
@@ -201,6 +202,22 @@ export function registerTable(app, r) {
    * {version} to a player when their own sheet is saved (from the map's hit
    * points, a purchase, a rest, another window), so the page can load it.
    */
+  // ---------- the table chat (table/chat.js) ----------
+
+  /** The last messages you may see (everyone's, and whispers from or to you; the DM sees every whisper), oldest first. */
+  app.get('/campaigns/:cid/chat', async (request) => {
+    const a = access(request);
+    const people = store.roster(a.cid).filter((m) => m.user_id !== a.userId).map((m) => ({ id: m.user_id, name: m.role === 'dm' ? 'The DM' : m.character_name || m.name, role: m.role }));
+    return { messages: chat.list(a.cid, a), people };
+  });
+
+  /** Send { text, to?: user id (a whisper) }. Sent live to whoever may see it. */
+  app.post('/campaigns/:cid/chat', async (request) => {
+    const a = access(request);
+    const { text, to } = z.object({ text: z.string().max(MAX_CHAT_TEXT), to: z.number().int().nullish() }).strict().parse(request.body ?? {});
+    return chat.send(a.cid, a.userId, { text, to: to ?? null });
+  });
+
   app.get('/campaigns/:cid/live', async (request, reply) => {
     const { cid } = access(request);
     const { sse, current } = openLiveStream(request, reply, { cid, userId: request.user.id });
@@ -250,6 +267,14 @@ export function registerTable(app, r) {
       if (!current()) return sse.end();
       sse.send('module-data', { id: module_id });
     };
+    // The table chat: a message to everyone, or a whisper to whoever may see it.
+    const onChat = (m) => {
+      if (m.campaign_id !== cid) return;
+      const a = current();
+      if (!a) return sse.end();
+      if (canSeeChat(m, a)) sse.send('chat', chat.view(cid, m));
+    };
+    chat.events.on('message', onChat);
     modules?.events.on('message', onModuleMessage);
     modules?.events.on('data', onModuleData);
     rolls.events.on('roll', onRoll);
@@ -259,6 +284,7 @@ export function registerTable(app, r) {
     rests.events.on('rest', onRest);
     merchants.events.on('update', onMerchant);
     sse.onClose(() => {
+      chat.events.off('message', onChat);
       modules?.events.off('message', onModuleMessage);
       modules?.events.off('data', onModuleData);
       rolls.events.off('roll', onRoll);

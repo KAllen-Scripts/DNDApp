@@ -8,6 +8,7 @@
  *   - Rests: a short or long rest the DM called that includes you (rests.js).
  *   - Campaign modules: what a module says (a toast) and changes to its fields (modules.js).
  */
+import { chatHeard } from './table-chat.js';
 import { api, listen, fileUrl, LoggedOut } from '../page/api.js';
 import { tableRoll } from '../dice/dice.js';
 import { markdownBox } from '../page/markdown.js';
@@ -74,6 +75,7 @@ function startLive() {
           else if (event === 'sheet') sheetHeard(data);
           else if (event === 'module') { moduleHeard(data); modulePageMessage(data); }
           else if (event === 'module-data') moduleDataHeard(data);
+          else if (event === 'chat') chatHeard(data);
         }, { signal: controller.signal });
       } catch (err) {
         if (controller.signal.aborted) return;

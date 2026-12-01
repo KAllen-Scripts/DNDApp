@@ -129,7 +129,7 @@ DNDApp/
                           for one viewer), web.js, timeline.js, maps.js (pages linked to maps), embeds.js, boards.js, asof.js (the wiki
                           and maps at a moment), pictures.js, transfer.js (import and export)
         table/            what the table shares live: rolls.js (dice rolls: roll, log and send live; rolls made for something else,
-                          like a hit die), handouts.js (handouts, archived and restored)
+                          like a hit die), handouts.js (handouts, archived and restored), chat.js (the table chat and whispers)
         creatures/        store.js (the DM's saved creatures, archived and restored), find.js (Find online)
         compendium/       index.js (the players' compendium: SRD spells, monsters, items, equipment, conditions, rules),
                           srd-compendium.json (built by scripts/compendium/build.js)
@@ -180,7 +180,7 @@ DNDApp/
                               Sessions tab: recording from Discord, transcript uploads); archivist.js (the DM's Archivist tab); table.js (the
                               campaign live stream: others' rolls, rests, the Handouts tab); rests.js (the DM's Rest dialog, rests arriving);
                               next-session.js (the next session's date and who's coming); speakers.js (who's who and name spellings, on
-                              the Sessions tab); compendium.js (⚙ → Compendium);
+                              the Sessions tab); compendium.js (⚙ → Compendium); table-chat.js (the top bar's Chat);
                               modules.js (⚙ → Modules: the DM's campaign modules; players' House rules; module messages arriving), module-pages.js (modules' page parts)
                   sheet/      sheet.js (Sheet tab) with inventory.js (the Inventory tab), spells.js (the Spells box), characters.js (the
                               player's characters above it), header.js (the header), spend.js (the Spend list), builder.js (the character builder) with creation-help.js (its Class, Race and Background steps), background.js,
@@ -334,6 +334,7 @@ Also accepted: `[MM:SS]`, fractional seconds, no brackets, `0:01:30 - Name: text
 | `merchants` | source | Merchants (JSON: name, description, notes, colour, picture, open, `stock`: lines of item, price, qty, restock level; `restock`: every N long rests and the count; the last 50 `sales`, removed). Schema v14. |
 | `modules`, `module_data` | source | Campaign modules (JSON: the module, enabled, order, version, source, paused, removed) and their fields' values (`values: { key: { field: value } }`), library storage (§6.13). Schema v22. |
 | `module_log` | operational | What modules did (event, action, who), for the DM's log. Not archived. Schema v22. |
+| `chat_messages` | source | The table chat: a message to everyone or a whisper to one person (`to_user_id`); the DM sees every whisper. Archived as chat.jsonl. Not given to the archivist. |
 | `rests` | source | Short and long rests the DM called (JSON: kind, when, by, edition, the players in it, who got nothing from it). Schema v13. |
 | `corrections` | source | DM corrections with `after_session` (where to replay them in a rebuild). |
 | `attendance` | derived | Who was at each session. |
@@ -393,6 +394,7 @@ data/archive/
     module-messages.jsonl             append-only: what campaign modules said to the table or a player (for the archivist)
     module-requests.jsonl             append-only: what the module builder couldn't do (for the owner's admin screen)
     rests.jsonl                       append-only: each rest the DM called
+    chat.jsonl                        append-only: the table chat, one line a message
     sessions/0001/transcript.txt      read-only, sha256 in meta.json
     outputs/v<PIPELINE_VERSION>/<timestamp>-<run>/report.json, journal.json, knowledge_base.json, questions.json
     deleted.json                      only if the admin deleted the campaign (restore skips it; nothing else is touched)
@@ -575,7 +577,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 | 6.6 | The world: places, maps inside maps, who sees what, where everyone is, travel and time, roads, encounters | [docs/spec/world.md](docs/spec/world.md) |
 | 6.6 | The map creator: tools, floors, walls, assets, stamps, AI draft, levels, saving, export, map art | [docs/spec/map-creator.md](docs/spec/map-creator.md) |
 | 6.6, 6.9 | The DM's creatures (Bestiary and People, Find online), items and merchants | [docs/spec/creatures-items.md](docs/spec/creatures-items.md) |
-| 6.7, 6.8, 6.10 | Handouts; rests and hit dice; campaign settings; the next session; the compendium | [docs/spec/table.md](docs/spec/table.md) |
+| 6.7, 6.8, 6.10 | Handouts; rests and hit dice; campaign settings; the next session; the compendium; the table chat | [docs/spec/table.md](docs/spec/table.md) |
 | 6.11 | The DM's wiki and its space (stages 0 to 11) | [docs/spec/wiki.md](docs/spec/wiki.md) |
 | 6.12 | Recording sessions from Discord | [docs/spec/recording.md](docs/spec/recording.md) |
 | 6.13 | Campaign modules: house rules as data, the engine, fields, tables, buttons, scripts, sheet numbers, badges on tokens, the catalogue, the module builder | [docs/spec/modules.md](docs/spec/modules.md) |
