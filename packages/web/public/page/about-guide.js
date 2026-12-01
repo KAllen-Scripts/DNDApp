@@ -231,6 +231,7 @@ export const GUIDE = [
       { name: 'Other pictures', what: 'Swap the same map\'s picture.', example: 'The village by night, or after the fire.' },
       { name: 'Links', what: 'Stairs or a trapdoor that take a token to another map.' },
       { name: '.dd2vtt', what: 'Download any gridded map for Foundry or Dungeondraft, and bring one back in with its heights kept.' },
+      { name: 'Undo', what: 'Takes back your last change to the map: walls, fog, lights, heights, roofs, places, a token added or removed. Ctrl+Z too.', example: 'Deleted the wrong goblin? Undo puts it back where it stood.' },
     ],
   },
   {
