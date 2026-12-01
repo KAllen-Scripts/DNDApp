@@ -98,6 +98,10 @@ Only the DM writes it; each player reads their own version, with only the pages 
 
 After each session (and each correction or batch of sheet changes) the AI reads what the archivist recorded and proposes wiki changes: new pages, changed or new sections, and reveals ("Thorin read the ledger: make that section available to him?"). They wait under **The AI's changes** for the DM to approve, edit then approve, or reject; nothing reaches a page before that. Each proposed part is offered only to the players who know it. A section the AI wrote stays the AI's to keep up to date until the DM changes it. **Read the records now** runs it on demand (for a campaign that already had sessions); `WIKI_AUTO=off` leaves it to that button. `MODEL_WIKI` and `EFFORT_WIKI` (default `medium`) set its model and effort.
 
+## Who's who and name spellings
+
+At the bottom of the DM's **Sessions** tab, **Who's who and name spellings** opens two lists. **Who's who in the transcripts**: each name the transcripts use (a Discord username, "SamPlays"), how it's shown, and whose account it is (or nobody, for a guest); attendance and who knows what follow it. **Name spellings**: the right spelling of a name and the ways speech-to-text gets it wrong; the archivist and the Discord transcriber use the right one. Add, change or remove rows and save each list.
+
 ## The DM's Archivist tab
 
 Only the DM has it. It lists the archivist's questions (when sources disagree, e.g. two spellings of an NPC), each with an answer box and Dismiss; an answer becomes a correction. Below, the DM can send any correction in plain words and see earlier ones. The archivist applies them in the background.

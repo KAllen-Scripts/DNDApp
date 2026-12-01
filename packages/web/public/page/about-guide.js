@@ -327,6 +327,7 @@ export const GUIDE = [
     spec: [],
     items: [
       { name: 'Sessions tab', what: 'Upload a transcript with its session number and date played, then link each speaker to an account.', example: 'Session 3, played 14 Nov: "Theo" → test-theo.' },
+      { name: 'Who\'s who and spellings', what: 'At the bottom of the Sessions tab: change which account each transcript name is, and how names are spelled.', example: '"Vex Moor" and "Vexmore" are Vexmoor.' },
       { name: 'Who was there', what: 'Speaker links tell the archivist who knows what. Players only learn what they were there for.' },
       { name: 'Progress', what: 'Each upload shows its status while it runs, with Retry if it fails.' },
       { name: 'Archivist tab', what: 'The archivist\'s questions when sources disagree. Answer, or Dismiss.', example: '"Is it Brother Hal or Brother Hale?"' },
