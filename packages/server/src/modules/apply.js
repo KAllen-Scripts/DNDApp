@@ -46,3 +46,36 @@ export function applyToMap({ maps, cid, mapId, actions, fx, by }) {
   for (const s of sheetHp) maps.setSheetHp(cid, s.user_id, s.current, { by });
   return notes;
 }
+
+/**
+ * The same for a player's character heard from their sheet (no token in the facts): a condition on or off, hit
+ * points, saved on the sheet in one change. Returns notes in words.
+ */
+export function applyToSheet({ sheets, cid, actions, fx, by }) {
+  const notes = [];
+  const todo = actions.filter((x) => ['add_condition', 'remove_condition', 'change_hp'].includes(x.kind) && fx[x.who]?.user_id != null && !fx[x.who]?.token_id && fx[x.who]?.is_pc);
+  for (const userId of new Set(todo.map((x) => fx[x.who].user_id))) {
+    const { sheet, version } = sheets.get(cid, userId);
+    if (!version) continue;
+    const next = structuredClone(sheet);
+    for (const x of todo.filter((y) => fx[y.who].user_id === userId)) {
+      const who = fx[x.who];
+      const conds = next.conditions ?? [];
+      if (x.kind === 'add_condition' && !conds.includes(x.condition)) {
+        next.conditions = [...conds, x.condition];
+        notes.push(`${x.name}: ${who.name} is ${x.condition}`);
+      } else if (x.kind === 'remove_condition' && conds.includes(x.condition)) {
+        next.conditions = conds.filter((c) => c !== x.condition);
+        notes.push(`${x.name}: ${who.name} is no longer ${x.condition}`);
+      } else if (x.kind === 'change_hp') {
+        const n = total(x.amount);
+        if (n <= 0) continue;
+        const now = next.hp?.current ?? who.hp ?? 0;
+        next.hp = { ...next.hp, current: x.heal ? Math.min(who.hp_max ?? Infinity, Math.max(0, now) + n) : Math.max(0, now - n) };
+        notes.push(`${x.name}: ${who.name} ${x.heal ? 'heals' : 'takes'} ${n}`);
+      }
+    }
+    sheets.save(cid, userId, next, { by, reason: 'a campaign module' });
+  }
+  return notes;
+}

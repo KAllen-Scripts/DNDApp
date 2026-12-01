@@ -2,7 +2,7 @@
  * The DM's tools on the map: importing maps, map settings (grid, scale, variants), fog and walls,
  * tokens (adding, editing, pictures, stat blocks, records) and saving tokens to the DM's creatures.
  */
-import { KIND_LABELS, onGone, onMap, renderGrid, select, show, toImage } from './map.js';
+import { KIND_LABELS, noteOnMap, onGone, onMap, renderGrid, select, show, toImage } from './map.js';
 import { PIN_MAP_KINDS, TOKEN_COLORS, TOKEN_KINDS, TOKEN_KIND_NAMES, TOKEN_SIZES, TOKEN_SIZE_NAMES, UNITS } from '/shared/map.js';
 import { api } from '../page/api.js';
 import { base, downloadUvtt, report, state, status } from './state.js';
@@ -15,6 +15,21 @@ import { wikiPageField } from './wiki-link.js';
 import { $, h, readBase64 } from '../page/dom.js';
 
 // ---------- the DM's tools ----------
+
+/** Undo (the DM): take back their last change to the map on screen (walls, fog, lights, heights, a token added or removed…). */
+export async function undoMapEdit() {
+  const map = state.current;
+  if (!map || !state.canEdit) return;
+  try {
+    const res = await state.guarded(() => api('POST', `${base()}/${map.id}/undo`));
+    if (!res) return;
+    onMap(res.map);
+    noteOnMap(`Undid ${res.undid}.`);
+  } catch (err) {
+    if (err.status === 400) noteOnMap(err.message);
+    else report(err);
+  }
+}
 
 export async function importMap(file) {
   if (file.size > 35 * 1024 * 1024) return status('That file is too big (35 MB at most).', true);
