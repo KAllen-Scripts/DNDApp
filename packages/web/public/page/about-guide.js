@@ -24,6 +24,7 @@ export const GUIDE = [
       { name: 'Logging in', what: 'The admin makes your account and tells you your name and password. A login lasts 30 days from when you last used it.', example: 'Log in as "Mags", then choose a new password if asked.' },
       { name: 'Campaigns', what: 'Each campaign is separate: its own records, notes, maps and chats. In more than one? Pick after logging in.', example: '⚙ → Switch campaign to go from "Saltreach" to your other game.' },
       { name: 'The top bar', what: 'Your tabs, then Pop out, Dice and the ⚙ menu (settings, Look, password, log out, this guide).', example: '⚙ → About the app opens this page.' },
+      { name: 'Next session', what: 'The DM sets when and where the group plays next; it shows in everyone\'s top bar. Say Coming, Maybe or Can\'t make it, and see who else is.', example: '📅 Next: Fri 5 Dec, 19:00 → Coming.' },
       { name: 'Pop out', what: 'Opens the tab you are on in its own window, to keep beside another or on a second screen.', example: 'Pop out the Sheet and keep it next to the Map.' },
       { name: 'On a phone', what: 'The page fills the screen. ☰ (top right) opens the pages and settings; ⋯ on a toolbar opens the tools that didn\'t fit.', example: 'On the map, Fit, Measure, Ping and Draw float along the bottom.' },
       { name: 'Change password', what: 'In the ⚙ menu. Your other devices are logged out after.' },
