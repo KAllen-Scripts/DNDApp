@@ -10,6 +10,9 @@
  *     what it heals the same way, adds the hit points and takes one away.
  *   - A player casts a spell from their sheet: a spell slot is spent (the
  *     page rolls its dice as before).
+ *   - A player reads a spell scroll from their inventory: a spell above what
+ *     they can cast needs an ability check (rolled here); the scroll is used
+ *     up either way, and the page rolls the spell with the scroll's numbers.
  *   - A player takes a short rest on their own sheet (Pact Magic slots back).
  *   - The DM calls a short or long rest for the party (everyone, or chosen
  *     players). Each sheet is changed and saved with the reason, and the rest
@@ -24,7 +27,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { computeSheet, hitDice, longRest, shortRest, spendHitDie, formatBonus } from '@dndapp/shared/sheet.js';
 import { featureRow, healFeature, healWithSlot, restText, setRolled } from '@dndapp/shared/class-features.js';
-import { drinkPotion } from '@dndapp/shared/gear.js';
+import { drinkPotion, scrollReading, useUpOne } from '@dndapp/shared/gear.js';
 import { castWithSlot } from '@dndapp/shared/spell-slots.js';
 import { BadRequestError } from '../store.js';
 import { createEditions } from './editions.js';
@@ -152,6 +155,29 @@ export function createRests({ db, archive, store, sheets, rolls, books = null, c
       const { sheet, healed } = drinkPotion(current.sheet, id, rolled.total, values.hp_max ?? null);
       const saved = sheets.save(cid, userId, sheet, { reason: `drank ${line.name} (${rolled.roll ? `rolled ${rolled.total}, ` : ''}regained ${healed} hit points)` });
       return { ...rolled, healed, ...saved };
+    },
+
+    /**
+     * Read a spell scroll (inventory line `id`) holding `spell` (looked up by the route). A spell above the
+     * highest level the character can cast needs an ability check, DC 10 + its level, with their spellcasting
+     * ability (rolled and shared like any roll). The scroll is used up either way (DMG).
+     * @returns { spell, cast (false when the check failed), check: { total, dc } | null, dc, attack, sheet, version, updated_at }
+     */
+    async readScroll(cid, userId, id, spell, { visibility = 'party' } = {}) {
+      const current = sheets.get(cid, userId);
+      const line = current.sheet.inventory.find((g) => g.id === id);
+      if (!line) throw new BadRequestError("That item isn't in your inventory any more.");
+      const calc = computeSheet(current.sheet, { ...store?.getSettings?.(cid), edition: await edition(cid) });
+      const reading = scrollReading(spell.level, calc);
+      let check = null;
+      if (reading.check) {
+        const mod = reading.check.ability ? calc.values[`mod.${reading.check.ability}`] ?? 0 : 0;
+        const rolled = rolls.roll(cid, userId, { notation: `1d20${formatBonus(mod) === '+0' ? '' : formatBonus(mod)}`, label: `${line.name}: check to cast a ${ordinal(spell.level)}-level spell (DC ${reading.check.dc})`, visibility });
+        check = { total: rolled.total, dc: reading.check.dc, roll: rolled };
+      }
+      const cast = !check || check.total >= check.dc;
+      const saved = sheets.save(cid, userId, useUpOne(current.sheet, id), { reason: `read ${line.name}${cast ? ` (cast ${spell.name})` : ' (the check failed; the scroll is used up)'}` });
+      return { spell, cast, check: check && { total: check.total, dc: check.dc }, dc: reading.dc, attack: reading.attack, ...saved };
     },
 
     /**

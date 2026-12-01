@@ -1,10 +1,11 @@
 /**
  * The Sheet's spells beyond rolling (sheet/spells.js): how many the class allows, rituals cast
- * without a slot.
+ * without a slot, spell scrolls read from the Inventory.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withPage } from './helpers.js';
+import { emptySheet } from '@dndapp/shared/sheet.js';
 
 const NO_3D = { 'dndapp.dice': JSON.stringify({ threeD: false, sound: false }) };
 const byLabel = (page, label) => page.el(`#sheet [aria-label="${label}"]`);
@@ -57,5 +58,31 @@ test('sheet spells: a ritual is cast as a ritual without spending a slot, and of
     await page.settle();
     assert.match(page.dialogs.at(-1).message, /cast it as a ritual instead/);
     assert.equal(page.requests.filter((r) => r.path.endsWith('/sheet/spells/cantrip')).length, before + 1);
+  });
+});
+
+test('sheet spells: a spell scroll is read from the Inventory: cast with its own DC, used up; above your level a check comes first', async () => {
+  await withPage(sheetPage({
+    before: async (t) => {
+      t.sheets.save(t.campaign.id, t.sam.id, {
+        ...emptySheet({ name: 'Lyra' }), classes: [{ name: 'Wizard', level: 1 }], abilities: { str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10 },
+        inventory: [{ name: 'Spell Scroll (Burning Hands)', kind: 'scroll', qty: 2 }, { name: 'Spell Scroll (Fireball)', kind: 'scroll', qty: 1 }],
+      });
+    },
+  }), async (page, t) => {
+    page.click('[data-tab=inventory]');
+    const inv = (label) => page.el(`#inventory [aria-label="${label}"]`);
+    page.answers.confirm = [true, true];
+    page.click(inv('Read Spell Scroll (Burning Hands)'));
+    await page.waitFor(() => /Cast Burning Hands from the scroll \(DC 13 Dex save\)/.test(page.text('#gear-status')), { what: 'the scroll cast' });
+    assert.equal(page.requests.filter((r) => r.path.endsWith('/roll')).at(-1).body.notation, '3d6');
+    let { sheet } = t.sheets.get(t.campaign.id, t.sam.id);
+    assert.equal(sheet.inventory.find((g) => /Burning/.test(g.name)).qty, 1);
+
+    // Fireball (3rd) is above a 1st-level wizard: an Int check against DC 13 first, rolled on the server; used up either way.
+    page.click(inv('Read Spell Scroll (Fireball)'));
+    await page.waitFor(() => /Check: \d+ against DC 13/.test(page.text('#gear-status')), { what: 'the check' });
+    ({ sheet } = t.sheets.get(t.campaign.id, t.sam.id));
+    assert.ok(!sheet.inventory.some((g) => /Fireball/.test(g.name)));
   });
 });
