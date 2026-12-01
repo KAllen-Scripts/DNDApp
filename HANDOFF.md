@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: One-way walls and tokens hidden from some players
+- Gaps list, Maps (DM tools) 5 (part): Edit map's **One-way** wall blocks sight only from its arrow side (`one_way`, `oneWayBlocks` in map-sight.js, `flip`); a token's `hidden_from` hides it from only the players ticked in its dialog. Tests: shared one-way-walls.test.js, server walls.test.js and maps.test.js, web map-hidden-from.test.js.
+
 ### 2026-12-01: Encounter builder
 - Gaps list, Maps (DM tools) 3: **Encounter** on the Bestiary bar rates a fight for the party by the campaign's DMG (2014 thresholds and multipliers, 2024 budgets; `shared/encounter.js`), party levels from sheets (`GET .../encounter/party`), creatures from the bestiary or the map, then places them all. Tests: shared encounter.test.js, server creatures.test.js "encounter builder", web encounter.test.js.
 
