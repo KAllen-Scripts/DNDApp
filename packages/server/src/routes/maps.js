@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { MAX_CLOCK } from '@dndapp/shared/settings.js';
 import { WEATHER, MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_ROOFS, ROOF_MATERIALS, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
 import { expireAtDawn, passedDawn } from '@dndapp/shared/companions.js';
+import { expireTimers } from '@dndapp/shared/durations.js';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
@@ -141,6 +142,18 @@ export function registerMaps(app, r) {
         if (!gone.length) continue;
         sheets.save(cid, user_id, sheet, { by, reason: `dawn: ${gone.join(', ')} vanished` });
         notes.push({ kind: 'dawn', at: now, text: `Dawn: ${gone.join(', ')} vanished (${current.sheet.name || 'a player'}'s).` });
+      }
+    }
+    // What lasts a while (durations.js) runs out: a spell's concentration, a Wild Shape form, a companion.
+    if (settings.clock > before.clock) {
+      const players = db.prepare("SELECT user_id FROM memberships WHERE campaign_id = ? AND role = 'player'").all(cid);
+      for (const { user_id } of players) {
+        const current = sheets.get(cid, user_id);
+        if (!current.version || !current.sheet.timers?.length) continue;
+        const { sheet, ended: over } = expireTimers(current.sheet, settings.clock);
+        if (!over.length) continue;
+        sheets.save(cid, user_id, sheet, { by, reason: `time ran out: ${over.join(', ')}`, timers: true });
+        notes.push({ kind: 'ended', at: now, text: `${over.join(', ')} ended (${current.sheet.name || 'a player'}'s).` });
       }
     }
     // Campaign modules hear the clock going forward (time.passed), and each dawn once for each character (day.started).

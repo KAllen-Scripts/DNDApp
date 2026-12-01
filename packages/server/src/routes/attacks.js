@@ -11,6 +11,8 @@ import { ROLL_MODES, parseRoll, rollDice } from '@dndapp/shared/dice.js';
 import { PLAYER_KINDS, fallDamage, ownToken, tokensInTemplate } from '@dndapp/shared/map.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { spendForAttack } from '@dndapp/shared/attack-extras.js';
+import { COVER, COVER_LEVELS, coverFrom } from '@dndapp/shared/cover.js';
+import { ammoFor, refundAmmo, spendAmmo, unbundle } from '@dndapp/shared/gear.js';
 import { activeForm, formHasHp, setFormHp } from '@dndapp/shared/wild-shape.js';
 import {
   AREA_SHAPES, CUSTOM_KINDS, attackRiders, attackSituation, castLevels, concentrationDc, creatureActions, creatureDefenses, creatureSpellList,
@@ -20,6 +22,7 @@ import { ABILITY_NAMES } from '@dndapp/shared/sheet.js';
 import { SPELL_CONDITIONS, endConcentration, endMapSpell } from '@dndapp/shared/spell-effects.js';
 import { buffRoll, buffedAc } from '@dndapp/shared/buffs.js';
 import { mapBuffs } from '../maps/buffs.js';
+import { TIMED_PRESETS, addTimed, untilLeft } from '@dndapp/shared/turn-effects.js';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
@@ -41,7 +44,22 @@ const actionView = (x) => ({
   ...(x.aura && { aura: true }),
   // A stat block's spell: how often it can cast it ("1/day each", "3rd level (3 slots)").
   ...(x.uses && { uses: x.uses }),
+  // Darts, rays or beams to share out (Magic Missile's 3); what it takes on the turn; whether it shoots ammunition.
+  beams: x.beams ?? null, takes: x.takes ?? 'action', ammo: !!x.ammo,
 });
+
+/** What a cover level does, for the picker and the card. */
+const coverOf = (level) => ({ level, bonus: COVER[level].bonus, reason: 'picked' });
+
+/**
+ * Each target with its cover ({ ...token, cover }): from the attacker's space, or an area spell's point of
+ * origin (a template's x, y), worked out from the walls and creatures in between (shared/cover.js), unless
+ * the attacker picked one (`chosen`: the table's call). Nobody has cover from themselves.
+ */
+const withCover = (map, from, list, chosen) => list.map((t) => ({
+  ...t,
+  cover: !from || from.id === t.id ? null : chosen ? coverOf(chosen) : coverFrom(map, from, t),
+}));
 
 /**
  * The DM's own attack, spell or effect (customAction in shared/attacks.js): what the custom form sends. `from`
@@ -186,9 +204,21 @@ export function registerAttacks(app, r) {
       }
       return { ...actionView(x), ...(sit && { situation: { mode: sit.mode, reasons: sit.reasons } }) };
     });
+    // Ammunition each weapon would shoot, and how many are left ({ action id: { name, left } }).
+    const ammo = {};
+    for (const x of list) {
+      if (!x.ammo || !sheet) continue;
+      const g = sheet.sheet.inventory.find((y) => y.id === x.gear);
+      const line = g && ammoFor(g, sheet.sheet.inventory);
+      // "Arrows (20)" ×1 counts as twenty.
+      ammo[x.id] = line ? { name: unbundle(line).name, left: unbundle(line).qty } : null;
+    }
     return {
       attacker: { id: token.id, name: token.name },
       target: target && { id: target.id, name: target.name },
+      // The cover the target has from the attacker, worked out from the walls and creatures between them.
+      cover: target && target.id !== token.id ? coverFrom(map, token, target) : null,
+      ammo,
       gap,
       unit: map.scale?.unit ?? 'ft',
       actions,
@@ -393,6 +423,12 @@ export function registerAttacks(app, r) {
     // A rider's choice: { divine_smite: 3 } (the slot level, or 'free' for 2024 Paladin's Smite).
     rider_options: z.record(z.string().max(40), z.union([z.number().int().min(1).max(9), z.literal('free')])).default({}),
     two_hands: z.boolean().default(false),
+    // The target's cover, when the attacker (or the DM) picks it; otherwise it's worked out (shared/cover.js).
+    cover: z.enum(COVER_LEVELS).optional(),
+    // Shoot an arrow (or bolt…) from the Inventory: untick for a free shot (picked up, found, the DM says so).
+    use_ammo: z.boolean().default(true),
+    // Darts, rays or beams (Magic Missile): one target id per dart, the same one as often as wanted.
+    beams: z.array(z.string().max(20)).min(1).max(12).optional(),
   });
 
   /**
@@ -420,6 +456,19 @@ export function registerAttacks(app, r) {
       used = spent.used;
     }
 
+    // A bow's arrow (a crossbow's bolt…): one off the Inventory's line a shot; none left is refused, no line at all isn't counted.
+    let sheetAfterAmmo = null;
+    let ammo = null;
+    if (action.ammo && body.use_ammo && pre.sheet) {
+      const shots = Math.max(1, targets.length);
+      const spent = spendAmmo((sheetAfterSlot ?? pre.sheet.sheet).inventory, action.gear, shots);
+      if (spent.none === 'empty') throw new BadRequestError(`${attacker.name} has no ${spent.name.toLowerCase()} left. Untick "Use ammunition" to shoot anyway.`);
+      if (spent.inventory) {
+        sheetAfterAmmo = { ...(sheetAfterSlot ?? pre.sheet.sheet), inventory: spent.inventory };
+        ammo = { line: spent.line.id, name: spent.line.name, n: shots, left: spent.left };
+      }
+    }
+
     const defenses = new Map(targets.map((t) => [t.id, defensesOf(a.cid, t, edition, map)]));
     // The attacker's own buffs on its roll to hit (Bless's d4, Bane's d4 off).
     const hitBuff = attacker && action.kind === 'attack' ? buffRoll(buffsOf(a.cid, map, attacker, edition), 'attack') : null;
@@ -429,7 +478,7 @@ export function registerAttacks(app, r) {
     let sheetAfterSpends = null;
     if (spends.length && pre.sheet) {
       try {
-        sheetAfterSpends = spendForAttack(sheetAfterSlot ?? pre.sheet.sheet, spends, { edition, values: pre.sheet.calc.values });
+        sheetAfterSpends = spendForAttack(sheetAfterAmmo ?? sheetAfterSlot ?? pre.sheet.sheet, spends, { edition, values: pre.sheet.calc.values });
       } catch (err) {
         throw new BadRequestError(`${err.message} Untick ${spends.map((x) => x.name).join(' and ')} to attack without it.`);
       }
@@ -437,7 +486,7 @@ export function registerAttacks(app, r) {
     const result = resolveAttack({
       action,
       attacker,
-      targets: targets.map((t) => ({ id: t.id, name: t.name, conditions: t.conditions, gap: gapTo(t), ...defenses.get(t.id) })),
+      targets: targets.map((t) => ({ id: t.id, name: t.name, conditions: t.conditions, gap: gapTo(t), ...defenses.get(t.id), cover: t.cover ?? null, beam: t.beam ?? null })),
       mode: mods.mode,
       riders,
       twoHands: body.two_hands,
@@ -450,6 +499,7 @@ export function registerAttacks(app, r) {
     const waits = !dm && attackSettings(a.cid).damage === 'dm';
     const later = [];
     if (sheetAfterSlot) later.push({ user_id: attacker.user_id, sheet: sheetAfterSlot, reason: `cast ${action.name} on the map (${ordinal(slotLevel)}-level ${used === 'pact' ? 'Pact Magic ' : ''}slot)`, by: a.userId });
+    if (sheetAfterAmmo) later.push({ user_id: attacker.user_id, sheet: sheetAfterAmmo, reason: `shot ${ammo.n === 1 ? 'one' : ammo.n} of the ${ammo.name} with ${action.name} on the map (${ammo.left} left)`, by: a.userId });
     if (sheetAfterSpends && result.targets.some((t) => t.hit === true)) later.push({ user_id: attacker.user_id, sheet: sheetAfterSpends, reason: `${spends.map((x) => x.name).join(' and ')} with ${action.name} on the map`, by: a.userId });
     // A spell that lasts (not instantaneous) stays in play: its area, who's under it, the caster's concentration.
     const lasting = (action.source === 'spell' || action.source === 'custom') && action.lasting && action.lasting.rounds !== 0 ? action.lasting : null;
@@ -467,10 +517,21 @@ export function registerAttacks(app, r) {
           dice: action.damage.map((p) => p.dice).join(' + '), riders: riders.map((rd) => rd.name), two_hands: body.two_hands && !!action.damage2,
           ...(lasting && { lasting: { concentration: lasting.concentration, rounds: lasting.rounds, duration: action.duration ?? '' } }),
           ...(again && { again: true }),
+          ...(ammo && { ammo }),
+          ...(action.beams && { beams: { word: action.beams.word, count: targets.length } }),
         },
         template: template?.id ?? null,
         targets: [],
       };
+      // In a fight, it uses the attacker's action (or bonus action) on their turn, their reaction off it (the turn order shows it).
+      const fighter = attacker && !again && action.source !== 'custom' && m.combat?.entries.find((e) => e.id === attacker.id);
+      if (fighter) {
+        const use = m.combat.turn === attacker.id ? (action.takes === 'bonus' ? 'bonus' : action.takes === 'reaction' ? 'reaction' : 'action') : 'reaction';
+        if (!(fighter.used ?? []).includes(use)) {
+          fighter.used = [...(fighter.used ?? []), use];
+          entry.action.turn_use = use;
+        }
+      }
       const under = [];
       for (const res of result.targets) {
         const token = m.tokens.find((t) => t.id === res.id);
@@ -489,6 +550,26 @@ export function registerAttacks(app, r) {
         if (token && res.condition && !token.conditions.includes(res.condition)) {
           token.conditions = [...token.conditions, res.condition];
           t.condition_added = res.condition;
+        }
+        // In a fight, a weapon's mastery that lasts to a turn (Vex, Sap, Slow) and a spell's damage at the end of
+        // its next turn (Acid Arrow) become timed effects, ended on the right turn (shared/turn-effects.js).
+        if (token && m.combat) {
+          const dealt = res.amount > 0;
+          const mastery = attacker && res.hit === true && (res.mastery === 'sap' || ((res.mastery === 'vex' || res.mastery === 'slow') && dealt)) ? TIMED_PRESETS[res.mastery] : null;
+          if (mastery) {
+            addTimed(m, {
+              id: newTokenId(), name: mastery.name, note: mastery.note, on: token.id, by: attacker.id, user_id: a.userId, condition: '',
+              until: { at: mastery.until, of: attacker.id, left: untilLeft({ at: mastery.until, of: attacker.id }, m.combat) }, save: null, damage: null, spell: null,
+            });
+          }
+          const later1 = action.turns?.ongoing?.once ? action.turns.ongoing : null;
+          if (later1 && (res.hit === true || res.save?.success === false || (action.kind !== 'attack' && action.kind !== 'save'))) {
+            addTimed(m, {
+              id: newTokenId(), name: action.name, note: `${later1.dice} ${later1.type} damage at the ${later1.at} of its next turn.`, on: token.id, by: token.id, user_id: a.userId, condition: '',
+              until: { at: later1.at, of: token.id, left: untilLeft({ at: later1.at, of: token.id }, m.combat) }, save: null,
+              damage: { ...later1, dc: action.dc ?? null }, spell: null,
+            });
+          }
         }
         // A spell's conditions (Entangle's restrained on a failed save, Invisibility's invisible): on straight away too.
         if (token && res.conditions?.length) {
@@ -530,6 +611,8 @@ export function registerAttacks(app, r) {
           ...(action.source === 'custom' && { custom: body.custom }),
           template: template?.id ?? null, save: action.save || '', dc: action.dc ?? null, check: action.check ?? '',
           affected: under, attack: id, at: entry.at,
+          // On the turns of whoever is under it: the save again (Hold Person), damage (Phantasmal Killer).
+          repeat: action.turns?.repeat ?? null, ongoing: action.turns?.ongoing && !action.turns.ongoing.once ? action.turns.ongoing : null,
         });
         const area = template && m.templates.find((t) => t.id === template.id);
         if (area) Object.assign(area, { spell: spellId, ...(action.difficult && { difficult: true }) });
@@ -586,21 +669,29 @@ export function registerAttacks(app, r) {
 
     let targets;
     let template = null;
+    // Darts, rays or beams: one id each (the same target as often as wanted); a plain target gets them all.
+    const beams = action.beams ? body.beams ?? (body.target ? Array(action.beams.count).fill(body.target) : body.targets ?? null) : null;
     const ids = [...new Set(body.targets ?? (body.target ? [body.target] : []))];
-    if (body.template) {
+    const seenToken = (tid) => {
+      const seen = (dm ? map.tokens : view.tokens).find((t) => t.id === tid);
+      if (!seen) throw new NotFoundError('No such target');
+      // The whole token (a player's copy has no stat block, which its AC and saves come from).
+      return map.tokens.find((t) => t.id === seen.id);
+    };
+    if (beams && !body.template) {
+      if (!dm && beams.length > action.beams.count) throw new BadRequestError(`${action.name} has ${action.beams.count} ${action.beams.word}${action.beams.count === 1 ? '' : 's'}${body.slot ? ' with that slot' : ''}.`);
+      targets = withCover(map, attacker, beams.map((tid, i) => ({ ...seenToken(tid), beam: i + 1 })), body.cover);
+    } else if (body.template) {
       template = map.templates.find((t) => t.id === body.template);
       if (!template || (!dm && template.user_id !== a.userId)) throw new NotFoundError('No such template');
       if (action.aura && attacker) template = { ...template, x: attacker.x, y: attacker.y };
       targets = inArea(map, template, attacker, action);
+      // Cover from the area's point of origin (a sphere's middle, where a cone or line starts).
+      targets = withCover(map, { id: null, x: template.x, y: template.y }, targets, body.cover);
     } else if (ids.length) {
       if (ids.length > 1 && action.kind === 'attack' && action.source !== 'custom') throw new BadRequestError(`${action.name} attacks one target at a time.`);
       if (!dm && action.targets_max && ids.length > action.targets_max) throw new BadRequestError(`${action.name} can target ${action.targets_max === 1 ? 'one creature' : `up to ${action.targets_max} creatures`}${body.slot ? ' with that slot' : ''}.`);
-      targets = ids.map((tid) => {
-        const seen = (dm ? map.tokens : view.tokens).find((t) => t.id === tid);
-        if (!seen) throw new NotFoundError('No such target');
-        // The whole token (a player's copy has no stat block, which its AC and saves come from).
-        return map.tokens.find((t) => t.id === seen.id);
-      });
+      targets = withCover(map, attacker, ids.map(seenToken), body.cover);
     } else if (action.kind === 'effect') {
       targets = [];
     } else {
@@ -681,7 +772,8 @@ export function registerAttacks(app, r) {
       const targets = inArea(map, template, caster, action)
         .filter((t) => !holds || !sp.affected.some((x) => x.id === t.id))
         // Only who walked into it since (the spell's `entered`), when asked.
-        .filter((t) => !body.entered || (sp.entered ?? []).includes(t.id));
+        .filter((t) => !body.entered || (sp.entered ?? []).includes(t.id))
+        .map((t) => ({ ...t, cover: coverFrom(map, { id: null, x: template.x, y: template.y }, t) }));
       const noRiders = { mode: 'normal', use_slot: false, riders: [], rider_options: {}, two_hands: false, slot: sp.slot ?? undefined, ...(custom && { custom: custom.data }) };
       return perform({ a, map, dm, body: noRiders, attacker: caster ?? null, pre, action, targets, template, edition, again: sp });
     }
@@ -761,6 +853,17 @@ export function registerAttacks(app, r) {
           delete t.conditions_added;
           if (t.status === 'none') t.status = 'undone';
         }
+        // The arrows come back, and the action (or reaction) it used.
+        if (e.action.ammo) {
+          const attacker = m.tokens.find((t) => t.id === e.attacker.id);
+          const s = attacker && sheetOf(a.cid, attacker);
+          if (s) {
+            const base = later.findLast((l) => l.user_id === attacker.user_id)?.sheet ?? s.sheet;
+            later.push({ user_id: attacker.user_id, sheet: { ...base, inventory: refundAmmo(base.inventory, e.action.ammo.line, e.action.ammo.n) }, reason: `${e.action.name} on the map was undone: the ${e.action.ammo.name} are back (by the DM)`, by: a.userId });
+          }
+        }
+        const fighter = e.action.turn_use && m.combat?.entries.find((x) => x.id === e.attacker.id);
+        if (fighter) fighter.used = (fighter.used ?? []).filter((u) => u !== e.action.turn_use);
         if (e.action.used && e.action.slot) {
           const attacker = m.tokens.find((t) => t.id === e.attacker.id);
           const s = attacker && sheetOf(a.cid, attacker);
@@ -790,6 +893,9 @@ export function registerAttacks(app, r) {
     const out = maps.view(fresh, a);
     return { map: out, attack: out.attacks.find((x) => x.id === entry.id) ?? null };
   });
+
+  // For the start and end of turns (routes/turns.js): the same hit points, sheets and saves as an attack's.
+  r.attackHelpers = { sheetOf, defensesOf, applyHp, saveSheets, concentration };
 }
 
 const ordinal = (n) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;

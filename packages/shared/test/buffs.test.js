@@ -56,6 +56,12 @@ test('spells in play change the numbers: Bless and Bane on rolls, Shield of Fait
   assert.equal(spellBuff('Guidance', '2024').once, false);
   assert.equal(spellBuff('Resistance', '2024'), null);
   assert.equal(combineModes('disadvantage', 'advantage'), 'normal');
+  // A timed effect from the turn order (Shield, Dodge) works the same way.
+  const timedMap = { ...map, spells: [], timed: [{ id: 't1', on: 'a', name: 'Shield' }, { id: 't2', on: 'a', name: 'Dodge' }] };
+  const shielded = buffsOn(timedMap, map.tokens[0]);
+  assert.equal(shielded.ac, 5);
+  assert.deepEqual(shielded.attacked.map((x) => x.mode), ['disadvantage']);
+  assert.equal(buffRoll(shielded, 'save', 'dex').mode, 'advantage');
 });
 
 test('Aura of Protection: + Cha to friends within 10 ft (30 ft at 18th), not enemies, not when the paladin is out of it', () => {

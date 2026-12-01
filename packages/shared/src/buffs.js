@@ -36,6 +36,9 @@ export const BUFF_SPELLS = {
   foresight: { attacked: 'disadvantage', save_adv: 'all', attack_adv: true, check_adv: true, text: 'advantage on attacks, checks and saves; attacks against it have disadvantage' },
   guidance: { check: '1d4', once: { 2014: true }, text: '+1d4 to an ability check' },
   resistance: { save: '1d4', once: { 2014: true }, edition: '2014', text: '+1d4 to a saving throw' },
+  // Timed effects from the turn order (turn-effects.js TIMED_PRESETS) work the same way.
+  dodge: { attacked: 'disadvantage', save_adv: ['dex'], text: 'attacks against it have disadvantage, advantage on Dexterity saves' },
+  'reckless attack': { attacked: 'advantage', text: 'attacks against it have advantage' },
 };
 
 /** A spell's name as BUFF_SPELLS has it: "Shield of Faith" → "shield of faith". */
@@ -70,7 +73,7 @@ export function protectionAura(classes, cha) {
 }
 
 /**
- * What's working on a token: the spells in play it's under (BUFF_SPELLS) and the auras it stands in.
+ * What's working on a token: the spells in play it's under and its timed effects (BUFF_SPELLS), and the auras it stands in.
  * auras: [{ id (the paladin's token), name, bonus, radius }] (the server reads them from the sheets).
  * Returns { list: [{ name, text, spell? }], ac, ac_min, attack: [dice], save: [dice], check: [dice],
  * save_bonus: [{ ability (or 'all'), n, from }], save_adv: [{ ability (or 'all'), from }], attacked: [{ mode, why }], attack_adv, check_adv,
@@ -80,7 +83,9 @@ export function buffsOn(map, token, { auras = [], edition = '2014' } = {}) {
   const out = { list: [], ac: 0, ac_min: 0, attack: [], save: [], check: [], save_bonus: [], save_adv: [], attacked: [], attack_adv: false, check_adv: false, once: { attack: [], save: [], check: [] } };
   if (!token) return out;
   const seen = new Set();
-  for (const sp of map?.spells ?? []) {
+  // Spells in play it's under, and timed effects on it (Shield or Dodge from the turn order).
+  const timed = (map?.timed ?? []).filter((x) => x.on === token.id).map((x) => ({ id: x.id, name: x.name, affected: [{ id: token.id }], timed: true }));
+  for (const sp of [...(map?.spells ?? []), ...timed]) {
     if (!(sp.affected ?? []).some((x) => x.id === token.id)) continue;
     const b = spellBuff(sp.name, edition);
     // The same spell twice doesn't stack (two Blesses are one d4; the PHB's "combining magical effects").

@@ -14,12 +14,13 @@
 import { formatTerms, parseRoll, rollDice } from './dice.js';
 import { abilityModifier as statBlockModifier, pxPerUnit, spellArea, squarePx } from './map.js';
 import { attackRolls, gearRolls, spellRolls, splitDamage } from './rolls.js';
-import { WEAPONS, attackWeapon, ownsWeapon } from './gear.js';
+import { WEAPONS, attackWeapon, ownsWeapon, usesAmmo } from './gear.js';
 import { ABILITIES, ABILITY_NAMES, DAMAGE_TYPES, rollDisadvantage } from './sheet.js';
 import { activeForm, formStats } from './wild-shape.js';
 import { attackRiders } from './attack-riders.js';
 import { offhandWeapon, planAttack, planSpell } from './attack-extras.js';
-import { spellConditions, spellEffects } from './spell-effects.js';
+import { COVER } from './cover.js';
+import { spellBeams, spellConditions, spellEffects } from './spell-effects.js';
 
 export { attackRiders };
 
@@ -102,6 +103,8 @@ export function sheetActions(sheet, calc, { slots = {}, edition = '2014' } = {})
       damage: fromPlan(p, r.type), damage2: two ? fromPlan(two, r.type) : null,
       ranged: RANGED_WEAPON(props), thrown: props.includes('thrown'), reach: props.includes('reach'), finesse: g.weapon.ability === 'finesse' || props.includes('finesse'), magical: (g.magic ?? 0) > 0, area: null, half: false, level: null, upcast: false,
       ability: g.weapon.ability === 'finesse' ? 'dex' : g.weapon.ability, text: '', offhand, ...planned(p),
+      // The off-hand attack is a bonus action (two-weapon fighting); a weapon that fires ammunition spends it.
+      takes: offhand ? 'bonus' : 'action', ...(usesAmmo(g) && { gear: g.id, ammo: true }),
     };
   };
   for (const g of sheet.inventory ?? []) {
@@ -125,6 +128,12 @@ export function sheetActions(sheet, calc, { slots = {}, edition = '2014' } = {})
       ranged: RANGED_WEAPON(props) || /\bbow\b|crossbow|sling|ranged/i.test(a.name), finesse: a.ability === 'finesse' || props.includes('finesse'), magical: (a.magic ?? 0) > 0 || a.ability === 'spell',
       area: spellArea({ description: `${a.name} ${a.notes}` }), half: r.kind === 'save' ? !/no damage/i.test(a.notes) : false, level: null, upcast: false,
       ability: a.ability === 'finesse' ? 'dex' : a.ability === 'spell' ? calc.values.spell_ability ?? '' : a.ability, text: a.notes,
+      takes: 'action',
+      // A typed attack with a bow from the Inventory spends that bow's arrows too.
+      ...((() => {
+        const owned = weapon && (sheet.inventory ?? []).find((g) => g.weapon && usesAmmo(g) && g.name.toLowerCase().includes(weapon.toLowerCase()));
+        return owned ? { gear: owned.id, ammo: true } : {};
+      })()),
     });
   }
   // Every spell (owner, 2026-10-28: "no way to cast spells such as 'Entangle', that aren't an attack"):
@@ -148,7 +157,9 @@ export const isAuraSpell = (spell) => /^\s*self\s*\(\s*\d+[- ](?:foot|feet|ft\.?
  * `slot`. calc: computeSheet's result, or for a creature { values: { spell_attack, spell_dc }, level }.
  */
 function spellAction(sp, calc, { id, slot, d20 = () => '' }) {
-  const r = spellRolls(sp, calc, slot);
+  // Darts, rays or beams (Magic Missile, Scorching Ray, Eldritch Blast): each does the spell's own damage; more of them, not bigger dice.
+  const beams = spellBeams(sp, { slot, level: calc.level ?? 1 });
+  const r = beams ? spellRolls({ ...sp, higher_damage: '' }, calc, sp.level) : spellRolls(sp, calc, slot);
   const heal = /heal/i.test(sp.damage);
   const kind = sp.attack === 'attack' ? 'attack' : sp.attack === 'save' ? 'save' : sp.damage.trim() ? (heal ? 'heal' : 'auto') : 'effect';
   const area = spellArea(sp);
@@ -157,9 +168,14 @@ function spellAction(sp, calc, { id, slot, d20 = () => '' }) {
     id, name: sp.name, source: 'spell', kind, bonus: r.kind === 'attack' ? r.bonus : null, dc: r.kind === 'save' ? r.dc : null, save: r.save || '',
     damage: r.damage ? [{ dice: r.damage, type: heal ? 'healing' : damageType(r.type) }] : [], damage2: null,
     ranged: /ranged spell attack/i.test(sp.description), finesse: false, magical: true, area,
-    conditions: fx.conditions, lasting: fx.lasting, difficult: !!area && fx.difficult, targets_max: area ? null : fx.targets.max, self: !area && fx.targets.self,
+    conditions: fx.conditions, lasting: fx.lasting, difficult: !!area && fx.difficult, targets_max: area ? null : beams ? beams.count : fx.targets.max, self: !area && !beams && fx.targets.self,
+    beams,
+    // What it takes on the turn: an action, a bonus action (Healing Word, Misty Step) or a reaction (Shield).
+    takes: /bonus action/i.test(sp.casting_time ?? '') ? 'bonus' : /\breaction\b/i.test(sp.casting_time ?? '') ? 'reaction' : 'action',
     aura: !!area && area.shape === 'circle' && isAuraSpell(sp),
     check: breakFree(sp.description), duration: sp.duration,
+    // On the turns of whoever it's on: the save again, ongoing damage (spell-effects.js spellTurns).
+    turns: fx.turns,
     half: kind === 'save' ? halvesOnSave(sp.description, { cantrip: sp.level === 0 }) : false,
     level: sp.level, slot, upcast: sp.level >= 1 && !!sp.higher_damage.trim(), prepared: sp.prepared, ability: calc.values.spell_ability ?? '', text: '',
     d20: d20(kind),
@@ -555,13 +571,19 @@ export function resolveAttack({ action, attacker = null, targets, mode = 'normal
       rolls.push({ label: `${action.name} vs ${t.name}: to hit`, result: d20 });
       const natural = d20.natural;
       const critOn = action.crit_on ?? 20;
-      const hit = natural >= critOn ? true : natural === 1 ? false : t.ac == null ? null : d20.total >= t.ac;
+      // Cover: +2 or +5 to AC; total cover can't be hit at all.
+      const cover = t.cover && t.cover.level !== 'none' ? t.cover : null;
+      const ac = t.ac == null ? null : t.ac + (cover?.bonus ?? 0);
+      const hit = cover?.level === 'total' ? false : natural >= critOn ? true : natural === 1 ? false : ac == null ? null : d20.total >= ac;
       const crit = natural >= critOn || (hit === true && sit.autoCrit);
       const entry = {
-        id: t.id, name: t.name, ac: t.ac ?? null,
+        id: t.id, name: t.name, ac,
         attack: { d20: d20.terms.find((x) => x.sides === 20).dice.map((d) => d.value), natural, bonus, total: d20.total, mode: d20.mode },
         hit, crit, rolled: [], amount: 0, notes: [...sit.reasons, ...(hitBuff?.add ? hitBuff.notes.filter((n) => !n.startsWith('advantage')) : []), ...(t.acNote ? [t.acNote] : [])],
+        ...(t.beam && { beam: t.beam }),
+        ...(cover && { cover: cover.level }),
       };
+      if (cover) entry.notes.push(cover.level === 'total' ? 'total cover: it can\'t be hit' : `${COVER[cover.level].name.toLowerCase()} (+${cover.bonus} AC)`);
       if (hit !== false && damageList.length) {
         entry.rolled = rollDamage(crit, `${action.name}: damage${crit ? ' (critical)' : ''}`, hit === true ? riders : []);
         Object.assign(entry, (({ amount, notes }) => ({ amount, notes: [...entry.notes, ...notes] }))(land(entry.rolled, t)));
@@ -575,11 +597,20 @@ export function resolveAttack({ action, attacker = null, targets, mode = 'normal
     return out;
   }
 
-  // Saves, spells that just hit (Magic Missile) and healing: the dice are rolled once for everyone.
-  const rolled = damageList.length ? rollDamage(false, `${action.name}: ${action.kind === 'heal' ? 'healing' : 'damage'}`) : [];
-  out.damage = rolled;
+  // Saves, spells that just hit and healing: the dice are rolled once for everyone (Magic Missile: once a dart).
+  const rollOnce = () => (damageList.length ? rollDamage(false, `${action.name}: ${action.kind === 'heal' ? 'healing' : 'damage'}`) : []);
+  const shared = rollOnce();
+  out.damage = shared;
   for (const t of targets) {
-    const entry = { id: t.id, name: t.name, ac: null, hit: null, crit: false, rolled, amount: 0, notes: [] };
+    const rolled = t.beam > 1 ? rollOnce() : shared;
+    const entry = { id: t.id, name: t.name, ac: null, hit: null, crit: false, rolled, amount: 0, notes: [], ...(t.beam && { beam: t.beam }) };
+    const cover = t.cover && t.cover.level !== 'none' ? t.cover : null;
+    if (cover?.level === 'total' && action.kind !== 'heal' && action.kind !== 'effect') {
+      // Behind total cover from where the spell comes from: it doesn't reach them.
+      Object.assign(entry, { rolled: [], cover: 'total', notes: ['total cover: not reached'] });
+      out.targets.push(entry);
+      continue;
+    }
     if (action.kind === 'effect') {
       // No roll: whoever it's cast on is under it (Invisibility makes them invisible).
       entry.conditions = [...(action.conditions ?? [])];
@@ -593,7 +624,13 @@ export function resolveAttack({ action, attacker = null, targets, mode = 'normal
     } else {
       const buff = t.saveBuff?.(action.save) ?? null;
       const sit = saveSituation(t, action.save, { sheetWhy: t.sheetSave?.(action.save) ?? '', advWhy: buff?.mode ? buff.notes.find((n) => n.startsWith('advantage')) : '' });
-      const bonus = t.saves?.[action.save] ?? 0;
+      // Cover adds to Dexterity saves (+2 half, +5 three-quarters).
+      const coverBonus = cover && action.save === 'dex' ? cover.bonus : 0;
+      const bonus = (t.saves?.[action.save] ?? 0) + coverBonus;
+      if (coverBonus) {
+        entry.cover = cover.level;
+        entry.notes.push(`${COVER[cover.level].name.toLowerCase()} (+${coverBonus} to the save)`);
+      }
       const d20 = rollDice(parseRoll(`1d20${bonus ? signed(bonus) : ''}${buff?.add ?? ''}`), { mode: sit.mode, random });
       rolls.push({ label: `${t.name}: ${ABILITY_NAMES[action.save] ?? ''} save`, result: d20 });
       const success = !sit.autoFail && d20.total >= action.dc;
@@ -654,7 +691,7 @@ export function attackLogFor(log, { dm, visible, own, showAc }) {
     out.push({
       ...e,
       attacker: seesAttacker ? e.attacker : { id: null, name: 'Someone you can’t see', kind: '' },
-      action: { ...e.action, ...(!mine && { dice: '' }) },
+      action: { ...e.action, ...(!mine && { dice: '', ammo: undefined }) },
       targets: targets.map((t) => ({
         ...t,
         ac: own.has(t.id) || (showAc && t.kind !== 'pc') || t.kind === 'pc' ? t.ac : null,

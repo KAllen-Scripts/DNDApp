@@ -11,6 +11,7 @@
  */
 import { EventEmitter } from 'node:events';
 import { normalizeSheet, emptySheet } from '@dndapp/shared/sheet.js';
+import { stampTimers } from '@dndapp/shared/durations.js';
 
 export class SheetConflictError extends Error {
   constructor(current, { switched = false } = {}) {
@@ -217,10 +218,12 @@ export function createSheets({ db, archive, store, onSave = () => {}, onSwitch =
      * character). `baseVersion` is the version the page loaded; if the sheet
      * has been saved since, nothing is saved (SheetConflictError), so one
      * device can't silently overwrite another's changes. `levels`: the sheet's
-     * levels_granted is taken from `input` (the level up routes); otherwise it's kept.
+     * levels_granted is taken from `input` (the level up routes); otherwise it's kept. The timers that run out
+     * on the campaign clock (durations.js) are the server's too: `timers` takes them from `input` (a cast, the
+     * clock moving them on); otherwise they're kept, then started or stopped by what the save changed.
      * @returns {{ sheet, version, updated_at, number }}
      */
-    save(campaignId, userId, input, { baseVersion, by, reason, number = null, levels = false } = {}) {
+    save(campaignId, userId, input, { baseVersion, by, reason, number = null, levels = false, timers = false } = {}) {
       const c = store.getCampaign(campaignId);
       const current = number == null ? sheets.get(campaignId, userId) : sheets.get(campaignId, userId, number);
       if (!current) throw new CharacterError('There is no such character.', 404);
@@ -229,6 +232,8 @@ export function createSheets({ db, archive, store, onSave = () => {}, onSwitch =
       // Levels the DM has given (level-up.js) change only through the level up routes (levels: true), never from
       // a sheet the page or an upload sends.
       if (!levels) sheet.levels_granted = current.sheet.levels_granted ?? 0;
+      if (!timers) sheet.timers = current.sheet.timers ?? [];
+      if (current.version) sheet.timers = stampTimers(current.sheet, sheet, store.getSettings(campaignId)?.clock).timers;
       const changes = current.version ? diffJson(current.sheet, sheet) : [{ p: [], v: sheet }];
       if (!changes.length) return current;
       const version = current.version + 1;

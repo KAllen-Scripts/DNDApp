@@ -57,6 +57,7 @@
 .sh-conditions .chip.cond { border-color: #b98a2a; background: color-mix(in srgb, #b98a2a 14%, var(--surface)); }
 .sh-conditions .chip.conc { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .sh-conditions .chip.buff { border-color: #3a8a5a; background: color-mix(in srgb, #3a8a5a 14%, var(--surface)); }
+.sh-conditions .chip.timer { padding-right: 0.55rem; border-style: dashed; }
 .chip-x { border: none; background: none; padding: 0 0.3rem; font-size: 0.95rem; line-height: 1; cursor: pointer; color: inherit; }
 .sheet .sh-conditions select.cond-add { height: 1.7rem; padding: 0 0.4rem; font-size: 0.8rem; border-radius: 1rem; width: auto; }
 .sh-header > .death { margin: 0; }

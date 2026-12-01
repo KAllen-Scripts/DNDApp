@@ -4,7 +4,7 @@
  */
 import { classKey, formatBonus } from '/shared/sheet.js';
 import { addButton, announce, attackCtx, base, changed, field, flush, labelled, loadNote, markdownField, refresh, removeButton, state, useSheet } from './sheet.js';
-import { attunementLimit, carriedWeight, classProficient, EFFECT_TARGETS, inventoryGroups, MAX_EFFECTS, normalizeGear, normalizeInventory, scrollSpellName } from '/shared/gear.js';
+import { ammoFor, attunementLimit, carriedWeight, classProficient, EFFECT_TARGETS, inventoryGroups, MAX_EFFECTS, normalizeGear, normalizeInventory, recoverAmmo, scrollSpellName, spendAmmo, usesAmmo } from '/shared/gear.js';
 import { $, cap, h, note, setChildren } from '../page/dom.js';
 import { api, fileUrl } from '../page/api.js';
 import { effectText, GEAR_KINDS, gearCard } from '../items/item-card.js';
@@ -199,6 +199,14 @@ function gearRow(g) {
         Object.assign(g, kindFields(v, g));
       })),
       g.weapon ? labelled('Damage', field(`${p()}.weapon.damage`, { label: 'Weapon damage', placeholder: 'e.g. 1d8 slashing', onChange: () => { sum.__paint(); for (const d of state.attackDraws) d(); } })) : null,
+      usesAmmo(g) ? labelled('Ammunition', (() => {
+        // Which line its shots come from: found by name unless picked here.
+        const lines = state.sheet.inventory.filter((x) => x.id !== g.id && !x.weapon && !x.armor);
+        const found = ammoFor({ ...g, ammo: null }, state.sheet.inventory);
+        const el = h('select', { 'aria-label': `Ammunition: ${g.name}` }, new Option(found ? `${found.name} (found by name)` : 'None found by name', ''), ...lines.map((x) => new Option(x.name, x.id, false, x.id === g.ammo)));
+        el.addEventListener('change', () => { g.ammo = el.value || null; gearChanged(); reopen(g); });
+        return el;
+      })()) : null,
       g.weapon ? labelled('Uses', select('Ability', g.weapon.ability, { str: 'Strength', dex: 'Dexterity', finesse: 'Finesse (Str or Dex)' }, (v) => (g.weapon.ability = v))) : null,
       g.armor ? labelled('Type', select('Armour type', g.armor.type, { light: 'Light (+ Dex)', medium: 'Medium (+ Dex, max 2)', heavy: 'Heavy', shield: 'Shield' }, (v) => (g.armor.type = v))) : null,
       g.armor ? labelled(g.armor.type === 'shield' ? 'AC bonus' : 'Base AC', field(`${p()}.armor.base`, { label: 'Armour class', kind: 'int', onChange: () => sum.__paint() })) : null,
@@ -247,6 +255,13 @@ function gearRow(g) {
         gearChanged(g.id);
       }, 'Needs attunement: its magic only works while you are attuned (at most three items, more for an artificer).') : null,
       g.charges ? chargesControl(g) : null,
+      // After a fight: pick up half of what was shot (PHB).
+      g.ammo_spent > 0 ? h('button', { type: 'button', class: 'ghost small', 'data-recover': g.id, title: `${g.ammo_spent} shot since you last picked some up: half of them come back`, onclick: () => {
+        const r = recoverAmmo(state.sheet.inventory, g.id);
+        state.sheet.inventory = r.inventory;
+        gearChanged();
+        gearStatus(`Picked up ${r.back} ${g.name.toLowerCase()}.`);
+      } }, `Pick up ${Math.floor(g.ammo_spent / 2)}`) : null,
       g.heal ? h('button', { type: 'button', class: 'ghost small', 'aria-label': `Drink ${g.name}`, title: `Heals ${g.heal}: the server rolls it and adds the hit points; one ${g.name} is used up`, onclick: () => drink(g) }, 'Drink') : null,
       scrollSpellName(g.name) ? h('button', { type: 'button', class: 'ghost small', 'aria-label': `Read ${g.name}`, title: `Cast ${scrollSpellName(g.name)} from the scroll (with its own DC and attack bonus); the scroll is used up. A spell above what you can cast needs a check first.`, onclick: () => readScroll(g) }, 'Read') : null,
       sum,
@@ -271,6 +286,28 @@ export function kindFields(kind, g = {}) {
     magic: kind === 'weapon' || kind === 'armor' ? g.magic ?? 0 : 0,
     heal: kind === 'potion' ? g.heal ?? '' : '',
   };
+}
+
+/**
+ * A shot with a weapon that fires ammunition (its roll to hit on the sheet): one comes off its line
+ * (ammoFor: the one picked on the weapon, or found by name). True to roll; with none left, the player is
+ * asked whether to roll anyway. A weapon with no ammunition line isn't counted.
+ */
+export function shootAmmo(g) {
+  if (!usesAmmo(g)) return true;
+  const r = spendAmmo(state.sheet.inventory, g.id);
+  if (r.none === 'no-line') return true;
+  if (r.none === 'empty') return confirm(`No ${r.name.toLowerCase()} left for your ${g.name}. Roll anyway?`);
+  state.sheet.inventory = r.inventory;
+  gearChanged();
+  gearStatus(`${r.line.name}: ${r.left} left.`);
+  return true;
+}
+
+/** How many shots a weapon has left: "Arrows: 19", or '' for one that needs none (or has no line for it). */
+export function ammoLeft(g) {
+  const line = usesAmmo(g) && ammoFor(g, state.sheet.inventory);
+  return line ? `${line.name}: ${line.qty}` : '';
 }
 
 /** Open a line's details (after it's redrawn), so the fields for its kind are there to fill in. */

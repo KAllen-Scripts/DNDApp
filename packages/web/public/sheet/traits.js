@@ -61,11 +61,19 @@ export function traitsList({ state, changed, render }) {
       sel.addEventListener('change', () => set(sel.value ? [sel.value] : []));
       return h('div', { class: 'auto-choice', 'data-group': g.group }, head, sel, picked[0] ? h('span', { class: 'muted' }, ` ${picked[0].text}`) : null);
     }
-    return h('div', { class: 'auto-choice', 'data-group': g.group }, head, g.options.map((o) => {
+    const boxes = g.options.map((o) => {
       const box = h('input', { type: 'checkbox', checked: picked.includes(o), 'aria-label': `${g.name}: ${o.name}` });
       box.addEventListener('change', () => set(box.checked ? [...picked.map((p) => p.id), o.id] : picked.filter((p) => p !== o).map((p) => p.id)));
       return h('label', { class: 'check', title: o.text }, box, ` ${o.name}`);
-    }), picked.length > (g.count ?? Infinity) ? h('span', { class: 'error' }, ` That's more than your class gives (${g.count}); the DM has the last word.`) : null);
+    });
+    const over = picked.length > (g.count ?? Infinity) ? h('span', { class: 'error' }, ` That's more than your class gives (${g.count}); the DM has the last word.`) : null;
+    // A long list (invocations, manoeuvres, Metamagic): what's picked, with what each does, and the rest folded.
+    if (g.options.length > 12) {
+      return h('div', { class: 'auto-choice', 'data-group': g.group }, head,
+        picked.length ? h('ul', { class: 'picked' }, picked.map((o) => h('li', {}, h('strong', {}, o.name), ` ${o.text}`))) : h('span', { class: 'muted' }, 'None picked yet. '),
+        over, h('details', { class: 'choice-fold' }, h('summary', {}, `Pick${picked.length ? ' or change' : ''} (${picked.length} of ${g.count ?? '?'})`), h('div', { class: 'choice-boxes' }, boxes)));
+    }
+    return h('div', { class: 'auto-choice', 'data-group': g.group }, head, boxes, over);
   }
 
   paint();
