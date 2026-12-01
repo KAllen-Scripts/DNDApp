@@ -76,6 +76,7 @@ Every question still waiting on Kenny, in one place (SPEC §9 points here). When
 13. How well does the archivist hold up over dozens of sessions (record sprawl, pinned budget, consistency)? A late-uploaded earlier session is seen after later ones until a rebuild; acceptable?
 14. Is Ask fast enough now ([docs/notes/ask-speed.md](docs/notes/ask-speed.md))?
 15. Hosting: start the server with Windows too?
+16. Should the archivist read the table chat (whispers known only by their sender, reader and the DM)? Today it doesn't, like dice rolls.
 
 ## Getting running on a new machine
 
@@ -181,6 +182,10 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-12-01: Table chat and whispers
+- From the gaps list (Table and DM): the 💬 **Chat** in the top bar, to everyone or a whisper to one person (the DM sees every whisper); archived (`chat.jsonl`, table `chat_messages`, restored), live (`chat`), not given to the archivist (`server/src/table/chat.js`, `campaign/table-chat.js`; docs/spec/table.md).
+- Tests: server test/chat.test.js, web test/table-chat.test.js.
 
 ### 2026-12-01: Campaign module engine gaps (PRs #192, #197, #212)
 - From the gaps list (Campaign modules, engine): new moments `turn.end`, `fight.started`, `fight.ended`, `initiative.rolled`, `damage.taken`, `healed`, `condition.added/removed`, `level.up`, `death_save.made`, `concentration.ended`, `spell.ended`, `item.used`, `item.bought`, `item.sold`; new actions `set_initiative`, `start_fight`, `give_item`, `give_coins` (docs/spec/modules.md stage 9). The damage/condition/level/death-save/spell moments come from a watcher on every map and sheet change (`modules/watch.js`, `maps.watch`, `sheets.watch`), so the dying-rules thread's death saves are heard already when they tick the sheet's pips.

@@ -88,6 +88,10 @@ The **server rolls** (a secure random number). The page then throws 3D dice with
 
 If one can't start (no WebGL), the other is tried, then the result just appears. The dice libraries are sent compressed (about 2.4 MB down to about 0.4 MB) and start loading when the dice tray opens, so the first roll doesn't wait for them.
 
+## The table chat
+
+The **💬 Chat** button in the top bar opens the campaign's chat. Send a message to everyone, or pick **Whisper to…** to send it to one person (players can whisper to the DM or another player; the DM to anyone). The DM sees every whisper. With the chat shut, the button counts new messages and each one pops up briefly. Dice in double brackets (`[[1d20+5]]`) become a roll button. Messages are kept (archived) but the archivist doesn't read them.
+
 ## The compendium
 
 **⚙ → Compendium** (everyone) holds the free rules, the SRD 5.1 (2014 rules): **spells** (grouped by level), **monsters** (full stat blocks), **magic items**, **equipment**, **conditions** and **rules** sections. Search by name, or tick **In the text too**. Dice in an entry roll when clicked (a monster's to-hit and damage, a weapon's damage). It doesn't have the books' other content or the DM's own creatures and items.
