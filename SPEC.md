@@ -184,7 +184,7 @@ DNDApp/
                               modules.js (⚙ → Modules: the DM's campaign modules; players' House rules; module messages arriving), module-pages.js (modules' page parts)
                   sheet/      sheet.js (Sheet tab) with inventory.js (the Inventory tab), spells.js (the Spells box), characters.js (the
                               player's characters above it), header.js (the header), spend.js (the Spend list), builder.js (the character builder) with creation-help.js (its Class, Race and Background steps), background.js,
-                              traits.js, attacks.js, class-features.js, wild-shape.js, companions.js, item-actions.js, level-up.js, modules.js (the House rules box), fold.js
+                              traits.js, attacks.js, class-features.js, wild-shape.js, companions.js, downtime.js, item-actions.js, level-up.js, modules.js (the House rules box), fold.js
                               (options that open when asked)
                   items/      items.js (the DM's Items, shown in the wiki's space), merchants.js (the DM's Merchants and the shop players buy
                               from), item-card.js (an item's card)
@@ -579,7 +579,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 | 6.6 | The world: places, maps inside maps, who sees what, where everyone is, travel and time, roads, encounters | [docs/spec/world.md](docs/spec/world.md) |
 | 6.6 | The map creator: tools, floors, walls, assets, stamps, AI draft, levels, saving, export, map art | [docs/spec/map-creator.md](docs/spec/map-creator.md) |
 | 6.6, 6.9 | The DM's creatures (Bestiary and People, Find online), items and merchants | [docs/spec/creatures-items.md](docs/spec/creatures-items.md) |
-| 6.7, 6.8, 6.10 | Handouts; rests and hit dice; giving loot and XP; campaign settings; the next session; the compendium; the table chat | [docs/spec/table.md](docs/spec/table.md) |
+| 6.7, 6.8, 6.10 | Handouts; rests and hit dice; giving loot and XP; campaign settings; the next session; the compendium; the table chat; downtime | [docs/spec/table.md](docs/spec/table.md) |
 | 6.11 | The DM's wiki and its space (stages 0 to 11) | [docs/spec/wiki.md](docs/spec/wiki.md) |
 | 6.12 | Recording sessions from Discord | [docs/spec/recording.md](docs/spec/recording.md) |
 | 6.13 | Campaign modules: house rules as data, the engine, fields, tables, buttons, scripts, sheet numbers, badges on tokens, the catalogue, the module builder | [docs/spec/modules.md](docs/spec/modules.md) |

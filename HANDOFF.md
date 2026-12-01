@@ -186,6 +186,10 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 ### 2026-12-01: Sheet gaps 10: subclass and class picks
 - More `combat.choices` groups (`shared/src/attack-extras.js`): Hunter's Defensive Tactics, Multiattack and Superior Hunter's Defense (and Giant Killer), the 2014 Pact Boon, the Totem Warrior's Totem Spirit, Aspect of the Beast and Totemic Attunement, and artificer infusions known (4 to 12 by level). Tests: shared attack-extras, web sheet-picks.
 
+### 2026-12-01: Downtime and crafting
+- From the gaps list (Table and DM): a Downtime box on the sheet's Features tab (days banked, projects with progress and gold, Spend paying from coins), presets for crafting by edition and training; the DM gives days from the Rest dialog (`shared/src/downtime.js`, sheet field `downtime`, `POST …/sheet/downtime/spend`, `POST …/downtime`; docs/spec/table.md).
+- Tests: server test/downtime.test.js, web test/downtime.test.js.
+
 ### 2026-12-01: Sheet gaps 9: durations on the clock
 - `shared/src/durations.js`: `sheet.timers` (server-owned) for concentration, long non-concentration spells (Mage Armor), Wild Shape forms and timed companions; started by `sheets.save` (`stampTimers`) and casts (`spellTimer`), ended when the DM moves the clock forward (`moveClock` → `expireTimers`, note "X ended"); the header shows "until Day N, HH:MM". Tests: shared durations, server durations, web sheet-spells.
 
