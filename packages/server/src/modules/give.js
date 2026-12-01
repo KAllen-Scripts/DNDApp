@@ -4,7 +4,7 @@
  * player's character gets nothing (its loot is the DM's).
  */
 import { COIN_VALUES, formatPrice, payCoins } from '@dndapp/shared/coins.js';
-import { addToInventory } from '@dndapp/shared/gear.js';
+import { giveItem, itemForPlayers } from '../items/store.js';
 import { classKey } from '@dndapp/shared/sheet.js';
 
 /** give(cid, userId, action, by): does it; returns { text } said, or { problem }. */
@@ -17,9 +17,11 @@ export function createGiving({ sheets, items, store }) {
       // The DM's own item of that name (its text, stats and actions), else a plain line with the name.
       const own = items?.named(cid, a.item) ?? null;
       const x = own ?? { name: a.item, kind: 'other', text: a.text ?? '' };
-      const inventory = addToInventory(sheet.inventory, x, a.qty, { classKey: classKey(sheet.classes.find((c) => c.name.trim())?.name), edition: store.getSettings(cid).edition || '2014' });
+      const inventory = giveItem(sheet.inventory, x, a.qty, { classKey: classKey(sheet.classes.find((c) => c.name.trim())?.name), edition: store.getSettings(cid).edition || '2014' });
       sheets.save(cid, userId, { ...sheet, inventory }, { by, reason: `${a.name} gave ${a.qty > 1 ? `${a.qty} × ` : ''}${x.name}` });
-      return { text: `${who} gets ${a.qty > 1 ? `${a.qty} × ` : ''}${x.name}` };
+      // An unidentified item is said by its guise, as the player sees it.
+      const said = own?.unidentified ? itemForPlayers(own).name : x.name;
+      return { text: `${who} gets ${a.qty > 1 ? `${a.qty} × ` : ''}${said}` };
     }
     const n = Math.round(Number(a.total) || 0);
     if (!n) return { text: '' };

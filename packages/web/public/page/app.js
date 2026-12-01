@@ -13,10 +13,11 @@ import { CITATION_RE } from '/shared/citations.js';
 import { initLook } from './look.js';
 import { initDice, setDiceCampaign } from '../dice/dice.js';
 import { loadMaps, initMapActions, stopMaps, openMapAt } from '../map/map.js';
-import { placeCreature, placeMerchant } from '../map/dm-tools.js';
+import { enemiesOnMap, placeCreature, placeCreatures, placeMerchant } from '../map/dm-tools.js';
 import { loadTable, stopTable, handoutsOpened } from '../campaign/table.js';
 import { setRestsCampaign, initRests } from '../campaign/rests.js';
 import { setNextSessionCampaign, initNextSession } from '../campaign/next-session.js';
+import { setCompendiumCampaign, initCompendium } from '../campaign/compendium.js';
 import { setSettingsCampaign, initSettings } from '../campaign/settings.js';
 import { loadArchivist, initArchivistActions } from '../campaign/archivist.js';
 import { loadSessions, initSessionActions } from '../campaign/sessions.js';
@@ -249,6 +250,7 @@ async function enterCampaign(campaign) {
   setRestsCampaign({ campaignId: campaign.id, guarded, isDm, userId: state.me.user.id });
   setSettingsCampaign({ campaignId: campaign.id, guarded, isDm, settings: campaign.settings });
   setNextSessionCampaign({ campaignId: campaign.id, guarded, isDm, userId: state.me.user.id });
+  setCompendiumCampaign({ campaignId: campaign.id, guarded });
   setUsageCampaign({ campaignId: campaign.id, isDm, guarded });
   setModulesCampaign({ campaignId: campaign.id, isDm, guarded });
   setModulePages({ campaignId: campaign.id, userId: state.me.user.id, isDm, guarded });
@@ -885,7 +887,7 @@ initMapActions();
 phoneSheet($('#map-main-bar'), $('#map-more')); // on a phone, ⋯ opens all the map's tools from the bottom
 initArchivistActions();
 initSessionActions();
-initCreatureActions({ place: placeCreature });
+initCreatureActions({ place: placeCreature, placeMany: placeCreatures, enemiesOnMap });
 initItemActions();
 initMerchantActions({ place: placeMerchant });
 // The DM's lists: Find and New stay in the row on a phone; the rest go in ⋯.
@@ -894,6 +896,7 @@ phoneMenu($('#tab-items > .creatures-bar'), { label: 'More: look up, find online
 initDice();
 initRests();
 initNextSession();
+initCompendium();
 initSettings();
 initUsage();
 initAbout();

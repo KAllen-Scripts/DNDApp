@@ -450,6 +450,42 @@ export function placeCreature(c) {
   placeDialog(c);
 }
 
+/**
+ * Put several of the DM's creatures on the map on screen at once (the encounter builder): [{ creature, count }],
+ * each kind in its own row in the middle of what's on screen. Resolves to what happened, in words.
+ */
+export async function placeCreatures(lines) {
+  const map = state.current;
+  if (!map) return 'Open a map on the Map tab first.';
+  const box = $('#map-view').getBoundingClientRect();
+  const middle = toImage(box.left + box.width / 2, box.top + box.height / 2);
+  const step = map.grid?.size || 70;
+  const names = [];
+  for (const [i, { creature, count }] of lines.entries()) {
+    const y = Math.max(0, Math.min(map.image.height, middle.y + (i - (lines.length - 1) / 2) * step));
+    const res = await state.guarded(() => api('POST', `${base()}/${map.id}/creatures/${creature.id}`, { count, hidden: false, x: middle.x, y }));
+    if (!res) return '';
+    onMap(res.map);
+    names.push(...res.tokens.map((t) => t.name));
+  }
+  return `On ${map.name}: ${names.join(', ')}.`;
+}
+
+/** The enemies on the map on screen, by kind ("Goblin 2" counts as a Goblin), for the encounter builder; null with no map. */
+export function enemiesOnMap() {
+  const map = state.current;
+  if (!map) return null;
+  const kinds = new Map();
+  for (const t of map.tokens.filter((x) => x.kind === 'enemy')) {
+    const name = t.name.replace(/\s+\d+$/, '');
+    const challenge = t.stats?.challenge ?? '';
+    const key = `${name.toLowerCase()}|${challenge}`;
+    const k = kinds.get(key) ?? kinds.set(key, { name, challenge, count: 0 }).get(key);
+    k.count++;
+  }
+  return [...kinds.values()];
+}
+
 function placeDialog(c) {
   const map = state.current;
   const dialog = $('#map-dialog');

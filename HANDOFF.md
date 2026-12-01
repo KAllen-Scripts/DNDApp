@@ -43,7 +43,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 4. **Waiting on his calls** (defaults in place): map attacks on by default with damage applied straight away; item charges never recharging by themselves (a Recharge at dawn button could follow); should a summon's "until" also run out on the clock; Sonnet's answers good enough (`MODEL_QA_FAST=off` undoes it). Also "Open questions" below.
 5. **Not built yet, if wanted** (by feature; designs in docs/spec/):
    - *Recording:* transcribing during the session; playing a line's audio.
-   - *Sheet:* multiclass proficiencies; Battle Master manoeuvre choices, Metamagic and Invocation choices, rows that refill on initiative; feats outside `shared/src/feats.js` (War Caster, Sentinel… are the player's to apply); Luck and Elven Accuracy on Wild Shape forms' attacks; the AI sheet review checks 2014 numbers (its prompt: bump `PIPELINE_VERSION`); re-checking the 2024 PHB subclass rows against the PDF; subclasses and other books' races in the creation help; backgrounds from books not in the folder; Wild Shape's hours and the 2024 form swap; companions ending when their time runs out, Wild Companion spending the use, drag from sheet to map; homebrew weapon names in attacks; pictures for players' own inventory lines and looked-up items; magic item effects beyond the listed ones; Q&A reading the asker's own sheet; restoring an earlier sheet version from the page; the DM seeing or switching a player's other characters.
+   - *Sheet:* multiclass proficiencies; Battle Master manoeuvre choices, Metamagic and Invocation choices, rows that refill on initiative; feats outside `shared/src/feats.js` (War Caster, Sentinel… are the player's to apply); Luck and Elven Accuracy on Wild Shape forms' attacks; the AI sheet review checks 2014 numbers (its prompt: bump `PIPELINE_VERSION`); re-checking the 2024 PHB subclass rows against the PDF; subclasses and other books' races in the creation help; backgrounds from books not in the folder; Wild Shape's hours and the 2024 form swap; companions ending when their time runs out, Wild Companion spending the use, drag from sheet to map; homebrew weapon names in attacks; pictures for players' own inventory lines and looked-up items; magic item effects beyond the listed ones; Q&A reading the asker's own sheet; the DM seeing or switching a player's other characters.
    - *Map combat:* Multiattack in one go, Magic Missile darts and Scorching Ray beams, cover, once-a-turn limits on extra damage, attacks in the roll log and in the archivist's map events (bump `PIPELINE_VERSION`); Bless's d4 and Shield's AC by themselves, auras following the caster, rolling on entering an area, durations outside a fight; saved custom effects, counting an NPC's slots and uses a day. New on-hit damage goes in `shared/src/attack-riders.js`; feats and features in `feats.js` / `subclass-traits.js`, numbers in `weaponExtras` (attack-extras.js) or `computeSheet`.
    - *Maps:* raised edges blocking moves except at stairs, cover hints, a Height box on creatures, the measure tool counting height, "last seen" markers, hiding from some players, one-way walls, heights in the explored-places memory; bridges in the creator and too-tall creatures under bridges; one editor for imported pictures too (the creator only edits maps it made); snapping AI walls to dark lines (option 4 in `docs/notes/ai-walls-options.md`); party-shared sight; dim light looking different.
    - *Map creator and art:* sails on generated ships; a premade creature and asset library; asset packs from a folder on the host (part 2 of `docs/notes/picture-assets-research.md`), per-asset heights, a hex grid; ~300 props still drawn in code, trees, the grandfather clock (art picks in `scripts/art/picks.js`, rebuild with `node scripts/art/build.js <downloads> <renders>`, downloads in `D:\Code\map-assets`). Known limit: a small map grown to 60 squares keeps its px a square (8400 px pictures).
@@ -187,6 +187,21 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 - Still open: followers trailing a dragged leader, a companion's checks, nothing tried with the real AI.
 - Tests: server test/modules.test.js (fights, watched moments, items and coins).
 
+### 2026-12-01: The players' compendium
+- From the gaps list (Table and DM): ⚙ → **Compendium** for everyone: the SRD 5.1's spells, monsters, magic items, equipment, conditions and rules, searched on the server, dice as inline rolls (`server/src/compendium/`, `routes/compendium.js`, `campaign/compendium.js`, `scripts/compendium/build.js`; docs/spec/table.md).
+- Tests: server test/compendium.test.js, web test/compendium.test.js.
+### 2026-12-01: Sheet gaps 5: restore an earlier sheet version
+- ⋯ More → History (`sheet/history.js`), `GET /sheet/history`, `POST /sheet/restore` (`sheets.history`, `sheets.atVersion`). Tests: web sheet-history.
+
+### 2026-12-01: Encounter builder
+- Gaps list, Maps (DM tools) 3: **Encounter** on the Bestiary bar rates a fight for the party by the campaign's DMG (2014 thresholds and multipliers, 2024 budgets; `shared/encounter.js`), party levels from sheets (`GET .../encounter/party`), creatures from the bestiary or the map, then places them all. Tests: shared encounter.test.js, server creatures.test.js "encounter builder", web encounter.test.js.
+
+### 2026-12-01: Unidentified magic items
+- Gaps list, Items 2: the DM ticks "Players get it unidentified" on an item (optional guise); players see "Unknown ring" in shops and their Inventory until Identify (or attuning) fills in the real item on the server (`POST /sheet/gear/identify`, `giveItem`/`identified` in `items/store.js`). docs/spec/creatures-items.md. Tests: server merchants, web sheet.
+
+### 2026-12-01: Falling damage (map combat gaps)
+- **Fall** on a token's bar drops it to the ground: 1d6 per 10 ft (max 20d6) from "The ground" as a card, prone if hurt (`POST …/tokens/:tid/fall` in routes/attacks.js, `fallDamage` in map-height.js). Tests: web map-flying.test.js.
+
 ### 2026-12-01: Who's who and name spellings on the page
 - From the gaps list (Table and DM): the Sessions tab's **Who's who and name spellings** box edits the speaker map and the glossary (`campaign/speakers.js`, the existing PUT routes; SPEC §6.3).
 - Tests: web test/speakers.test.js.
@@ -194,6 +209,7 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 ### 2026-11-30: Next session date and who's coming
 - From the gaps list (Table and DM): the DM's 📅 **Next session** in the top bar sets a date, place and note; players see it there and answer Coming / Maybe / Can't make it (`campaign/next-session.js`; settings `next_session`; `GET …/next-session`, `PUT …/next-session/reply`; docs/spec/table.md).
 - Tests: server test/next-session.test.js, web test/next-session.test.js.
+
 ### 2026-12-01: Sheet gaps 4: tools and languages
 - `tools` and `languages` lists on the sheet (`shared/src/tools.js`, `sheet/tools.js`): tool checks roll with proficiency/expertise; names in the proficiencies text offered as chips. Tests: web sheet-tools.
 

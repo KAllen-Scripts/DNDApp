@@ -671,6 +671,15 @@ export const FALL_CONDITIONS = ['prone', 'incapacitated', 'paralyzed', 'petrifie
 export const fallsNow = (t) => isFlying(t) && !t.hover && (t.conditions ?? []).some((c) => FALL_CONDITIONS.includes(c));
 
 /** Is this token flying: it has a flying speed and is above the ground? */
+/**
+ * Falling (5e, both PHBs): 1d6 bludgeoning for every full 10 feet fallen, at most 20d6, and the creature lands
+ * prone unless it takes no damage. { dice: how many d6, notation: '3d6' | '' }.
+ */
+export const fallDamage = (feet) => {
+  const dice = Math.min(20, Math.max(0, Math.floor((Number(feet) || 0) / 10)));
+  return { dice, notation: dice ? `${dice}d6` : '' };
+};
+
 export const isFlying = (t) => (t?.fly_speed ?? 0) > 0 && (t?.elevation ?? 0) > 0;
 
 /**
