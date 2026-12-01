@@ -43,6 +43,7 @@ Log in with `POST /login`; send the token it returns as `Authorization: Bearer <
 | POST | `/campaigns/:cid/recordings/start` / `stop` | The bot joins the linked channel and records / stops, and the recording is transcribed (DM) |
 | GET | `/campaigns/:cid/recordings/:id/transcript` | A finished recording's transcript, in the upload format (DM) `{recording, transcript}` |
 | POST / DELETE | `/campaigns/:cid/recordings/:id/retry`, `/campaigns/:cid/recordings/:id` | Transcribe again / delete the recording and its audio (DM) |
+| POST | `/campaigns/:cid/sessions/from-notes` | Build a session from that day's player notes `{played_on, title?}` (any member; a player only for a day they wrote notes on): the session played that day, else a new one numbered after the last; the archivist reads the notes and map events → `{session, job, notes}` (201 new, 200 again; 400 if no notes or it has a transcript). A transcript uploaded later for it reads it again |
 | POST | `/campaigns/:cid/sessions/:n/process` | Retry / reprocess a session (DM) |
 | POST | `/campaigns/:cid/notes` | Take a private note `{text, session_date?}` (default: today; before 6am counts as the previous day) |
 | GET | `/campaigns/:cid/notes?date=` | Your own notes only (nobody else can list them, including the DM) |
