@@ -167,7 +167,7 @@ export function renderWalls() {
   // A secret door players haven't found shows the DM where it is, dashed.
   const cls = (w) => (w.door || !state.canEdit
     ? `door${w.open ? ' open' : ''}${w.locked ? ' locked' : ''}${w.secret && !w.revealed ? ' secret' : ''}`
-    : `wall${w.kind === 'low' ? ' low' : ''}${w.source === 'ai' ? ' ai' : ''}`);
+    : `wall${w.kind === 'low' ? ' low' : ''}${w.one_way ? ' one-way' : ''}${w.source === 'ai' ? ' ai' : ''}`);
   // Lights (the DM's): the dim reach, the bright reach and the source.
   if (state.canEdit && !hidden) {
     const k = pxPerUnit(map);
@@ -183,14 +183,31 @@ export function renderWalls() {
   const doors = list.filter((w) => w.door || !state.canEdit);
   for (const w of list) if (!doors.includes(w)) svg.append(line(w, 'wall-halo'));
   for (const w of list) if (!doors.includes(w)) svg.append(line(w, cls(w)));
+  // A one-way wall's arrow points to its blind side (from there it blocks sight; from the other side it doesn't).
+  for (const w of list) if (w.one_way && !doors.includes(w)) svg.append(oneWayArrow(map, w));
   // Doors on top, drawn as doors so nobody mistakes them for walls.
   for (const w of doors) svg.append(doorShape(map, w, cls(w)));
   const d = state.wallDraw;
-  const draft = ['door', 'low', 'stairs', 'ladder', 'road', 'river'].includes(state.wallMode) ? ` ${state.wallMode}` : '';
+  const draft = ['door', 'low', 'oneway', 'stairs', 'ladder', 'road', 'river'].includes(state.wallMode) ? ` ${state.wallMode}` : '';
   const path = (pts) => svgEl('polyline', { points: pts.map((p) => `${p.x},${p.y}`).join(' '), class: `wall-draft${draft}` });
   if (d && state.wallMode === 'circle') svg.append(path(circlePoints(d.a, Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y))));
   else if (d) svg.append(line({ x1: d.a.x, y1: d.a.y, x2: d.b.x, y2: d.b.y }, `wall-draft${draft}`));
   if (state.curveBend) svg.append(path(arcThrough(state.curveBend.a, state.curveBend.m, state.curveBend.b)));
+}
+
+/** The arrow on a one-way wall, from its middle into its blind side. */
+function oneWayArrow(map, w) {
+  const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) || 1;
+  const nx = -(w.y2 - w.y1) / len;
+  const ny = (w.x2 - w.x1) / len;
+  const s = squarePx(map) / 3;
+  const mx = (w.x1 + w.x2) / 2;
+  const my = (w.y1 + w.y2) / 2;
+  const tip = [mx + nx * s, my + ny * s];
+  const ux = (w.x2 - w.x1) / len;
+  const uy = (w.y2 - w.y1) / len;
+  const pts = [[mx + ux * s * 0.5, my + uy * s * 0.5], tip, [mx - ux * s * 0.5, my - uy * s * 0.5]];
+  return svgEl('polyline', { points: pts.map((p) => p.join(',')).join(' '), class: 'one-way-arrow' });
 }
 
 /**
@@ -597,6 +614,7 @@ export function wallUp(e) {
       raised({ remove: map.raised.findLast((a) => pointInPolygon(at.x, at.y, a.points)).id });
     }
     else if (state.wallMode === 'door' && door) walls({ toggle: door.id });
+    else if (state.wallMode === 'oneway' && near?.one_way) walls({ flip: near.id });
     else if (state.wallMode === 'lock' && door) walls({ lock: door.id });
     return;
   }
@@ -604,5 +622,5 @@ export function wallUp(e) {
   if (Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) < 1 || (roadMode() && click)) return;
   if (roadMode()) return roads({ add: { kind: state.wallMode, x1: d.a.x, y1: d.a.y, x2: d.b.x, y2: d.b.y } });
   if (state.wallMode === 'stairs' || state.wallMode === 'ladder') return climbs({ add: { kind: state.wallMode, x1: d.a.x, y1: d.a.y, x2: d.b.x, y2: d.b.y } });
-  walls({ add: { x1: d.a.x, y1: d.a.y, x2: d.b.x, y2: d.b.y, door: state.wallMode === 'door', kind: state.wallMode === 'low' ? 'low' : 'wall' } });
+  walls({ add: { x1: d.a.x, y1: d.a.y, x2: d.b.x, y2: d.b.y, door: state.wallMode === 'door', kind: state.wallMode === 'low' ? 'low' : 'wall', ...(state.wallMode === 'oneway' && { one_way: true }) } });
 }

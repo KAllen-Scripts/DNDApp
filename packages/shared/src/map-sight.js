@@ -37,6 +37,8 @@ export function normalizeWalls(list, image = {}) {
       open,
       locked: door && !open && w.locked === true,
       ...(door && w.secret === true ? { secret: true, revealed: open || w.revealed === true } : {}),
+      // A one-way wall (not a door or obstacle) blocks sight only for someone on its blind side (see oneWayBlocks).
+      ...(!door && w.kind !== 'low' && w.one_way === true ? { one_way: true } : {}),
       source: pick(w.source, WALL_SOURCES, 'dm'),
       // The pieces of one curved wall share a group, so they're erased together.
       ...(typeof w.group === 'string' && isTokenId(w.group) ? { group: w.group } : {}),
@@ -89,6 +91,16 @@ export const blockingWalls = (map) => (map.walls ?? []).filter((w) => !w.open);
 /** The walls that block sight right now (not open doors, not obstacles). */
 export const sightWalls = (map) => blockingWalls(map).filter((w) => w.kind !== 'low');
 
+/**
+ * Does a one-way wall block sight (and light) from this point? Only from its blind side: the side its
+ * arrow points to, left of the line from (x1, y1) to (x2, y2) on screen. From the other side it's see-through
+ * (a one-way mirror, a cliff seen from the top, an illusory wall). Ordinary walls always block.
+ */
+export function oneWayBlocks(w, x, y) {
+  if (!w.one_way) return true;
+  return (w.x2 - w.x1) * (y - w.y1) - (w.y2 - w.y1) * (x - w.x1) > 0;
+}
+
 export const cross = (ax, ay, bx, by) => ax * by - ay * bx;
 
 /** Do segments a-b and c-d cross (touching counts)? */
@@ -122,7 +134,7 @@ export function sightPolygon(map, origin, reach = Infinity) {
   const ox = Math.min(width - 0.01, Math.max(0.01, origin.x));
   const oy = Math.min(height - 0.01, Math.max(0.01, origin.y));
   const limited = Number.isFinite(reach);
-  let segs = sightWalls(map).map((w) => [w.x1, w.y1, w.x2, w.y2]);
+  let segs = sightWalls(map).filter((w) => oneWayBlocks(w, ox, oy)).map((w) => [w.x1, w.y1, w.x2, w.y2]);
   if (limited) segs = segs.filter((s) => distanceToSegment(ox, oy, s) <= reach);
   segs.push([0, 0, width, 0], [width, 0, width, height], [width, height, 0, height], [0, height, 0, 0]);
   const grid = wallGrid(segs, width, height);

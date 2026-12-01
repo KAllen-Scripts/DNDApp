@@ -37,7 +37,7 @@ export function checkBefore(res, mode) {
 }
 
 export function registerTable(app, r) {
-  const { access, auth, db, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rests, store } = r;
+  const { access, auth, db, editions, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rests, store } = r;
 
   // ---------- dice ----------
 
@@ -64,6 +64,10 @@ export function registerTable(app, r) {
     }
     return joined;
   }
+
+  /** One of your characters is waiting to roll initiative in a fight where it's surprised. */
+  const waitingSurprised = (cid, a) => maps.list(cid).some((map) => map.combat?.entries.some((e) => e.init == null && e.surprised
+    && map.tokens.some((t) => t.id === e.id && t.kind === 'pc' && t.user_id === a.userId)));
 
   /**
    * Roll dice: { notation: "1d20+5", mode: normal | advantage | disadvantage,
@@ -94,6 +98,8 @@ export function registerTable(app, r) {
     const label = body.label.trim() || (initiative ? 'Initiative' : '');
     if (notation === undefined && !initiative) throw new BadRequestError('Type some dice, like 1d20+5 or 2d6.');
     notation ??= d20Plus(sheetInitiative(sheets, a.cid, a.userId));
+    // Surprised at the start of a fight, under 2024 rules: initiative with disadvantage.
+    if (initiative && waitingSurprised(a.cid, a) && (await editions.of(a.cid)) === '2024') mode = mode === 'advantage' ? 'normal' : 'disadvantage';
     // Campaign modules hear rolls the party sees (a secret or private roll stays out of their reach).
     const heard = modules && visibility === 'party';
     const creature = heard ? (a.role === 'player' ? characterFacts({ sheets, store }, a.cid, request.user.id) : { key: null, user_id: request.user.id, name: 'The DM', kind: 'dm', side: null, is_pc: false, conditions: [] }) : null;

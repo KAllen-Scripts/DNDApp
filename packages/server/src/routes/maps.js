@@ -960,13 +960,13 @@ export function registerMaps(app, r) {
   });
 
   const POINT = z.number().min(0).max(100_000);
-  const WALL = z.object({ x1: POINT, y1: POINT, x2: POINT, y2: POINT, door: z.boolean().default(false), kind: z.enum(WALL_KINDS).default('wall') });
+  const WALL = z.object({ x1: POINT, y1: POINT, x2: POINT, y2: POINT, door: z.boolean().default(false), kind: z.enum(WALL_KINDS).default('wall'), one_way: z.boolean().default(false) });
   // A curved wall: from (x1, y1) through (mx, my) to (x2, y2). A round one: centre and radius.
   const CURVE = z.object({ x1: POINT, y1: POINT, mx: POINT, my: POINT, x2: POINT, y2: POINT, kind: z.enum(WALL_KINDS).default('wall') });
   const CIRCLE = z.object({ x: POINT, y: POINT, r: z.number().positive().max(100_000), kind: z.enum(WALL_KINDS).default('wall') });
 
   /**
-   * Walls and doors (DM): { add?: {x1, y1, x2, y2, door?, kind?: wall | low}, curve?: {x1, y1, mx, my, x2, y2, kind?}
+   * Walls and doors (DM): { add?: {x1, y1, x2, y2, door?, kind?: wall | low, one_way?}, flip?: id (a one-way wall's blind side swaps), curve?: {x1, y1, mx, my, x2, y2, kind?}
    * (a curved wall through the middle point), circle?: {x, y, r, kind?} (a round wall), remove?: id (with the rest of
    * its curve), toggle?: id (open or close a door), lock?: id (lock or unlock a door), secret?: id (make a door a
    * secret door, or an ordinary one again), reveal?: id (a secret door found, or hidden again and shut), clear?: ai |
@@ -981,6 +981,7 @@ export function registerMaps(app, r) {
       .object({
         add: WALL.optional(), curve: CURVE.optional(), circle: CIRCLE.optional(), remove: z.string().max(20).optional(), toggle: z.string().max(20).optional(),
         lock: z.string().max(20).optional(), secret: z.string().max(20).optional(), reveal: z.string().max(20).optional(), clear: z.enum(['ai', 'all']).optional(),
+        flip: z.string().max(20).optional(),
       })
       .parse(request.body ?? {});
     // A curve or circle, as its pieces.
@@ -993,13 +994,14 @@ export function registerMaps(app, r) {
     }
     const adding = body.add ? 1 : pieces ? pieces.length - 1 : 0;
     if (adding && map.walls.length + adding > MAX_WALLS) throw new BadRequestError(`A map can have at most ${MAX_WALLS} walls.`);
-    for (const id of [body.remove, body.toggle, body.lock, body.secret, body.reveal]) {
+    for (const id of [body.remove, body.toggle, body.lock, body.secret, body.reveal, body.flip]) {
       if (id !== undefined && !map.walls.some((w) => w.id === id)) throw new NotFoundError('No such wall');
     }
     for (const id of [body.toggle, body.lock, body.secret, body.reveal]) {
       if (id && !map.walls.find((w) => w.id === id).door) throw new BadRequestError("That's a wall, not a door.");
     }
     if (body.reveal && !map.walls.find((w) => w.id === body.reveal).secret) throw new BadRequestError("That isn't a secret door.");
+    if (body.flip && !map.walls.find((w) => w.id === body.flip).one_way) throw new BadRequestError("That isn't a one-way wall.");
     const saved = maps.change(a.cid, map.id, (m) => {
       if (body.clear === 'all') m.walls = [];
       if (body.clear === 'ai') m.walls = m.walls.filter((w) => w.source !== 'ai');
@@ -1027,6 +1029,11 @@ export function registerMaps(app, r) {
         const door = m.walls.find((w) => w.id === body.reveal);
         door.revealed = !door.revealed;
         if (!door.revealed) door.open = false;
+      }
+      if (body.flip) {
+        // The other side becomes the blind one: the same wall drawn the other way.
+        const w = m.walls.find((x) => x.id === body.flip);
+        [w.x1, w.y1, w.x2, w.y2] = [w.x2, w.y2, w.x1, w.y1];
       }
       if (body.add) m.walls.push({ ...body.add, id: newTokenId(), open: false, source: 'dm' });
       if (pieces) {
