@@ -131,6 +131,8 @@ DNDApp/
         table/            what the table shares live: rolls.js (dice rolls: roll, log and send live; rolls made for something else,
                           like a hit die), handouts.js (handouts, archived and restored)
         creatures/        store.js (the DM's saved creatures, archived and restored), find.js (Find online)
+        compendium/       index.js (the players' compendium: SRD spells, monsters, items, equipment, conditions, rules),
+                          srd-compendium.json (built by scripts/compendium/build.js)
         items/            store.js (the DM's items), find.js (look up: your items, the books, the AI; Find online),
                           merchants.js (stock, prices, sales, restocking after long rests)
         recording/        recording sessions from Discord (§6.12): discord-bot.js (the bot: /record, /stop, /norecord,
@@ -177,6 +179,8 @@ DNDApp/
                   campaign/   settings.js (the DM's Campaign settings) with backgrounds.js, calendar.js and levels.js; sessions.js (the DM's
                               Sessions tab: recording from Discord, transcript uploads); archivist.js (the DM's Archivist tab); table.js (the
                               campaign live stream: others' rolls, rests, the Handouts tab); rests.js (the DM's Rest dialog, rests arriving);
+                              next-session.js (the next session's date and who's coming); speakers.js (who's who and name spellings, on
+                              the Sessions tab); compendium.js (⚙ → Compendium);
                               modules.js (⚙ → Modules: the DM's campaign modules; players' House rules; module messages arriving), module-pages.js (modules' page parts)
                   sheet/      sheet.js (Sheet tab) with inventory.js (the Inventory tab), spells.js (the Spells box), characters.js (the
                               player's characters above it), header.js (the header), spend.js (the Spend list), builder.js (the character builder) with creation-help.js (its Class, Race and Background steps), background.js,
@@ -573,7 +577,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 | 6.6 | The world: places, maps inside maps, who sees what, where everyone is, travel and time, roads, encounters | [docs/spec/world.md](docs/spec/world.md) |
 | 6.6 | The map creator: tools, floors, walls, assets, stamps, AI draft, levels, saving, export, map art | [docs/spec/map-creator.md](docs/spec/map-creator.md) |
 | 6.6, 6.9 | The DM's creatures (Bestiary and People, Find online), items and merchants | [docs/spec/creatures-items.md](docs/spec/creatures-items.md) |
-| 6.7, 6.8, 6.10 | Handouts; rests and hit dice; giving loot and XP; campaign settings | [docs/spec/table.md](docs/spec/table.md) |
+| 6.7, 6.8, 6.10 | Handouts; rests and hit dice; giving loot and XP; campaign settings; the next session; the compendium | [docs/spec/table.md](docs/spec/table.md) |
 | 6.11 | The DM's wiki and its space (stages 0 to 11) | [docs/spec/wiki.md](docs/spec/wiki.md) |
 | 6.12 | Recording sessions from Discord | [docs/spec/recording.md](docs/spec/recording.md) |
 | 6.13 | Campaign modules: house rules as data, the engine, fields, tables, buttons, scripts, sheet numbers, badges on tokens, the catalogue, the module builder | [docs/spec/modules.md](docs/spec/modules.md) |

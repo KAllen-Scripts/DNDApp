@@ -49,3 +49,12 @@ When the group plays next and who's coming. Kept in the campaign's settings as `
 - **The DM** sets or clears it with `PATCH /campaigns/:cid/settings` `{ next_session: { at, where?, note? } | null }`; `at` is an ISO time with an offset (the DM's browser turns its local date and time into one). A different `at` clears the replies; the same time keeps them.
 - **Players** answer with `PUT /campaigns/:cid/next-session/reply` `{ reply: 'yes' | 'maybe' | 'no' | null }` (only their own). `GET /campaigns/:cid/next-session` gives it with the players' names (any member: who's in the party isn't secret).
 - **Page** (`campaign/next-session.js`): a 📅 button in the top bar, always for the DM, for players only while a date is set (and not more than 12 hours past), showing the date and underlined until they answer; its dialog shows when, where, the note and each player's answer, the player's three buttons, and the DM's form. Not built: reminders, repeating dates, and the archivist hearing who came (attendance already comes from the transcript).
+
+## The compendium (gaps list, 2026-12-01)
+
+Everyone (players and the DM) browses the SRD 5.1 (2014 rules) without asking Ask: spells, monsters, magic items, equipment, conditions and rules sections. No AI, no books, the same for everyone, so no privacy filtering beyond being in the campaign.
+
+- **Data:** spells from `server/src/sheets/srd-spells.json` (the sheet's lookup); the rest from `server/src/compendium/srd-compendium.json`, built from 5e-bits/5e-database (MIT; SRD text CC BY 4.0) by `node scripts/compendium/build.js <downloads>`. Each entry is `{ name, line, md }`; monsters' "+4 to hit" and "(2d6 + 2)" and equipment's damage are inline rolls (dice.md).
+- **Server** (`compendium/index.js`, `routes/compendium.js`): `GET /campaigns/:cid/compendium?kind=&q=&text=1` searches names (every word), with `text=1` the entries' text too (names first); `GET …/compendium/:kind/:name` gives one entry's Markdown. Loaded on first use.
+- **Page** (`campaign/compendium.js`): ⚙ → **Compendium**: the six parts as tabs with counts, a search box (and "In the text too"), spells grouped by level, the entry beside the list (on a phone, one then the other). Dice in an entry roll.
+- **Not built:** the 2024 SRD, the DM hiding parts (monsters) from players, the DM's own creatures and items in it (they're in the wiki and Bestiary), opening an entry from elsewhere (a condition's name on the sheet).
