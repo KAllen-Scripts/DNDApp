@@ -442,7 +442,9 @@ export function registerMaps(app, r) {
     const a = access(request);
     const dm = a.role === 'dm';
     // The DM also gets the AI walls effort used when they don't pick one (EFFORT_WALLS).
-    return { can_edit: dm, clock: store.getSettings(a.cid).clock, ...(dm && { walls_effort: taskSetting({ db, config }, 'walls', a.cid).effort }), maps: maps.list(a.cid).map((m) => maps.view(m, a)).filter(Boolean) };
+    // The DM also gets the players, for View as.
+    const players = dm ? store.roster(a.cid).filter((m) => m.role === 'player').map(({ user_id, name, character_name }) => ({ id: user_id, name, character_name })) : undefined;
+    return { can_edit: dm, clock: store.getSettings(a.cid).clock, ...(dm && { walls_effort: taskSetting({ db, config }, 'walls', a.cid).effort, players }), maps: maps.list(a.cid).map((m) => maps.view(m, a)).filter(Boolean) };
   });
 
   /**
@@ -602,7 +604,17 @@ export function registerMaps(app, r) {
     return sendSignal(request, 'draw', points);
   });
 
-  app.get('/campaigns/:cid/maps/:mid', async (request) => viewableMap(request).view);
+  /**
+   * A map as this viewer gets it. The DM can add ?as=<player id> to get it exactly as that player
+   * does (View as: their fog, tokens, doors and places), or { not_shown: true } if it isn't shown to them.
+   */
+  app.get('/campaigns/:cid/maps/:mid', async (request) => {
+    const { view, map, role, cid } = viewableMap(request);
+    if (role !== 'dm' || request.query?.as == null) return view;
+    const { as } = z.object({ as: z.coerce.number().int() }).parse(request.query);
+    if (auth.membership(cid, as)?.role !== 'player') throw new BadRequestError("That isn't a player in this campaign.");
+    return maps.view(map, { role: 'player', userId: as }) ?? { id: map.id, name: map.name, not_shown: true };
+  });
 
   /**
    * The map's image (the picture showing now). Players get it as it is too: their page draws the fog over it.

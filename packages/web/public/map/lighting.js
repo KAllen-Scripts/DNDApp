@@ -19,6 +19,7 @@
 import { $ } from '../page/dom.js';
 import { isPinMap, lightPolygons, ownToken, pxPerUnit, sightPolygon } from '/shared/map.js';
 import { state } from './state.js';
+import { viewer } from './view-as.js';
 import { drawShadows } from './shadows.js';
 
 // The canvases are at most this many pixels along their long side (phones refuse much bigger canvases).
@@ -67,7 +68,7 @@ function darkvisionAreas(map) {
   if (state.canEdit) return [];
   const k = pxPerUnit(map);
   return map.tokens
-    .filter((t) => ownToken(t, state.userId) && t.darkvision > 0)
+    .filter((t) => ownToken(t, viewer()) && t.darkvision > 0)
     .map((t) => ({ x: t.x, y: t.y, r: t.darkvision * k, points: sightPolygon(map, t, t.darkvision * k) }))
     .filter((a) => a.points.length >= 3);
 }
