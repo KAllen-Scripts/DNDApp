@@ -38,6 +38,7 @@ export function registerMapTokens(app, r) {
     hp: z.object({ current: z.number().int().nullable(), max: z.number().int().positive().nullable() }).nullable(),
     conditions: z.array(z.enum(CONDITIONS)).max(CONDITIONS.length),
     hidden: z.boolean(),
+    hidden_from: z.array(z.number().int().positive()).max(50),
     record: z.object({ id: z.number().int().positive(), title: z.string().max(200).optional() }).nullable(),
     page: z.object({ id: z.string() }).nullable(),
     stats: z.object({ text: z.string().max(8000), ac: z.number().int().nullable().optional(), hp_formula: z.string().max(40).optional(), speed: z.string().max(120).optional(), challenge: z.string().max(40).optional() }).nullable(),

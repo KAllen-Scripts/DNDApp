@@ -178,6 +178,7 @@ export const GUIDE = [
     spec: ['map-combat.md'],
     items: [
       { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is.' },
+      { name: 'Surprise', what: 'With surprise… starts a fight with some caught off guard: no first turn (2014) or initiative at disadvantage (2024).', example: 'Tick the sleeping goblins; their turns are passed over in round 1.' },
       { name: 'Attacks', what: 'Pick an enemy and attack, or cast an area spell. The server rolls, applies damage and saves, and shows a card.', example: 'Longsword vs the bandit: 17 hits, 9 slashing.' },
       { name: 'Hit points and conditions', what: 'Type -7, +5 or 12 in the token bar. Players see enemies only as unhurt, hurt, bloodied or down.' },
       { name: 'Your token is your sheet', what: 'Damage on the map changes your sheet, and healing on the sheet changes your token.' },
@@ -201,6 +202,7 @@ export const GUIDE = [
       { name: 'Walls and doors', what: 'Draw them in Edit map, or let AI walls… draft them from the picture, then correct them.', example: 'AI walls on a tavern map: it draws its draft live, then you fix the bar.' },
       { name: 'Line of sight', what: 'Each player sees what their token has a clear line to. Places seen before stay dimmed.' },
       { name: 'Obstacles', what: 'Things players see over but can\'t cross.', example: 'A cliff edge, or a market stall.' },
+      { name: 'One-way walls', what: 'Block sight only from the side the arrow points to. Click one with One-way on to turn it round.', example: 'A one-way mirror in the interrogation room.' },
       { name: 'Lock doors', what: 'Lock mode stops players opening a door. Secret doors look like wall until found.' },
       { name: 'Unseen parts', what: 'Outside their sight, players get dark, greyed out, or the map shown. Tokens there are hidden either way.' },
       { name: 'Darkness and lights', what: 'Night or underground, torches placed or carried, and darkvision per token.' },
@@ -235,6 +237,7 @@ export const GUIDE = [
       { name: 'Read with the AI', what: 'Map settings → Read with the AI works out the kind, a name, the grid and the scale.' },
       { name: 'Grid and scale', what: 'Correct the grid in Map settings; it\'s drawn over the map while open.' },
       { name: 'Who can see it', what: 'Nobody, every player, or only the players ticked.', example: 'Show the sewer map only to Pip, who went down alone.' },
+      { name: 'Hidden from some', what: 'A token can be hidden from only the players you tick in its dialog; the rest see it.', example: 'Pip spotted the pickpocket; the others did not.' },
       { name: 'Adding tokens', what: 'Add token → Who is it?: a player, one of your creatures, or someone from the records.' },
       { name: 'Token pictures', what: 'Give NPCs and enemies a picture, optionally every token with the same name.' },
       { name: 'Other pictures', what: 'Swap the same map\'s picture.', example: 'The village by night, or after the fire.' },
