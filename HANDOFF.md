@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-11-30: The DM calls for rolls
+- Gap pick 3: the DM's **Call roll** button asks chosen players or everyone for a check, save or skill (DC shown, hidden or none; advantage or disadvantage for all; secret rolls). Players get a card in the corner and roll from their sheet with one tap (the server works it out with `d20Test`, now shared with the sheet's own buttons); the DM's card fills in live with totals and ✓/✗. Rolls go through `rollTest` (routes/table.js), so modules still hear `check.before`/`check.made`. New `roll_calls` table (no schema bump), `table/roll-calls.js`, `routes/roll-calls.js`, `shared/roll-calls.js`, `campaign/roll-calls.js`. Design: docs/spec/dice.md. Tests: server/web roll-calls.test.js.
+
 ### 2026-11-30: Anime cringe nat 20 / nat 1 effects
 - Kenny asked for "hentai themes" as self-aware cringe humour; built as an innuendo-only anime parody group (nothing explicit): 3 for a 20, 4 for a 1, each with a Web Audio sound, in `dice/moments.js` (tone `anime`, `TONES` names the tray's groups) and a "Random: anime cringe" pick. Tests: dice-moments.test.js covers the new tone.
 

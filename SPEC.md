@@ -78,6 +78,7 @@ DNDApp/
                   map-stamps.js (the stamps that come with the creator),
                   coins.js (prices in copper, paying from a purse with change),
                   rolls.js (what the sheet rolls: attacks, spells and equipped weapons with their modifiers),
+                  roll-calls.js (a d20 test from the sheet, for the sheet's buttons and rolls the DM calls for),
                   gear.js (the inventory: PHB weapons and armour, what an item does when equipped, the equip rules, AC from armour,
                            weight and encumbrance, charges, attunement, magic item effects, typed attacks needing the weapon carried,
                            the Inventory's groups by kind),
@@ -104,7 +105,7 @@ DNDApp/
         routes/           the API, one file per part of the app, each `registerX(app, r)`:
                           accounts.js (login, own account, admin screen), campaign.js (members, speakers, glossary,
                           sessions, notes, corrections, the archivist's questions, jobs, Q&A, usage),
-                          characters.js (sheets, character pictures), table.js (dice rolls, handouts, the campaign live stream),
+                          characters.js (sheets, character pictures), table.js (dice rolls, handouts, the campaign live stream), roll-calls.js (rolls the DM calls for),
                           rests.js (hit dice, short and long rests), level-up.js (levelling up; the DM giving levels),
                           maps.js (maps, fog, walls, lights, terrain, variants, links, places, travel, pings) with map-tokens.js (tokens and their pictures, pins), attacks.js (attacks and area spells from the map),
                           map-creator.js (maps made in the creator, starting maps, the AI draft, levels, the DM's own assets and stamps),
@@ -128,7 +129,7 @@ DNDApp/
                           for one viewer), web.js, timeline.js, maps.js (pages linked to maps), embeds.js, boards.js, asof.js (the wiki
                           and maps at a moment), pictures.js, transfer.js (import and export)
         table/            what the table shares live: rolls.js (dice rolls: roll, log and send live; rolls made for something else,
-                          like a hit die), handouts.js (handouts, archived and restored)
+                          like a hit die), roll-calls.js (rolls the DM calls for, and who rolled what), handouts.js (handouts, archived and restored)
         creatures/        store.js (the DM's saved creatures, archived and restored), find.js (Find online)
         items/            store.js (the DM's items), find.js (look up: your items, the books, the AI; Find online),
                           merchants.js (stock, prices, sales, restocking after long rests)
@@ -175,7 +176,7 @@ DNDApp/
                   admin/      admin.js (the admin screen)
                   campaign/   settings.js (the DM's Campaign settings) with backgrounds.js, calendar.js and levels.js; sessions.js (the DM's
                               Sessions tab: recording from Discord, transcript uploads); archivist.js (the DM's Archivist tab); table.js (the
-                              campaign live stream: others' rolls, rests, the Handouts tab); rests.js (the DM's Rest dialog, rests arriving);
+                              campaign live stream: others' rolls, rests, the Handouts tab); rests.js (the DM's Rest dialog, rests arriving); roll-calls.js (the DM's Call roll dialog, the cards in the corner);
                               modules.js (⚙ → Modules: the DM's campaign modules; players' House rules; module messages arriving), module-pages.js (modules' page parts)
                   sheet/      sheet.js (Sheet tab) with inventory.js (the Inventory tab), spells.js (the Spells box), characters.js (the
                               player's characters above it), header.js (the header), spend.js (the Spend list), builder.js (the character builder) with creation-help.js (its Class, Race and Background steps), background.js,
@@ -340,6 +341,7 @@ Also accepted: `[MM:SS]`, fractional seconds, no brackets, `0:01:30 - Name: text
 | `logins` | operational | Logged-in browsers (hashed tokens, last used). Not archived. |
 | `jobs`, `llm_usage`, `conversations`, `qa_log` | operational | Queue, AI usage/timing, Q&A history. |
 | `rolls` | operational | Dice rolls with who rolled, label, result and who may see them (`party`, `dm`, `self`). Not archived. Schema v11. |
+| `roll_calls` | operational | Rolls the DM called for: the test, DC (maybe hidden), who was asked and each one's result. Not archived. A new table without a new schema version (2026-11-30). |
 
 ### 4.3 Archive, restore and rebuild
 
@@ -468,6 +470,7 @@ Who-knows-what is decided by the archivist and enforced by the server:
 | Transcript (search, read, evidence, `/transcript` endpoint) | Attendees of that session. DMs see all. |
 | Player note (search, list) | **Only its author**, not even the DM. |
 | Character sheet | **Only its player** on the page and through the API, not Q&A directly. A player's other characters (not the active one) too: only they list or open them (`GET /characters`); everyone else, the DM included, sees only the active character (2026-10-21). The DM sees only the parts in the Inventory row below (owner, 2026-10-10) and, on maps, a character's hit points like everyone in the party (§6.6). The DM has no sheet of their own (Creatures instead), and a DM sheet left from before is never sent to the archivist. The archivist reads it (§5.2) and keeps what's only on a sheet `known_by` that player, so Q&A can answer the player from it; but DMs see every record, so the DM can learn sheet details through Q&A (same as notes, below). The admin login has none. |
+| Roll call | The DM and the players asked. A player sees only their own result, and the DC (and whether they made it) only when it isn't hidden. |
 | Dice roll | Party rolls: everyone in the campaign. "Only the DM": the DM and whoever rolled (the DM's own is a secret roll). "Only me": whoever rolled. |
 | Character level (Levelling up) | The DM sees each player's active character's name, classes and levels, and the levels given and not taken (`GET /levels`), nothing else from the sheet. |
 | Rest the DM called | The DM, and the players it was for (live); the list, to everyone in the campaign. Who got nothing from a long rest (at 0 hit points, from their private sheet): only the DM and that player. A hit die spent is a roll, shared like any roll ("Who sees my rolls"). |
