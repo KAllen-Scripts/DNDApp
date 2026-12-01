@@ -186,6 +186,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Sheet gaps 9: durations on the clock
+- `shared/src/durations.js`: `sheet.timers` (server-owned) for concentration, long non-concentration spells (Mage Armor), Wild Shape forms and timed companions; started by `sheets.save` (`stampTimers`) and casts (`spellTimer`), ended when the DM moves the clock forward (`moveClock` → `expireTimers`, note "X ended"); the header shows "until Day N, HH:MM". Tests: shared durations, server durations, web sheet-spells.
+
 ### 2026-12-01: Sheet gaps 8: invocations, manoeuvres, Metamagic
 - All PHB invocations, manoeuvres and Metamagic as `combat.choices` picks with counts by level (`choiceGroups`, 2024-only options filtered); long lists folded in Features & traits (`sheet/traits.js`); the superiority die names picked manoeuvres with the save DC. Tests: shared attack-extras, web sheet-picks.
 
