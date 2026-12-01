@@ -663,6 +663,11 @@ test('stage 6: a cantrip cast from the sheet is heard (nothing spent); arriving 
     assert.deepEqual(said, ['Thorin casts the cantrip Light']);
     await sheet(t.alex, { name: 'Lyra', spells: [{ id: 's1', name: 'Shield', level: 1 }] });
     assert.match((await t.request('POST', `/campaigns/${t.campaign.id}/sheet/spells/cantrip`, { as: t.alex.token, body: { id: 's1' } })).json().error, /isn't a cantrip/);
+    // A ritual cast as a ritual spends nothing; a spell that isn't one is refused.
+    await sheet(t.alex, { name: 'Lyra', spells: [{ id: 's1', name: 'Shield', level: 1 }, { id: 'r1', name: 'Detect Magic', level: 1, ritual: true }] });
+    assert.match((await t.request('POST', `/campaigns/${t.campaign.id}/sheet/spells/cantrip`, { as: t.alex.token, body: { id: 's1', ritual: true } })).json().error, /isn't a ritual/);
+    const rit = await t.request('POST', `/campaigns/${t.campaign.id}/sheet/spells/cantrip`, { as: t.alex.token, body: { id: 'r1', ritual: true } });
+    assert.deepEqual(rit.json(), { level: 1, ritual: true });
 
     // Down the stairs to another map: Thorin arrives there, and the module blinds him.
     const png = await terrain(700, 490, { size: 35 });
@@ -811,6 +816,55 @@ test('stage 8: after an update every module is checked again: fine ones are note
     await fixed;
     assert.equal(now(look.id).version, 2);
     assert.equal(now(look.id).module.page.script, 'app.toast("fine now");');
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('fights: turn.end, a fight starting and ending, initiative rolled or set (set_initiative), and a module starting a fight (start_fight)', async () => {
+  const { t, id, base, add, module } = await table();
+  try {
+    const said = [];
+    t.modules.events.on('message', (e) => said.push(e.text));
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5, hp: { current: 10, max: 10 } });
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    await module({
+      key: 'fights', name: 'Fights',
+      rules: [
+        { when: 'fight.started', do: [{ message: { text: 'Fight! {combat.count} in it', to: 'table' } }] },
+        { when: 'initiative.rolled', if: { eq: [{ var: 'initiative.by' }, 'set'] }, do: [{ set_initiative: { who: 'creature', amount: 2, add: true } }] },
+        { when: 'turn.end', do: [{ message: { text: '{creature.name} ends their turn', to: 'table' } }, { add_condition: { who: 'creature', condition: 'prone' } }] },
+        { when: 'fight.ended', do: [{ message: { text: 'Over after {combat.round} rounds', to: 'table' } }] },
+      ],
+    });
+    const fight = (body) => t.request('POST', `${base}/combat`, { body });
+    const started = (await fight({ action: 'start' })).json();
+    assert.ok(started.notes.includes('Fights: Fight! 2 in it'), JSON.stringify(started.notes));
+    // Thorin's player says 12; the module adds 2.
+    const set = (await fight({ action: 'set', id: thorin.id, init: 12 })).json();
+    assert.equal(set.map.combat.entries.find((e) => e.id === thorin.id).init, 14);
+    assert.ok(set.notes.some((n) => /Thorin's initiative is 14/.test(n)));
+    await fight({ action: 'set', id: goblin.id, init: 1 });
+    const first = (await fight({ action: 'next' })).json();
+    assert.ok(!(first.notes ?? []).some((n) => /ends their turn/.test(n)), 'no turn had started yet');
+    const second = (await fight({ action: 'next' })).json();
+    assert.ok(second.notes.includes('Fights: Thorin ends their turn'), JSON.stringify(second.notes));
+    assert.deepEqual(t.maps.get(t.campaign.id, id).tokens.find((x) => x.id === thorin.id).conditions, ['prone']);
+    const ended = (await fight({ action: 'end' })).json();
+    assert.ok(ended.notes.includes('Fights: Over after 1 rounds'), JSON.stringify(ended.notes));
+
+    // An ambush: a module starts a fight when the players are brought here; the hidden assassin stays out of it.
+    const assassin = await add({ kind: 'enemy', name: 'Assassin', x: 157.5, y: 52.5, hidden: true });
+    assert.match((await t.request('POST', `/campaigns/${t.campaign.id}/modules`, { body: { module: { key: 'bad', name: 'Bad', rules: [{ when: 'turn.start', do: [{ start_fight: {} }] }] } } })).json().problems.join(' '), /start_fight" only works at/);
+    await module({ key: 'ambush', name: 'Ambush', rules: [{ when: 'map.brought', do: [{ start_fight: { reason: 'ambush' } }] }] });
+    const brought = (await t.request('POST', `${base}/bring`)).json();
+    assert.ok(brought.combat, 'the reply has the fight');
+    assert.deepEqual(brought.combat.entries.map((e) => e.id).sort(), [goblin.id, thorin.id].sort());
+    assert.ok(!brought.combat.entries.some((e) => e.id === assassin.id));
+    assert.ok(said.includes('Fight! 2 in it'));
+    // A fight already on: nothing more.
+    const again = (await t.request('POST', `${base}/bring`)).json();
+    assert.equal(again.combat.round, brought.combat.round);
   } finally {
     await t.cleanup();
   }
