@@ -93,7 +93,8 @@ export const GUIDE = [
     intro: 'Step-by-step character making, backgrounds, and levelling up.',
     spec: [],
     items: [
-      { name: 'Class picks', what: 'Invocations, manoeuvres and Metamagic, picked in Features & traits or at level up, counted by class level.', example: 'Battle Master 3: Trip, Riposte and Parry.' },
+      { name: 'Durations', what: 'Concentration, long spells, a Wild Shape form and timed companions end when the DM moves the clock past their time.', example: 'Mage Armor (until Day 3, 18:00) in the header.' },
+      { name: 'Class picks', what: 'Invocations, manoeuvres, Metamagic, Pact Boon, Totem animals, Hunter options and infusions, picked in Features & traits, counted by level.', example: 'Battle Master 3: Trip, Riposte and Parry.' },
       { name: 'Level up picks', what: 'The Level up dialog asks for Expertise, a fighting style (or other pick) and a new class\'s multiclass skill when the level gives them.', example: 'Rogue 6: pick two skills to double.' },
       { name: 'The character builder', what: 'Class, Race, Background, Ability scores, Skills, Equipment, Spells, Details, one step at a time. Nothing is required.', example: 'Point buy, the standard array, or roll 4d6 (rolled on the server).' },
       { name: 'Undo and Start over', what: 'Undo takes back one change at a time; Start over puts the sheet back as it was. ⚒ Build reopens it.' },
@@ -116,6 +117,8 @@ export const GUIDE = [
       { name: 'Wild Shape', what: 'A druid\'s Wild Shape is a row with the forms under it.' },
       { name: '+ Add your own', what: 'A row for anything else, with how many uses and when they come back.', example: 'Lucky: 3 uses, back on a long rest.' },
       { name: 'Hit dice', what: 'Spend rolls the die plus Constitution and heals you. One row per die size.' },
+      { name: 'Downtime', what: 'Features tab: days the DM gives you, spent on projects (crafting, training, research, work). Spend can pay from your coins.', example: 'Craft a 15 gp longsword: 3 days, 8 gp.' },
+      { name: 'Giving downtime (DM)', what: 'The Rest dialog\'s Downtime row gives the ticked players days.', example: '7 days: a week in Fenwick.' },
       { name: 'Rests', what: 'The DM presses Rest, ticks who rests and picks short or long. Everyone\'s sheet changes at once.' },
     ],
   },

@@ -12,3 +12,8 @@
 .map-field input[type="color"] { height: 2.2rem; padding: 0.1rem; }
 .map-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.5rem; }
 .map-row[hidden] { display: none; }
+
+/* Downtime days in the Rest dialog (rests.js). */
+.rest-downtime { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.rest-downtime .rest-days { width: 4.5rem; }
+.rest-downtime input[type=text] { flex: 1; min-width: 8rem; }
