@@ -180,6 +180,7 @@ export const GUIDE = [
     spec: ['map-combat.md'],
     items: [
       { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is.' },
+      { name: 'Start and end of turn', what: 'Saves again, ongoing damage and "until your next turn" effects happen on the right turn. + Effect puts one on.', example: 'Held Thorin saves at the end of his turn; Dodge ends as his next turn starts.' },
       { name: 'Surprise', what: 'With surprise… starts a fight with some caught off guard: no first turn (2014) or initiative at disadvantage (2024).', example: 'Tick the sleeping goblins; their turns are passed over in round 1.' },
       { name: 'Attacks', what: 'Pick an enemy and attack, or cast an area spell. The server rolls, applies damage and saves, and shows a card.', example: 'Longsword vs the bandit: 17 hits, 9 slashing.' },
       { name: 'Hit points and conditions', what: 'Type -7, +5 or 12 in the token bar. Players see enemies only as unhurt, hurt, bloodied or down.' },
