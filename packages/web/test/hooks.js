@@ -69,6 +69,8 @@ const MODULES = {
   'shared/wiki-templates.js': '@dndapp/shared/wiki-templates.js',
   'shared/bestiary.js': '@dndapp/shared/bestiary.js',
   'shared/modules.js': '@dndapp/shared/modules.js',
+  'shared/attacks.js': '@dndapp/shared/attacks.js',
+  'shared/monster-actions.js': '@dndapp/shared/monster-actions.js',
   'vendor/marked.js': 'marked',
   'vendor/purify.js': 'dompurify',
 };
