@@ -43,7 +43,7 @@ import { GEAR_KINDS } from '../items/item-card.js';
 import { levelUpBanner } from './level-up.js';
 import { $, cap, h, readBase64, setChildren } from '../page/dom.js';
 import { fold } from './fold.js';
-import { addGear, closePreview, gearStatus, inventoryTab, kindFields, previewGear, reopen } from './inventory.js';
+import { addGear, ammoLeft, closePreview, gearStatus, inventoryTab, kindFields, previewGear, reopen, shootAmmo } from './inventory.js';
 import { actionSpells, spells } from './spells.js';
 import { applyMode, sheetHeader, sheetMode } from './header.js';
 import { spendBox } from './spend.js';
@@ -1022,8 +1022,11 @@ function gearAttackRow(g, { offhand = false } = {}) {
   const hit = h('button', { type: 'button', class: 'icon-roll', title: 'Roll to hit (Shift: advantage, Alt: disadvantage)', 'aria-label': `Roll ${title} to hit` });
   hit.innerHTML = D20_ICON;
   hit.addEventListener('click', (e) => {
+    // A bow shoots one of its arrows (none left: asked whether to roll anyway).
+    if (!offhand && !shootAmmo(g)) return;
     rollAttackPlan(attackCtx(), { key, title, plan: plan(), mode: rollModeFromEvent(e), disadvantage: rollDisadvantage(state.calc, { ability: g.weapon.ability === 'finesse' ? 'dex' : g.weapon.ability, kind: 'attack' }) });
   });
+  const ammo = h('span', { class: 'muted small gear-ammo' });
   const damage = (two) => h('button', { type: 'button', class: 'icon-roll dmg-roll', title: two ? 'Roll damage with both hands (versatile)' : 'Roll damage', 'aria-label': `Roll ${title} damage${two ? ' with both hands' : ''}`, onclick: () => {
     const now = plan(two);
     if (now.damage || now.flat != null) rollDamagePlan(attackCtx(), { key, title, plan: now, label: two ? ' (both hands)' : '' });
@@ -1036,11 +1039,13 @@ function gearAttackRow(g, { offhand = false } = {}) {
     num.textContent = formatBonus(p.bonus);
     const base = offhand ? { ...p, damage: p.parts.length ? p.parts[0].replace(/\s.*$/, '') : p.damage } : gearRolls(g, state.calc);
     dmg.textContent = base.damage ? `${base.damage}${base.type ? ` ${base.type}` : ''}` : base.flat != null ? `${base.flat}${base.type ? ` ${base.type}` : ''}` : '–';
+    const left = offhand ? '' : ammoLeft(g);
+    ammo.textContent = left ? ` · ${left}` : '';
   };
   paint();
   state.renders.push(paint);
   return h('div', { class: 'tr gear-attack', title: 'From your Inventory: change it there' },
-    h('span', { class: 'gear-name' }, title, g.equipped > 1 && !offhand ? h('span', { class: 'muted small' }, ` ×${g.equipped}`) : null, g.proficient ? null : h('span', { class: 'muted small' }, ' (not proficient)')),
+    h('span', { class: 'gear-name' }, title, g.equipped > 1 && !offhand ? h('span', { class: 'muted small' }, ` ×${g.equipped}`) : null, g.proficient ? null : h('span', { class: 'muted small' }, ' (not proficient)'), ammo),
     num,
     dmg,
     hit,

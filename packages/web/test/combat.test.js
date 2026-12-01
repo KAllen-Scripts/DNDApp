@@ -82,6 +82,14 @@ test('initiative: the DM starts a fight from the panel; the player rolls, takes 
     await page.waitFor(() => tokenEl(page, 'Thorin').classList.contains('turn'), { what: "Thorin's turn" });
     assert.match(page.text('#map-combat'), /Thorin's turn/);
     assert.ok(page.$('#map-combat li.current').textContent.startsWith('Thorin'));
+    // What Thorin has left this turn, on his row: Sam ticks off his action (and the token bar shows it too).
+    const strip = () => page.$('#map-combat li.current .turn-strip');
+    assert.deepEqual([...strip().querySelectorAll('.turn-use')].map((b) => [b.textContent, b.classList.contains('used')]), [['Action', false], ['Bonus', false], ['Reaction', false]]);
+    page.click(strip().querySelector('[data-use="action"]'));
+    await page.waitFor(() => strip()?.querySelector('[data-use="action"]').classList.contains('used'), { what: 'the action to be ticked off' });
+    assert.deepEqual(t.maps.get(t.campaign.id, map.id).combat.entries.find((e) => e.id === thorin.id).used, ['action']);
+    page.click(page.$$('#map-combat li .who')[0]);
+    assert.ok(page.$('#map-selection [data-use="action"]').classList.contains('used'));
     page.click(panelButton(page, 'End my turn'));
     await page.settle();
     assert.ok(tokenEl(page, 'Goblin').classList.contains('turn'));
@@ -336,5 +344,75 @@ test('surprise: the DM starts a fight with surprise and ticks who is caught; the
     assert.equal(page.$('#map-combat [aria-label="Wolf is surprised"]').getAttribute('aria-pressed'), 'false');
     page.click('#map-combat [aria-label="Wolf is surprised"]');
     await page.waitFor(() => t.maps.get(t.campaign.id, map.id).combat.entries.filter((e) => e.surprised).length === 2, { what: 'the wolf surprised too' });
+  });
+});
+
+test('timed effects in the turn order: Sam Dodges on his turn (it shows under Thorin, until the start of his next turn), sees the DM\'s burning goblin, and ends his Dodge', async () => {
+  await withPage({
+    setup: { llm: mapLLM() },
+    before: async (t) => {
+      const map = await importMap(t, { patch: SHOWN });
+      const thorin = await addToken(t, map, { kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+      const goblin = await addToken(t, map, { kind: 'enemy', name: 'Goblin', x: 122.5, y: 52.5, hp: { current: 7, max: 7 } });
+      const base = `/campaigns/${t.campaign.id}/maps/${map.id}`;
+      await t.request('POST', `${base}/combat`, { body: { action: 'start' } });
+      await t.request('POST', `${base}/combat`, { body: { action: 'set', id: thorin.id, init: 20 } });
+      await t.request('POST', `${base}/combat`, { body: { action: 'set', id: goblin.id, init: 5 } });
+      await t.request('POST', `${base}/combat`, { body: { action: 'next' } });
+      return { map, base, thorin, goblin };
+    },
+    page: (t) => ({ as: t.sam }),
+  }, async (page, t, { map, base, goblin }) => {
+    await openMapTab(page);
+    await page.waitFor(() => page.visible('#map-combat') && order(page).length, { what: 'the turn order' });
+    const form = page.$('#map-combat .timed-form form');
+    assert.ok(form, 'a player with a token in the fight can put an effect on');
+    page.type(fieldIn(form, 'Effect'), 'dodge');
+    assert.ok(page.$('#map-combat .timed-own').hidden, 'a ready-made one needs nothing more');
+    page.submit(form);
+    await page.settle();
+    const chip = page.$('#map-combat li.timed-row[data-on] .timed-chip');
+    assert.match(chip.textContent, /^Dodge · until the start of its next turn/);
+    assert.equal(t.maps.get(t.campaign.id, map.id).timed[0].name, 'Dodge');
+
+    // The DM sets the goblin alight: Sam sees it under the goblin.
+    await t.request('POST', `${base}/timed`, { body: { on: goblin.id, preset: 'burning' } });
+    await page.waitFor(() => page.text('#map-combat').includes('Burning'), { what: 'the burning goblin' });
+    assert.equal(page.$(`#map-combat li.timed-row[data-on="${goblin.id}"] button`), null, 'not his to end');
+
+    page.click('#map-combat [aria-label="End Dodge on Thorin"]');
+    await page.settle();
+    assert.deepEqual(t.maps.get(t.campaign.id, map.id).timed.map((x) => x.name), ['Burning']);
+  });
+});
+
+test('initiative extras: group identical creatures at the start; a player delays their turn and acts later', async () => {
+  await withPage({
+    setup: { llm: mapLLM() },
+    before: async (t) => {
+      const map = await importMap(t, { patch: SHOWN });
+      const thorin = await addToken(t, map, { kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+      const g1 = await addToken(t, map, { kind: 'enemy', name: 'Goblin 1', x: 122.5, y: 52.5 });
+      const g2 = await addToken(t, map, { kind: 'enemy', name: 'Goblin 2', x: 192.5, y: 52.5 });
+      return { map, thorin, g1, g2 };
+    },
+    page: (t) => ({ as: t.sam }),
+  }, async (page, t, { map, thorin, g1, g2 }) => {
+    const fight = (body) => t.request('POST', `/campaigns/${t.campaign.id}/maps/${map.id}/combat`, { body });
+    await fight({ action: 'start', group: true });
+    const entries = () => t.maps.get(t.campaign.id, map.id).combat.entries;
+    assert.equal(entries().find((e) => e.id === g1.id).init, entries().find((e) => e.id === g2.id).init, 'grouped: one roll');
+    await fight({ action: 'set', id: thorin.id, init: 30 });
+    await fight({ action: 'next' });
+    await openMapTab(page);
+    await page.waitFor(() => panelButton(page, 'Delay'), { what: 'Delay on his turn' });
+    page.click(panelButton(page, 'Delay'));
+    await page.waitFor(() => entries().find((e) => e.id === thorin.id).delayed, { what: 'Thorin waiting' });
+    await page.waitFor(() => page.$('#map-combat [aria-label="Thorin acts now"]'), { what: 'the Act button' });
+    assert.match(page.text('#map-combat'), /waiting/);
+    page.click('#map-combat [aria-label="Thorin acts now"]');
+    await page.waitFor(() => !entries().find((e) => e.id === thorin.id).delayed, { what: 'Thorin back in the order' });
+    const order = entries().map((e) => e.id);
+    assert.deepEqual(order.slice(-1), [thorin.id], 'after the turn now (and the goblin sharing its number)');
   });
 });

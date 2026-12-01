@@ -446,6 +446,97 @@ test('dying from the map: down at 0 (unconscious, prone), a crit at 0 is two fai
     // The DM can switch that off.
     await t.request('PATCH', `/campaigns/${t.campaign.id}/settings`, { body: { dying: { skip: false } } });
     assert.equal((await t.request('POST', `${base}/combat`, { body: { action: 'next' } })).json().map.combat.turn, goblin.id);
+
+const LONGBOW = { name: 'Longbow', qty: 1, equipped: 1, proficient: true, kind: 'weapon', weapon: { damage: '1d8 piercing', ability: 'dex', category: 'martial', properties: ['ammunition', 'heavy', 'two-handed'] } };
+const ARROWS = { name: 'Arrows (20)', qty: 1, kind: 'gear' };
+
+test('a turn in a fight: an attack ticks off the action (its reaction off-turn), cover adds to AC, arrows run out, Undo gives both back', async () => {
+  const { t, dice, base, add, sheet, sheetOf, attack } = await table();
+  try {
+    await sheet(t.sam, { classes: [{ name: 'Fighter', subclass: '', level: 1 }], abilities: { str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 10 }, inventory: [LONGBOW, ARROWS] });
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 192.5, y: 52.5, hp: { current: 30, max: 30 }, stats: { text: GOBLIN } });
+    const fight = (body, as) => t.request('POST', `${base}/combat`, { body, as });
+    await fight({ action: 'start' });
+    await fight({ action: 'set', id: thorin.id, init: 20 });
+    await fight({ action: 'set', id: goblin.id, init: 5 });
+    await fight({ action: 'next' });
+
+    // The picker: no cover in the open, twenty arrows (the bundle counted one by one).
+    const acts = (await t.request('GET', `${base}/tokens/${thorin.id}/actions?target=${goblin.id}`, { as: t.sam.token })).json();
+    const bow = acts.actions.find((x) => x.name === 'Longbow');
+    assert.deepEqual([bow.ammo, bow.takes, acts.cover.level, acts.ammo[bow.id]], [true, 'action', 'none', { name: 'Arrows', left: 20 }]);
+
+    // d20 10 + 5 = 15: hits AC 15, but not with half cover (17).
+    dice.next(10);
+    let res = await attack({ attacker: thorin.id, action: bow.id, target: goblin.id, cover: 'half' }, t.sam.token);
+    assert.equal(res.statusCode, 200, res.body);
+    let card = res.json().attack;
+    assert.equal(card.targets[0].hit, false);
+    assert.ok(card.targets[0].notes.includes('half cover (+2 AC)'));
+    assert.deepEqual(card.action.ammo, { line: card.action.ammo.line, name: 'Arrows', n: 1, left: 19 });
+    assert.deepEqual(res.json().map.combat.entries.find((e) => e.id === thorin.id).used, ['action']);
+    assert.deepEqual((await sheetOf(t.sam)).inventory.find((g) => g.name === 'Arrows').qty, 19);
+
+    // The DM undoes it: the arrow and the action come back.
+    const undone = await t.request('POST', `${base}/attacks/${card.id}`, { body: { do: 'undo' } });
+    assert.equal(undone.statusCode, 200, undone.body);
+    assert.deepEqual(undone.json().map.combat.entries.find((e) => e.id === thorin.id).used, []);
+    assert.equal((await sheetOf(t.sam)).inventory.find((g) => g.name === 'Arrows').qty, 20);
+
+    // Ticking by hand: Sam his own reaction, not the goblin's; the goblin's turn, then his again, gives it back.
+    assert.equal((await fight({ action: 'use', id: goblin.id, use: { reaction: true } }, t.sam.token)).statusCode, 403);
+    res = await fight({ action: 'use', id: thorin.id, use: { reaction: true, bonus: true } }, t.sam.token);
+    assert.deepEqual(res.json().map.combat.entries.find((e) => e.id === thorin.id).used, ['bonus', 'reaction']);
+    await fight({ action: 'use', id: thorin.id, use: { bonus: false } }, t.sam.token);
+    await fight({ action: 'next' });
+    // Off his turn, a shot is his reaction (an opportunity attack); the goblin's own turn left as it was.
+    await fight({ action: 'use', id: thorin.id, use: { reaction: false } });
+    dice.next(15);
+    res = await attack({ attacker: thorin.id, action: bow.id, target: goblin.id }, t.sam.token);
+    assert.deepEqual(res.json().map.combat.entries.find((e) => e.id === thorin.id).used, ['reaction']);
+    res = await fight({ action: 'next' });
+    assert.deepEqual(res.json().map.combat.entries.find((e) => e.id === thorin.id).used, []);
+
+    // Out of arrows: refused, unless he shoots without counting them.
+    const now = await sheetOf(t.sam);
+    await sheet(t.sam, { inventory: now.inventory.map((g) => (g.name === 'Arrows' ? { ...g, qty: 0 } : g)) });
+    res = await attack({ attacker: thorin.id, action: bow.id, target: goblin.id }, t.sam.token);
+    assert.equal(res.statusCode, 400);
+    assert.match(res.json().error, /no arrows left/);
+    dice.next(10);
+    res = await attack({ attacker: thorin.id, action: bow.id, target: goblin.id, use_ammo: false }, t.sam.token);
+    assert.equal(res.statusCode, 200, res.body);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+const MAGIC_MISSILE = { name: 'Magic Missile', level: 1, range: '120 feet', damage: '1d4+1 force', description: 'You create three glowing darts of magical force. Each dart hits a creature of your choice that you can see within range. A dart deals 1d4 + 1 force damage to its target. The darts all strike simultaneously, and you can direct them to hit one creature or several.', higher_levels: 'When you cast this spell using a spell slot of 2nd level or higher, the spell creates one more dart for each slot level above 1st.' };
+
+test('Magic Missile: its darts shared between targets, each rolled on its own; one more dart a slot level', async () => {
+  const { t, dice, base, add, sheet, attack } = await table();
+  try {
+    await sheet(t.alex, { classes: [{ name: 'Wizard', subclass: '', level: 3 }], abilities: { str: 8, dex: 14, con: 12, int: 16, wis: 10, cha: 10 }, spells: [MAGIC_MISSILE] });
+    const mira = await add({ kind: 'pc', name: 'Mira', user_id: t.alex.id, x: 52.5, y: 52.5 });
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 192.5, y: 52.5, hp: { current: 30, max: 30 }, stats: { text: GOBLIN } });
+    const orc = await add({ kind: 'enemy', name: 'Orc', x: 192.5, y: 122.5, hp: { current: 30, max: 30 } });
+    const acts = (await t.request('GET', `${base}/tokens/${mira.id}/actions`, { as: t.alex.token })).json();
+    const mm = acts.actions.find((x) => x.name === 'Magic Missile');
+    assert.deepEqual([mm.kind, mm.damage, mm.beams], ['auto', '1d4+1 force', { word: 'dart', count: 3 }]);
+    // Four darts are too many at 1st level.
+    assert.equal((await attack({ attacker: mira.id, action: mm.id, beams: [goblin.id, goblin.id, orc.id, orc.id] }, t.alex.token)).statusCode, 400);
+    dice.next(1, 2, 3);
+    const res = await attack({ attacker: mira.id, action: mm.id, beams: [goblin.id, goblin.id, orc.id] }, t.alex.token);
+    assert.equal(res.statusCode, 200, res.body);
+    const card = res.json().attack;
+    assert.deepEqual(card.targets.map((x) => [x.name, x.beam, x.amount]), [['Goblin', 1, 2], ['Goblin', 2, 3], ['Orc', 3, 4]]);
+    const m = t.maps.get(t.campaign.id, res.json().map.id);
+    assert.deepEqual([m.tokens.find((x) => x.id === goblin.id).hp.current, m.tokens.find((x) => x.id === orc.id).hp.current], [25, 26]);
+    // With a 2nd-level slot, four.
+    const four = await attack({ attacker: mira.id, action: mm.id, slot: 2, beams: [goblin.id, goblin.id, orc.id, orc.id] }, t.alex.token);
+    assert.equal(four.statusCode, 200, four.body);
+    assert.equal(four.json().attack.targets.length, 4);
   } finally {
     await t.cleanup();
   }

@@ -387,3 +387,24 @@ test('customAction: the DM\'s own attack, save or effect, with damage typed in a
   const e = customAction({ name: 'Darkness', kind: 'effect', damage: '9d9 fire', lasts: true, rounds: 100, concentration: true });
   assert.deepEqual([e.damage, e.lasting], [[], { concentration: true, rounds: 100 }]);
 });
+
+test('cover in an attack: +2 or +5 to AC and Dex saves, total cover never hit or reached; Eldritch Blast beams at 5th level', () => {
+  const dice = (...n) => { const q = [...n]; return (sides) => Math.min(sides, q.length ? q.shift() : 10); };
+  const bow = { name: 'Longbow', kind: 'attack', bonus: 5, damage: [{ dice: '1d8+3', type: 'piercing' }], ranged: true };
+  const target = (cover) => [{ id: 'g', name: 'Goblin', ac: 15, conditions: [], gap: 30, cover }];
+  assert.equal(resolveAttack({ action: bow, targets: target(null), random: dice(10, 4) }).targets[0].hit, true);
+  const half = resolveAttack({ action: bow, targets: target({ level: 'half', bonus: 2 }), random: dice(10, 4) }).targets[0];
+  assert.deepEqual([half.hit, half.ac, half.cover, half.notes], [false, 17, 'half', ['half cover (+2 AC)']]);
+  const total = resolveAttack({ action: bow, targets: target({ level: 'total', bonus: null }), random: dice(20) }).targets[0];
+  assert.deepEqual([total.hit, total.amount], [false, 0]);
+  // A Dex save behind three-quarters cover: +5.
+  const fireball = { name: 'Fireball', kind: 'save', save: 'dex', dc: 15, half: true, damage: [{ dice: '8d6', type: 'fire' }] };
+  const saved = resolveAttack({ action: fireball, targets: [{ id: 'g', name: 'Goblin', conditions: [], saves: { dex: 0 }, cover: { level: 'three_quarters', bonus: 5 } }], random: dice(1, 1, 1, 1, 1, 1, 1, 1, 10) }).targets[0];
+  assert.deepEqual([saved.save.total, saved.save.success], [15, true]);
+  const behind = resolveAttack({ action: fireball, targets: [{ id: 'g', name: 'Goblin', conditions: [], saves: {}, cover: { level: 'total', bonus: null } }], random: dice() }).targets[0];
+  assert.deepEqual([behind.amount, behind.notes], [0, ['total cover: not reached']]);
+  // A 5th-level warlock's Eldritch Blast: two beams, 1d10 each (not 2d10).
+  const lock = normalizeSheet({ classes: [{ name: 'Warlock', level: 5 }], abilities: { cha: 16 }, spells: [{ name: 'Eldritch Blast', level: 0, attack: 'attack', damage: '1d10 force', higher_damage: '1d10', description: 'A beam of crackling energy… two beams at 5th level, three beams at 11th level… the same target or at different ones.' }] });
+  const eb = sheetActions(lock, computeSheet(lock)).find((x) => x.name === 'Eldritch Blast');
+  assert.deepEqual([eb.beams, eb.damage[0].dice, eb.targets_max], [{ word: 'beam', count: 2 }, '1d10', 2]);
+});

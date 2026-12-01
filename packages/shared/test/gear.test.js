@@ -297,3 +297,30 @@ test('gear: drinking a potion heals up to the maximum and uses one up', () => {
   assert.throws(() => drinkPotion(sheet, 'r', 3, 10), /doesn't heal/);
   assert.throws(() => drinkPotion(sheet, 'zzz', 3, 10), /isn't in your inventory/);
 });
+
+test('ammunition: a bow finds its arrows, a bundle counts one by one, one is spent a shot, none left says so, half come back', async () => {
+  const { ammoFor, recoverAmmo, refundAmmo, spendAmmo } = await import('../src/gear.js');
+  const bow = normalizeGear({ id: 'bow', name: 'Longbow', kind: 'weapon', weapon: { damage: '1d8 piercing', ability: 'dex', properties: ['ammunition', 'heavy'] } });
+  const crossbow = normalizeGear({ id: 'xbow', name: 'Light crossbow', kind: 'weapon', weapon: { damage: '1d8 piercing', ability: 'dex', properties: ['ammunition'] } });
+  const sword = normalizeGear({ id: 'sword', name: 'Longsword', kind: 'weapon', weapon: { damage: '1d8 slashing', ability: 'str', properties: [] } });
+  let inv = [bow, crossbow, sword, normalizeGear({ id: 'bolts', name: 'Crossbow bolts', qty: 3 }), normalizeGear({ id: 'arrows', name: 'Arrows (20)', qty: 1 })];
+  assert.equal(ammoFor(bow, inv).id, 'arrows');
+  assert.equal(ammoFor(crossbow, inv).id, 'bolts');
+  assert.equal(ammoFor(sword, inv), null);
+  // Picked by hand on the weapon.
+  assert.equal(ammoFor({ ...bow, ammo: 'bolts' }, inv).id, 'bolts');
+  let shot = spendAmmo(inv, 'bow');
+  assert.deepEqual([shot.line.name, shot.left, shot.line.ammo_spent], ['Arrows', 19, 1]);
+  inv = shot.inventory;
+  inv = spendAmmo(inv, 'bow', 3).inventory;
+  assert.equal(inv.find((g) => g.id === 'arrows').qty, 16);
+  inv = refundAmmo(inv, 'arrows', 1);
+  assert.deepEqual([inv.find((g) => g.id === 'arrows').qty, inv.find((g) => g.id === 'arrows').ammo_spent], [17, 3]);
+  const back = recoverAmmo(inv, 'arrows');
+  assert.deepEqual([back.back, back.inventory.find((g) => g.id === 'arrows').qty, back.inventory.find((g) => g.id === 'arrows').ammo_spent], [1, 18, 0]);
+  // Run out: the line stays at 0 (it isn't cleaned up to 1), and the next shot is refused.
+  inv = spendAmmo(inv, 'xbow', 3).inventory;
+  assert.equal(normalizeGear(inv.find((g) => g.id === 'bolts')).qty, 0);
+  assert.deepEqual(spendAmmo(inv, 'xbow'), { none: 'empty', name: 'Crossbow bolts' });
+  assert.deepEqual(spendAmmo([bow], 'bow'), { none: 'no-line', name: '' });
+});

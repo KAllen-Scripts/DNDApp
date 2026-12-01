@@ -133,6 +133,72 @@ export const CHOICES = [
   { id: 'agonizing_blast', group: 'invocation', name: 'Agonizing Blast', text: 'Add your Charisma modifier to Eldritch Blast\'s damage (each beam).' },
   { id: 'eldritch_smite', group: 'invocation', name: 'Eldritch Smite', text: 'Hit with your pact weapon: spend a Pact Magic slot for 1d8 force damage, plus 1d8 per slot level, and knock a Huge or smaller creature Prone.' },
   { id: 'lifedrinker', group: 'invocation', name: 'Lifedrinker', text: 'Your pact weapon deals more damage: 2014, your Charisma modifier in necrotic damage; 2024, 1d6 necrotic, psychic or radiant once a turn.' },
+  // The other invocations (PHB): named on the sheet, their effects the player's to use.
+  { id: 'armor_of_shadows', group: 'invocation', name: 'Armor of Shadows', text: 'Cast Mage Armor on yourself at will, without a slot.' },
+  { id: 'beast_speech', group: 'invocation', name: 'Beast Speech', text: 'Cast Speak with Animals at will, without a slot.' },
+  { id: 'beguiling_influence', group: 'invocation', name: 'Beguiling Influence', text: 'Proficiency in Deception and Persuasion.' },
+  { id: 'book_of_ancient_secrets', group: 'invocation', name: 'Book of Ancient Secrets', text: 'Pact of the Tome: two 1st-level rituals in your Book of Shadows, and copy more.' },
+  { id: 'devils_sight', group: 'invocation', name: 'Devil\'s Sight', text: 'See normally in darkness, magical or not, to 120 feet.' },
+  { id: 'eldritch_sight', group: 'invocation', name: 'Eldritch Sight', text: 'Cast Detect Magic at will, without a slot.' },
+  { id: 'eldritch_spear', group: 'invocation', name: 'Eldritch Spear', text: 'Eldritch Blast\'s range becomes 300 feet.' },
+  { id: 'eyes_of_the_rune_keeper', group: 'invocation', name: 'Eyes of the Rune Keeper', text: 'You can read all writing.' },
+  { id: 'fiendish_vigor', group: 'invocation', name: 'Fiendish Vigor', text: 'Cast False Life on yourself at will as a 1st-level spell, without a slot.' },
+  { id: 'gaze_of_two_minds', group: 'invocation', name: 'Gaze of Two Minds', text: 'Touch a willing humanoid to see and hear through its senses.' },
+  { id: 'mask_of_many_faces', group: 'invocation', name: 'Mask of Many Faces', text: 'Cast Disguise Self at will, without a slot.' },
+  { id: 'misty_visions', group: 'invocation', name: 'Misty Visions', text: 'Cast Silent Image at will, without a slot.' },
+  { id: 'repelling_blast', group: 'invocation', name: 'Repelling Blast', text: 'Eldritch Blast pushes a creature it hits up to 10 feet away.' },
+  { id: 'thirsting_blade', group: 'invocation', name: 'Thirsting Blade', text: 'Pact of the Blade, 5th level: attack twice with your pact weapon.' },
+  { id: 'voice_of_the_chain_master', group: 'invocation', name: 'Voice of the Chain Master', text: 'Pact of the Chain: talk through and perceive through your familiar.' },
+  { id: 'mire_the_mind', group: 'invocation', name: 'Mire the Mind', text: '5th level: cast Slow once with a warlock slot.' },
+  { id: 'one_with_shadows', group: 'invocation', name: 'One with Shadows', text: '5th level: in dim light or darkness, an action makes you invisible until you move or act.' },
+  { id: 'sign_of_ill_omen', group: 'invocation', name: 'Sign of Ill Omen', text: '5th level: cast Bestow Curse once with a warlock slot.' },
+  { id: 'thief_of_five_fates', group: 'invocation', name: 'Thief of Five Fates', text: 'Cast Bane once with a warlock slot.' },
+  { id: 'ascendant_step', group: 'invocation', name: 'Ascendant Step', text: '9th level: cast Levitate on yourself at will.' },
+  { id: 'otherworldly_leap', group: 'invocation', name: 'Otherworldly Leap', text: '9th level: cast Jump on yourself at will.' },
+  { id: 'whispers_of_the_grave', group: 'invocation', name: 'Whispers of the Grave', text: '9th level: cast Speak with Dead at will.' },
+  { id: 'minions_of_chaos', group: 'invocation', name: 'Minions of Chaos', text: '9th level: cast Conjure Elemental once with a warlock slot.' },
+  { id: 'sculptor_of_flesh', group: 'invocation', name: 'Sculptor of Flesh', text: '7th level: cast Polymorph once with a warlock slot.' },
+  { id: 'bewitching_whispers', group: 'invocation', name: 'Bewitching Whispers', text: '7th level: cast Compulsion once with a warlock slot.' },
+  { id: 'dreadful_word', group: 'invocation', name: 'Dreadful Word', text: '7th level: cast Confusion once with a warlock slot.' },
+  { id: 'chains_of_carceri', group: 'invocation', name: 'Chains of Carceri', text: '15th level, Pact of the Chain: cast Hold Monster at will on a celestial, fiend or elemental.' },
+  { id: 'master_of_myriad_forms', group: 'invocation', name: 'Master of Myriad Forms', text: '15th level: cast Alter Self at will.' },
+  { id: 'visions_of_distant_realms', group: 'invocation', name: 'Visions of Distant Realms', text: '15th level: cast Arcane Eye at will.' },
+  { id: 'witch_sight', group: 'invocation', name: 'Witch Sight', text: '15th level: see the true form of shapechangers and illusions within 30 feet.' },
+  { id: 'pact_of_the_blade', group: 'invocation', name: 'Pact of the Blade', text: '2024: conjure or bond a pact weapon; Charisma for its attacks.', ed: '2024' },
+  { id: 'pact_of_the_chain', group: 'invocation', name: 'Pact of the Chain', text: '2024: Find Familiar without a slot, with special forms.', ed: '2024' },
+  { id: 'pact_of_the_tome', group: 'invocation', name: 'Pact of the Tome', text: '2024: a Book of Shadows with three cantrips and two rituals.', ed: '2024' },
+  // Battle Master manoeuvres (PHB): the superiority die rider names the ones picked, with their save DC.
+  { id: 'commanders_strike', group: 'maneuver', name: "Commander's Strike", text: 'Give up one of your attacks: an ally uses its reaction to attack, adding the die to damage.' },
+  { id: 'disarming_attack', group: 'maneuver', name: 'Disarming Attack', text: 'Add the die to damage; the target makes a Strength save or drops an object it holds.' },
+  { id: 'distracting_strike', group: 'maneuver', name: 'Distracting Strike', text: 'Add the die to damage; the next attack on the target by someone else has advantage.' },
+  { id: 'evasive_footwork', group: 'maneuver', name: 'Evasive Footwork', text: 'When you move, add the die to your AC until you stop.' },
+  { id: 'feinting_attack', group: 'maneuver', name: 'Feinting Attack', text: 'A bonus action: advantage on your next attack this turn against a creature within 5 feet, adding the die to damage.' },
+  { id: 'goading_attack', group: 'maneuver', name: 'Goading Attack', text: 'Add the die to damage; the target makes a Wisdom save or has disadvantage attacking anyone but you.' },
+  { id: 'lunging_attack', group: 'maneuver', name: 'Lunging Attack', text: '+5 feet reach for one melee attack, adding the die to damage.' },
+  { id: 'maneuvering_attack', group: 'maneuver', name: 'Maneuvering Attack', text: 'Add the die to damage; an ally can move half its speed without provoking from the target.' },
+  { id: 'menacing_attack', group: 'maneuver', name: 'Menacing Attack', text: 'Add the die to damage; the target makes a Wisdom save or is frightened of you until your next turn ends.' },
+  { id: 'parry', group: 'maneuver', name: 'Parry', text: 'A reaction when hit in melee: reduce the damage by the die + your Dexterity modifier.' },
+  { id: 'precision_attack', group: 'maneuver', name: 'Precision Attack', text: 'Add the die to an attack roll (before or after rolling, before the result).' },
+  { id: 'pushing_attack', group: 'maneuver', name: 'Pushing Attack', text: 'Add the die to damage; a Large or smaller target makes a Strength save or is pushed 15 feet.' },
+  { id: 'rally', group: 'maneuver', name: 'Rally', text: 'A bonus action: an ally who can hear you gets temporary hit points equal to the die + your Charisma modifier.' },
+  { id: 'riposte', group: 'maneuver', name: 'Riposte', text: 'A reaction when a creature misses you in melee: attack it, adding the die to damage.' },
+  { id: 'sweeping_attack', group: 'maneuver', name: 'Sweeping Attack', text: 'On a melee hit, another creature within 5 feet takes the die in damage if your roll would hit it.' },
+  { id: 'trip_attack', group: 'maneuver', name: 'Trip Attack', text: 'Add the die to damage; a Large or smaller target makes a Strength save or falls prone.' },
+  { id: 'ambush', group: 'maneuver', name: 'Ambush', text: '2024: add the die to a Stealth check or an Initiative roll.', ed: '2024' },
+  { id: 'bait_and_switch', group: 'maneuver', name: 'Bait and Switch', text: '2024: swap places with an ally within 5 feet; one of you adds the die to AC.', ed: '2024' },
+  { id: 'commanding_presence', group: 'maneuver', name: 'Commanding Presence', text: '2024: add the die to an Intimidation, Performance or Persuasion check.', ed: '2024' },
+  { id: 'tactical_assessment', group: 'maneuver', name: 'Tactical Assessment', text: '2024: add the die to a History, Investigation or Insight check.', ed: '2024' },
+  // Sorcerer Metamagic (PHB): picks with what each costs; Sorcery Points are a Class features row.
+  { id: 'careful_spell', group: 'metamagic', name: 'Careful Spell', text: '1 point: chosen creatures automatically succeed on the spell\'s save.' },
+  { id: 'distant_spell', group: 'metamagic', name: 'Distant Spell', text: '1 point: double the range (touch becomes 30 feet).' },
+  { id: 'empowered_spell', group: 'metamagic', name: 'Empowered Spell', text: '1 point: reroll up to your Charisma modifier in damage dice.' },
+  { id: 'extended_spell', group: 'metamagic', name: 'Extended Spell', text: '1 point: double a duration of 1 minute or more (up to 24 hours).' },
+  { id: 'heightened_spell', group: 'metamagic', name: 'Heightened Spell', text: '3 points (2024: 2): one target has disadvantage on its first save against the spell.' },
+  { id: 'quickened_spell', group: 'metamagic', name: 'Quickened Spell', text: '2 points: a 1-action spell as a bonus action.' },
+  { id: 'subtle_spell', group: 'metamagic', name: 'Subtle Spell', text: '1 point: no verbal or somatic components.' },
+  { id: 'twinned_spell', group: 'metamagic', name: 'Twinned Spell', text: 'Points equal to the spell\'s level: a single-target spell targets a second creature.' },
+  { id: 'seeking_spell', group: 'metamagic', name: 'Seeking Spell', text: '2024, 1 point: reroll a missed spell attack.', ed: '2024' },
+  { id: 'transmuted_spell', group: 'metamagic', name: 'Transmuted Spell', text: '2024, 1 point: change the damage type to another of acid, cold, fire, lightning, poison or thunder.', ed: '2024' },
   // 2024 cleric, 7th level: Blessed Strikes; 2024 druid, 7th level: Elemental Fury.
   { id: 'blessed_divine_strike', group: 'blessed', name: 'Divine Strike', text: 'Once a turn, a weapon hit deals 1d8 necrotic or radiant damage more (2d8 from 14th level).' },
   { id: 'blessed_potent', group: 'blessed', name: 'Potent Spellcasting', text: 'Add your Wisdom modifier to the damage of your cleric cantrips.' },
@@ -145,7 +211,9 @@ export const CHOICES = [
 export const CHOICE_BY_ID = Object.fromEntries(CHOICES.map((c) => [c.id, c]));
 export const CHOICE_GROUPS = {
   style: 'Fighting style',
-  invocation: 'Eldritch invocations (damage)',
+  invocation: 'Eldritch invocations',
+  maneuver: 'Manoeuvres',
+  metamagic: 'Metamagic',
   blessed: 'Blessed Strikes',
   fury: 'Elemental Fury',
   prey: "Hunter's Prey",
@@ -183,11 +251,17 @@ export function choiceGroups(sheet, edition = '2014') {
   const styles = (L.fighter ? 1 : 0) + (L.paladin >= 2 ? 1 : 0) + (L.ranger >= 2 ? 1 : 0)
     + (k.sub.fighter === 'champion' && L.fighter >= (k.ed === '2024' ? 7 : 10) ? 1 : 0) + (k.sub.bard === 'swords' && L.bard >= 3 ? 1 : 0);
   if (styles) out.push({ group: 'style', count: styles });
-  if (L.warlock >= 2) out.push({ group: 'invocation', count: null });
+  // Invocations known by warlock level (2014: from 2nd; 2024: from 1st, the pact boon among them).
+  const invocations = k.ed === '2024' ? [0, 1, 3, 3, 3, 5, 5, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9, 10, 10, 10] : [0, 0, 2, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8];
+  if (invocations[Math.min(20, L.warlock)]) out.push({ group: 'invocation', count: invocations[Math.min(20, L.warlock)] });
+  if (k.sub.fighter === 'battle_master' && L.fighter >= 3) out.push({ group: 'maneuver', count: L.fighter >= 15 ? 9 : L.fighter >= 10 ? 7 : L.fighter >= 7 ? 5 : 3 });
+  // Metamagic: 2014, 2 at 3rd, 3 at 10th, 4 at 17th; 2024, 2 at 2nd, 4 at 10th, 6 at 17th.
+  const meta = k.ed === '2024' ? (L.sorcerer >= 17 ? 6 : L.sorcerer >= 10 ? 4 : L.sorcerer >= 2 ? 2 : 0) : (L.sorcerer >= 17 ? 4 : L.sorcerer >= 10 ? 3 : L.sorcerer >= 3 ? 2 : 0);
+  if (meta) out.push({ group: 'metamagic', count: meta });
   if (k.ed === '2024' && L.cleric >= 7) out.push({ group: 'blessed', count: 1 });
   if (k.ed === '2024' && L.druid >= 7) out.push({ group: 'fury', count: 1 });
   if (k.sub.ranger === 'hunter' && L.ranger >= 3) out.push({ group: 'prey', count: 1 });
-  return out.map((g) => ({ ...g, name: CHOICE_GROUPS[g.group], options: CHOICES.filter((c) => c.group === g.group) }));
+  return out.map((g) => ({ ...g, name: CHOICE_GROUPS[g.group], options: CHOICES.filter((c) => c.group === g.group && (!c.ed || c.ed === k.ed)) }));
 }
 
 // ---------- working out an attack ----------
@@ -383,7 +457,10 @@ function weaponExtras(k, info, base, res) {
   // Fighter subclasses: Battle Master's superiority dice, Psi Warrior's Psionic Strike.
   if (sub.fighter === 'battle_master' && L.fighter >= 3 && left(sheet, 'superiority_dice', ed, values) > 0) {
     const d = `1d${step([[3, 8], [10, 10], [18, 12]], L.fighter)}`;
-    add({ id: 'superiority', name: 'Superiority die', dice: d, spend: { feature: 'superiority_dice' }, detail: d, note: 'A damage manoeuvre (Trip, Pushing, Menacing, Disarming, Precision is to hit...): spends a superiority die.' });
+    // The manoeuvres picked on the sheet (CHOICES, group maneuver) that add the die to damage, with their save DC.
+    const dc = 8 + k.pb + Math.max(k.mod('str'), k.mod('dex'));
+    const mine = CHOICES.filter((c) => c.group === 'maneuver' && k.has(c.id) && /to damage|in damage/.test(c.text)).map((c) => c.name);
+    add({ id: 'superiority', name: 'Superiority die', dice: d, spend: { feature: 'superiority_dice' }, detail: d, note: mine.length ? `Your manoeuvres: ${mine.join(', ')} (save DC ${dc}): spends a superiority die.` : 'A damage manoeuvre (Trip, Pushing, Menacing, Disarming, Precision is to hit...): spends a superiority die.' });
   }
   const psiRow = ed === '2024' ? 'psionic_energy' : 'psionic_energy_2014';
   if (sub.fighter === 'psi_warrior' && L.fighter >= 3 && left(sheet, psiRow, ed, values) > 0) {
