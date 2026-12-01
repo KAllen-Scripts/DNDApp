@@ -16,9 +16,14 @@ import { MAX_MERCHANT_NOTES, MAX_SALES, MAX_STOCK, newStockId, restocked } from 
 import { itemForPlayers } from '../items/store.js';
 import { MAX_PICTURE_BYTES } from '../images.js';
 import { newTokenId } from '../maps/store.js';
+import { characterFacts } from '../modules/facts.js';
 
 export function registerMerchants(app, r) {
-  const { access, archive, db, editions, items, maps, merchants, sheets, tokenArt, viewableMap } = r;
+  const { access, archive, db, editions, items, maps, merchants, modules, sheets, store, tokenArt, viewableMap } = r;
+  /** Campaign modules hear a sale (item.bought, item.sold). */
+  const tradeModules = (a, event, item) => {
+    if (modules?.listens(a.cid, event)) modules.emit(a.cid, event, { creature: characterFacts({ sheets, store }, a.cid, a.userId), item }, { by: a.userId });
+  };
 
   const MERCHANT = z.object({
     name: z.string().trim().min(1).max(80),
@@ -301,6 +306,7 @@ export function registerMerchants(app, r) {
       stock: next.stock.map((l) => (l.id === line.id && l.qty != null ? { ...l, qty: l.qty - qty } : l)),
       sales: [...next.sales, sale].slice(-MAX_SALES),
     }));
+    tradeModules(a, 'item.bought', { name: x.name, kind: x.kind, action: '', charges_left: null, qty, paid: cost, merchant: m.name });
     return { shop: shopView(a.cid, after, a), sheet_version: saved.version, bought: { name: x.name, qty, paid: cost } };
   });
 
@@ -337,6 +343,7 @@ export function registerMerchants(app, r) {
       stock: next.stock.map((l) => (item && l.item === item.id && l.qty != null ? { ...l, qty: l.qty + qty } : l)),
       sales: [...next.sales, sale].slice(-MAX_SALES),
     }));
+    tradeModules(a, 'item.sold', { name: g.name, kind: g.kind ?? 'other', action: '', charges_left: null, qty, paid, merchant: a.merchant.name });
     return { shop: shopView(a.cid, after, a), sheet_version: saved.version, sold: { name: g.name, qty, paid } };
   });
 }
