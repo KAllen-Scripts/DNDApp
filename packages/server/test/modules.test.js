@@ -917,3 +917,60 @@ test('modules hear damage, healing, conditions, a level, death saves and spells 
     await t.cleanup();
   }
 });
+
+test('items and coins: buying, selling and using an item are heard; give_item and give_coins put things on a character’s sheet', async () => {
+  const { t, base, module } = await table();
+  try {
+    const said = [];
+    t.modules.events.on('message', (e) => said.push(e.text));
+    const { addToInventory } = await import('@dndapp/shared/gear.js');
+    await (async () => {
+      const got = (await t.request('GET', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token })).json();
+      await t.request('PUT', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token, body: { sheet: { ...got.sheet, name: 'Thorin', coins: { cp: 0, sp: 0, ep: 0, gp: 10, pp: 0 }, inventory: addToInventory([], { name: 'Wand of Fireballs', kind: 'magic' }, 1) }, version: got.version } });
+    })();
+    const items = `/campaigns/${t.campaign.id}/items`;
+    const rope = (await t.request('POST', items, { body: { name: 'Rope', kind: 'gear', price: 100 } })).json();
+    await t.request('POST', items, { body: { name: 'Lucky coin', kind: 'other', text: 'Once a day, reroll a 1.' } });
+    const shops = `/campaigns/${t.campaign.id}/merchants`;
+    let m = (await t.request('POST', shops, { body: { name: 'Mira', open: true } })).json();
+    m = (await t.request('POST', `${shops}/${m.id}/stock`, { body: { item: rope.id, qty: null } })).json();
+    assert.equal((await t.request('POST', `${base}/merchants/${m.id}`, { body: { x: 100, y: 100 } })).statusCode, 201);
+    await module({
+      key: 'trade', name: 'Trade',
+      buttons: [{ id: 'reward', label: 'Reward', who: 'dm' }, { id: 'fine', label: 'Fine', who: 'dm' }],
+      rules: [
+        { when: 'item.bought', do: [{ message: { text: '{creature.name} bought {item.qty} {item.name} from {item.merchant} for {item.paid} cp', to: 'table' } }] },
+        { when: 'item.used', do: [{ message: { text: '{creature.name} used {item.name} ({item.action})', to: 'table' } }] },
+        { when: 'button.pressed', button: 'reward', do: [{ give_item: { who: 'creature', item: 'Lucky coin' } }, { give_coins: { who: 'creature', amount: 25, coin: 'gp' } }] },
+        { when: 'button.pressed', button: 'fine', do: [{ give_coins: { who: 'creature', amount: -100, coin: 'gp' } }] },
+      ],
+    });
+    const mod = (await t.request('GET', `/campaigns/${t.campaign.id}/modules`)).json().modules.find((x) => x.module.key === 'trade');
+    const bought = await t.request('POST', `${shops}/${m.id}/buy`, { as: t.sam.token, body: { line: m.stock[0].id } });
+    assert.equal(bought.statusCode, 200, bought.body);
+    assert.deepEqual(said.splice(0), ['Thorin bought 1 Rope from Mira for 100 cp']);
+    const potion = t.sheets.get(t.campaign.id, t.sam.id).sheet.inventory.find((g) => g.name === 'Wand of Fireballs');
+    assert.ok(potion.actions?.length, 'a wand can be used from the sheet');
+    {
+      const used = await t.request('POST', `/campaigns/${t.campaign.id}/sheet/gear/use`, { as: t.sam.token, body: { id: potion.id, action: potion.actions[0].id } });
+      assert.equal(used.statusCode, 200, used.body);
+      assert.equal(said.splice(0).filter((x) => /used Wand of Fireballs/.test(x)).length, 1);
+    }
+    const press = (button) => t.request('POST', `/campaigns/${t.campaign.id}/modules/${mod.id}/buttons/${button}`, { body: { user_id: t.sam.id } });
+    const reward = await press('reward');
+    assert.equal(reward.statusCode, 200, reward.body);
+    const sheet = t.sheets.get(t.campaign.id, t.sam.id).sheet;
+    assert.equal(sheet.coins.gp, 9 + 25);
+    const coin = sheet.inventory.find((g) => g.name === 'Lucky coin');
+    assert.ok(coin, 'the DM’s own item');
+    assert.match(coin.text, /reroll a 1/);
+    // Too poor to pay the fine: nothing is taken, and the DM hears why.
+    const fine = (await press('fine')).json();
+    assert.equal(t.sheets.get(t.campaign.id, t.sam.id).sheet.coins.gp, 34);
+    assert.match(JSON.stringify(fine), /can't pay 100 gp/);
+    // Not a player's character: no sheet to give to; the checker wants an item's name.
+    assert.match((await t.request('POST', `/campaigns/${t.campaign.id}/modules`, { body: { module: { key: 'x', name: 'X', rules: [{ when: 'round.start', do: [{ give_item: { item: 'Rope' } }] }] } } })).json().problems.join(' '), /no creature to act on/);
+  } finally {
+    await t.cleanup();
+  }
+});

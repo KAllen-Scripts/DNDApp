@@ -10,6 +10,7 @@ import { MAX_PICTURE_BYTES } from '../images.js';
 import { ROLL_VISIBILITY, canSeeRoll } from '../table/rolls.js';
 import { canHearRest } from '../sheets/rests.js';
 import { canHearCall } from '../table/roll-calls.js';
+import { MAX_CHAT_TEXT, canSeeChat } from '../table/chat.js';
 import { sheetInitiative } from './combat.js';
 import { characterFacts } from '../modules/facts.js';
 
@@ -64,7 +65,7 @@ export function rollTest({ modules, rolls, sheets, store }, a, { notation, mode 
 }
 
 export function registerTable(app, r) {
-  const { access, auth, db, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rollCalls, rests, store } = r;
+  const { access, auth, chat, db, editions, handouts, maps, merchants, modules, sheets, openLiveStream, rolls, rollCalls, rests, store } = r;
 
   // ---------- dice ----------
 
@@ -92,6 +93,10 @@ export function registerTable(app, r) {
     return joined;
   }
 
+  /** One of your characters is waiting to roll initiative in a fight where it's surprised. */
+  const waitingSurprised = (cid, a) => maps.list(cid).some((map) => map.combat?.entries.some((e) => e.init == null && e.surprised
+    && map.tokens.some((t) => t.id === e.id && t.kind === 'pc' && t.user_id === a.userId)));
+
   /**
    * Roll dice: { notation: "1d20+5", mode: normal | advantage | disadvantage,
    * label?: "Stealth", visibility?: party | dm | self, initiative?: true }.
@@ -116,10 +121,13 @@ export function registerTable(app, r) {
         test: z.object({ kind: z.enum(['check', 'save', 'skill']), ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(), skill: z.string().max(40).optional() }).optional(),
       })
       .parse(request.body);
-    const { initiative, visibility, test, notation: typed, mode } = body;
+    const { initiative, visibility, test, notation: typed } = body;
+    let { mode } = body;
     const label = body.label.trim() || (initiative ? 'Initiative' : '');
     if (typed === undefined && !initiative) throw new BadRequestError('Type some dice, like 1d20+5 or 2d6.');
     const notation = typed ?? d20Plus(sheetInitiative(sheets, a.cid, a.userId));
+    // Surprised at the start of a fight, under 2024 rules: initiative with disadvantage.
+    if (initiative && waitingSurprised(a.cid, a) && (await editions.of(a.cid)) === '2024') mode = mode === 'advantage' ? 'normal' : 'disadvantage';
     const { result, notes } = rollTest(r, a, { notation, mode, label, visibility, test });
     // Only a plain d20 roll counts as initiative (the modifier is what's added to the die).
     const joined = initiative && result.natural != null && result.terms.length <= 2 ? joinFights(a.cid, a, result.total, result.total - result.natural, request.user.id) : undefined;
@@ -211,8 +219,26 @@ export function registerTable(app, r) {
    * if it has that shop open; the shop itself checks who may see it);
    * settings {settings} when the DM changes the campaign's settings; sheet
    * {version} to a player when their own sheet is saved (from the map's hit
-   * points, a purchase, a rest, another window), so the page can load it.
+   * points, a purchase, a rest, another window), so the page can load it;
+   * gift {from, text, reason} to a player when the DM or another player gives
+   * them something (their sheet event follows).
    */
+  // ---------- the table chat (table/chat.js) ----------
+
+  /** The last messages you may see (everyone's, and whispers from or to you; the DM sees every whisper), oldest first. */
+  app.get('/campaigns/:cid/chat', async (request) => {
+    const a = access(request);
+    const people = store.roster(a.cid).filter((m) => m.user_id !== a.userId).map((m) => ({ id: m.user_id, name: m.role === 'dm' ? 'The DM' : m.character_name || m.name, role: m.role }));
+    return { messages: chat.list(a.cid, a), people };
+  });
+
+  /** Send { text, to?: user id (a whisper) }. Sent live to whoever may see it. */
+  app.post('/campaigns/:cid/chat', async (request) => {
+    const a = access(request);
+    const { text, to } = z.object({ text: z.string().max(MAX_CHAT_TEXT), to: z.number().int().nullish() }).strict().parse(request.body ?? {});
+    return chat.send(a.cid, a.userId, { text, to: to ?? null });
+  });
+
   app.get('/campaigns/:cid/live', async (request, reply) => {
     const { cid } = access(request);
     const { sse, current } = openLiveStream(request, reply, { cid, userId: request.user.id });
@@ -256,6 +282,11 @@ export function registerTable(app, r) {
       if (!current()) return sse.end();
       sse.send('sheet', { version, number });
     };
+    const onGift = ({ campaign_id, user_id, from, text, reason }) => {
+      if (campaign_id !== cid || user_id !== request.user.id) return;
+      if (!current()) return sse.end();
+      sse.send('gift', { from, text, reason });
+    };
     // Campaign modules: what one says (to everyone, the DM, or a creature's player and the DM), and its fields changing.
     const onModuleMessage = (msg) => {
       if (msg.campaign_id !== cid) return;
@@ -268,16 +299,26 @@ export function registerTable(app, r) {
       if (!current()) return sse.end();
       sse.send('module-data', { id: module_id });
     };
+    // The table chat: a message to everyone, or a whisper to whoever may see it.
+    const onChat = (m) => {
+      if (m.campaign_id !== cid) return;
+      const a = current();
+      if (!a) return sse.end();
+      if (canSeeChat(m, a)) sse.send('chat', chat.view(cid, m));
+    };
+    chat.events.on('message', onChat);
     modules?.events.on('message', onModuleMessage);
     modules?.events.on('data', onModuleData);
     rolls.events.on('roll', onRoll);
     store.events.on('settings', onSettings);
     sheets.events?.on('save', onSheet);
+    r.gifts?.events.on('gift', onGift);
     handouts.events.on('update', onHandout);
     rests.events.on('rest', onRest);
     rollCalls?.events.on('call', onCall);
     merchants.events.on('update', onMerchant);
     sse.onClose(() => {
+      chat.events.off('message', onChat);
       modules?.events.off('message', onModuleMessage);
       modules?.events.off('data', onModuleData);
       rolls.events.off('roll', onRoll);
@@ -287,6 +328,7 @@ export function registerTable(app, r) {
       rollCalls?.events.off('call', onCall);
       store.events.off('settings', onSettings);
       sheets.events?.off('save', onSheet);
+      r.gifts?.events.off('gift', onGift);
     });
   });
 }

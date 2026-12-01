@@ -31,6 +31,7 @@ import { createMapAssets } from './maps/assets.js';
 import { createMapStamps } from './maps/stamps.js';
 import { createModules } from './modules/store.js';
 import { createWatcher } from './modules/watch.js';
+import { createGiving } from './modules/give.js';
 import { createModuleAi } from './modules/play.js';
 import { createModuleRepair } from './modules/repair.js';
 import { createModuleBuilder } from './modules/builder.js';
@@ -108,6 +109,8 @@ export async function createContext({ config = defaultConfig, paths = defaultPat
   modules.askAi = createModuleAi({ llm });
   // Modules hear damage, healing, conditions, levels, death saves and spells ending, however they changed.
   createWatcher({ maps, sheets, store, modules });
+  // Modules give items and coins to characters (give_item, give_coins).
+  modules.give = createGiving({ sheets, items, store });
   // After an update, index.js has every module checked again (and fixed by the AI where it broke).
   const moduleRepair = createModuleRepair({ modules, builder: moduleBuilder, archive, store, auto: config.modules?.autoRepair !== false });
   // What happened on the maps and what campaign modules said at the table, in order, for the archivist.

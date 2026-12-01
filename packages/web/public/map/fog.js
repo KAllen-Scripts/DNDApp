@@ -161,6 +161,7 @@ export function renderFogTools() {
   const sight = $('#map-sight-on');
   sight.checked = !!map.fog?.sight;
   sight.disabled = !map.fog?.enabled;
+  $('#map-weather').value = map.weather ?? 'none';
   const dark = $('#map-dark-on');
   dark.checked = !!map.fog?.dark;
   dark.disabled = !map.fog?.enabled || !map.fog.sight;

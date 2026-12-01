@@ -87,6 +87,37 @@ test('sheet spells: a spell scroll is read from the Inventory: cast with its own
   });
 });
 
+test('sheet spells: Magic Missile rolls every dart; Scorching Ray rolls each ray to hit, spending the slot once', async () => {
+  await withPage(sheetPage(), async (page) => {
+    page.click('[data-tab=sheet]');
+    page.type(byLabel(page, 'Intelligence score'), '16');
+    page.type(byLabel(page, 'Class'), 'Wizard');
+    page.type(byLabel(page, 'Level'), '5');
+    const rolls = () => page.requests.filter((r) => r.path.endsWith('/roll'));
+    const casts = () => page.requests.filter((r) => r.path.endsWith('/sheet/spells/cast'));
+
+    // Magic Missile at 2nd level: four darts, 1d4+1 each, rolled together.
+    let card = await add(page, 'Magic Missile');
+    page.type(card.querySelector('[aria-label="Magic Missile slot level"]'), '2');
+    page.click(card.querySelector('[aria-label="Roll Magic Missile damage"]'));
+    await page.settle();
+    assert.equal(rolls().at(-1).body.notation, '4d4+4');
+    assert.match(rolls().at(-1).body.label, /4 darts, 1d4\+1 each/);
+
+    // Scorching Ray: three rays, each its own attack; the slot is spent on the first.
+    card = await add(page, 'Scorching Ray');
+    const before = casts().length;
+    for (let i = 1; i <= 3; i++) {
+      page.click(card.querySelector('[aria-label="Roll Scorching Ray to hit"]'));
+      await page.settle();
+      assert.match(rolls().at(-1).body.label, new RegExp(`ray ${i} of 3`));
+      assert.equal(rolls().at(-1).body.notation, '1d20+6');
+    }
+    assert.equal(casts().length, before + 1);
+    assert.ok(card.querySelector('.shots-left').hidden);
+  });
+});
+
 test('sheet spells: a costly component is checked in the Inventory (asked when missing) and used up when the spell consumes it', async () => {
   await withPage(sheetPage({
     before: async (t) => {
