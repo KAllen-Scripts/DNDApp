@@ -430,6 +430,27 @@ test('View as: the DM gets a map exactly as one player does, or not_shown; playe
   }
 });
 
+test('tokens hidden from only some players: they don\'t get it, the rest do (without the list), the DM sees it all', async () => {
+  const t = await setup({ llm: mapLLM() });
+  try {
+    const map = await importMap(t, await terrain(700, 490, { size: 35 }));
+    const base = `/campaigns/${t.campaign.id}/maps/${map.id}`;
+    await t.request('PATCH', base, { body: { shown: true } });
+    const thief = (await t.request('POST', `${base}/tokens`, { body: { kind: 'npc', name: 'Pickpocket', hidden_from: [t.sam.id] } })).json().token;
+    assert.deepEqual(thief.hidden_from, [t.sam.id]);
+    const names = async (as) => (await t.request('GET', base, { as })).json().tokens.map((x) => x.name);
+    assert.deepEqual(await names(t.sam.token), []);
+    assert.deepEqual(await names(t.alex.token), ['Pickpocket']);
+    assert.deepEqual((await t.request('GET', base, { as: t.alex.token })).json().tokens[0].hidden_from, []);
+    // Sam spots them: the DM takes him off the list.
+    await t.request('PATCH', `${base}/tokens/${thief.id}`, { body: { hidden_from: [] } });
+    assert.deepEqual(await names(t.sam.token), ['Pickpocket']);
+    assert.equal((await t.request('PATCH', `${base}/tokens/${thief.id}`, { body: { hidden_from: [t.alex.id] }, as: t.sam.token })).statusCode, 403);
+  } finally {
+    await t.cleanup();
+  }
+});
+
 test("tokens: a player character with a saved sheet shows the sheet's hit points; a change on the map goes on the sheet", async () => {
   const t = await setup({ llm: mapLLM() });
   try {

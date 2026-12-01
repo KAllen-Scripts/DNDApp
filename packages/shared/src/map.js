@@ -114,6 +114,8 @@ export function normalizeToken(t = {}, map) {
     conditions: [...new Set((Array.isArray(t.conditions) ? t.conditions : []).filter((c) => CONDITIONS.includes(c)))],
     // Only the DM sees hidden tokens (an ambush, a lurking NPC).
     hidden: t.hidden === true,
+    // Hidden from only these players (the rest see it as usual): the one who didn't spot the pickpocket.
+    hidden_from: [...new Set((Array.isArray(t.hidden_from) ? t.hidden_from : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50),
     stats: normalizeStats(t.stats),
     // The archivist's record this token stands for (the DM's; players only get the name).
     // The title is kept too: record ids can change when the knowledge base is rebuilt.
@@ -381,6 +383,7 @@ export function normalizeMap(input = {}) {
     // Roofs and ceilings (feet above the ground): flyers can't go over the walls under them (see moveBlocked).
     roofs: normalizeRoofs(m.roofs, image),
     // A ceiling over the whole map (a dungeon, a cave), in feet; null for open sky outside the roofs.
+    weather: WEATHER.includes(m.weather) ? m.weather : 'none',
     ceiling: m.ceiling == null ? null : round(num(m.ceiling, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1),
     // How tall its walls are (feet) for flyers going over them; null: WALL_HEIGHT_FT.
     wall_height: m.wall_height == null ? null : round(num(m.wall_height, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1),
@@ -434,6 +437,7 @@ export function normalizeMap(input = {}) {
   out.combat = normalizeCombat(m.combat, out.tokens);
   out.attacks = normalizeAttackLog(m.attacks);
   out.spells = normalizeMapSpells(m.spells, out);
+  out.timed = normalizeTimed(m.timed, out.tokens);
   return out;
 }
 
@@ -477,8 +481,68 @@ export function normalizeMapSpells(list, map) {
         .map((a) => ({ id: a.id, conditions: [...new Set((Array.isArray(a.conditions) ? a.conditions : []).filter((c) => CONDITIONS.includes(c)))] })),
       attack: typeof sp.attack === 'string' && isTokenId(sp.attack) ? sp.attack : null,
       at: str(sp.at, 40),
+      // On the turns of whoever is under it (shared/turn-effects.js): the save again, ongoing damage.
+      repeat: normalizeRepeat(sp.repeat),
+      ongoing: normalizeOngoing(sp.ongoing),
       // The DM's own effect (action 'custom'): what they filled in, to roll it again (the server checks it then).
       ...(sp.custom && typeof sp.custom === 'object' && { custom: smallJson(sp.custom) }),
+    });
+  }
+  return out;
+}
+
+const TURN_POINTS = ['start', 'end'];
+const ABILITY_IDS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const DICE_RE = /^\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?$|^\d{1,3}$/;
+/** The save again on a turn: { at: 'start' | 'end', ability, dc? } or null. */
+function normalizeRepeat(r) {
+  if (!r || !TURN_POINTS.includes(r.at)) return null;
+  return { at: r.at, ability: ABILITY_IDS.includes(r.ability) ? r.ability : '', ...(Number.isInteger(r.dc) && r.dc >= 1 && r.dc <= 40 && { dc: r.dc }) };
+}
+/** Damage on a turn: { at, dice, type, save (an ability to avoid it, or ''), dc?, once } or null. */
+function normalizeOngoing(o) {
+  const dice = String(o?.dice ?? '').replace(/\s+/g, '');
+  if (!o || !TURN_POINTS.includes(o.at) || !DICE_RE.test(dice)) return null;
+  return {
+    at: o.at, dice, type: str(o.type, 20).toLowerCase(), save: ABILITY_IDS.includes(o.save) ? o.save : '',
+    ...(Number.isInteger(o.dc) && o.dc >= 1 && o.dc <= 40 && { dc: o.dc }), once: !!o.once,
+  };
+}
+
+/** How many timed effects a map keeps at once. */
+export const MAX_TIMED = 80;
+
+/**
+ * Timed effects on tokens (shared/turn-effects.js works them on each turn; the server writes them,
+ * routes/turns.js): { id, name, note, on (the token it's on), by (the token whose turns time it, or null),
+ * user_id (who put it on), condition ('' or a map condition it gives while it lasts), until: { at: 'start' |
+ * 'end', of (a token id or null: by the round), left (how many of those moments still to pass) } | null (until
+ * it's saved off or ended by hand), save (the save again: as a spell's repeat, with a dc), damage (as a spell's
+ * ongoing), spell (the spell in play it came from, or null) }.
+ */
+export function normalizeTimed(list, tokens = []) {
+  const ids = new Set(tokens.map((t) => t.id));
+  const out = [];
+  const seen = new Set();
+  for (const x of Array.isArray(list) ? list : []) {
+    if (!x || !isTokenId(x.id) || seen.has(x.id) || !ids.has(x.on) || out.length >= MAX_TIMED) continue;
+    seen.add(x.id);
+    const until = x.until && TURN_POINTS.includes(x.until.at)
+      ? { at: x.until.at, of: ids.has(x.until.of) ? x.until.of : null, left: Math.max(1, Math.min(14400, Math.trunc(Number(x.until.left) || 1))) }
+      : null;
+    const save = normalizeRepeat(x.save);
+    out.push({
+      id: x.id,
+      name: str(x.name, 60) || 'Effect',
+      note: str(x.note, 200),
+      on: x.on,
+      by: ids.has(x.by) ? x.by : null,
+      user_id: Number.isInteger(x.user_id) && x.user_id > 0 ? x.user_id : null,
+      condition: CONDITIONS.includes(x.condition) && x.condition !== 'concentrating' ? x.condition : '',
+      until,
+      save: save && save.ability && save.dc ? save : null,
+      damage: normalizeOngoing(x.damage),
+      spell: typeof x.spell === 'string' && isTokenId(x.spell) ? x.spell : null,
     });
   }
   return out;
@@ -1048,8 +1112,12 @@ export function normalizeTerrain(list, image = {}) {
       .map((p) => [round(num(p?.[0], { min: 0, max: width, fallback: 0 }), 1), round(num(p?.[1], { min: 0, max: height, fallback: 0 }), 1)]);
     if (points.length < 3) continue;
     seen.add(a.id);
-    out.push({ id: String(a.id), points, source: pick(a.source, WALL_SOURCES, 'dm') });
+    // Water (a river, a pond): difficult terrain that ripples in play.
+    out.push({ id: String(a.id), points, ...(a.water === true && { water: true }), source: pick(a.source, WALL_SOURCES, 'dm') });
   }
   return out;
 }
+
+/** Weather drawn over a map in play (the DM's Fog & sight): none, rain, snow or mist. Looks only. */
+export const WEATHER = ['none', 'rain', 'snow', 'mist'];
 

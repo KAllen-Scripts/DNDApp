@@ -94,7 +94,7 @@ DNDApp/
                   feats.js (feats that change the sheet's numbers or rolls), flight.js (what gives a character a flying speed: wings, items, the Fly spell), attack-extras.js (what class features add to an attack
                            or spell: Weapon Mastery, Sneak Attack, Smite, Rage...), item-names.js (names the Inventory suggests),
                   bestiary.js (the DM's creatures: a kind of creature or a person, type and challenge), encounter.js (how hard a fight is, DMG 2014 and 2024),
-                  attacks.js (attacks and area spells from the map: a sheet's and a stat block's actions and spells, the DM's own (custom), defenses, advantage, rolling, the log players get) with attack-riders.js (extra damage on a hit, like Sneak Attack) and spell-effects.js (what a spell does besides damage: conditions, how long it lasts, difficult terrain, targets; spells in play on a map and how they end),
+                  attacks.js (attacks and area spells from the map: a sheet's and a stat block's actions and spells, the DM's own (custom), defenses, advantage, rolling, the log players get) with attack-riders.js (extra damage on a hit, like Sneak Attack) and spell-effects.js (what a spell does besides damage: conditions, how long it lasts, difficult terrain, targets, its turns; spells in play on a map and how they end), turn-effects.js (start and end of turn: timed effects and what's due on a turn),
                   wiki.js (wiki text: `:::for` / `:::dm` blocks, [[links]], who a part is available to), wiki-time.js (in-game times
                            read and written), wiki-templates.js (the starter templates)
     server/
@@ -109,7 +109,7 @@ DNDApp/
                           rests.js (hit dice, short and long rests), level-up.js (levelling up; the DM giving levels),
                           maps.js (maps, fog, walls, lights, terrain, variants, links, places, travel, pings) with map-tokens.js (tokens and their pictures, pins), attacks.js (attacks and area spells from the map),
                           map-creator.js (maps made in the creator, starting maps, the AI draft, levels, the DM's own assets and stamps),
-                          combat.js (initiative, spell templates), creatures.js (the DM's creatures, Find online),
+                          combat.js (initiative, spell templates) with turns.js (start and end of turn: timed effects, saves again, ongoing damage), creatures.js (the DM's creatures, Find online),
                           companions.js (companions on the sheet), item-actions.js (Use on an item's action),
                           items.js (the DM's items: look up, Find online), merchants.js (merchants, stock, buying, placing on maps),
                           wiki.js (the DM's wiki: pages, history, View as) with wiki-viewer.js (players' wiki), wiki-overview.js,
@@ -129,7 +129,7 @@ DNDApp/
                           for one viewer), web.js, timeline.js, maps.js (pages linked to maps), embeds.js, boards.js, asof.js (the wiki
                           and maps at a moment), pictures.js, transfer.js (import and export)
         table/            what the table shares live: rolls.js (dice rolls: roll, log and send live; rolls made for something else,
-                          like a hit die), handouts.js (handouts, archived and restored)
+                          like a hit die), handouts.js (handouts, archived and restored), chat.js (the table chat and whispers)
         creatures/        store.js (the DM's saved creatures, archived and restored), find.js (Find online)
         compendium/       index.js (the players' compendium: SRD spells, monsters, items, equipment, conditions, rules),
                           srd-compendium.json (built by scripts/compendium/build.js)
@@ -180,7 +180,7 @@ DNDApp/
                               Sessions tab: recording from Discord, transcript uploads); archivist.js (the DM's Archivist tab); table.js (the
                               campaign live stream: others' rolls, rests, the Handouts tab); rests.js (the DM's Rest dialog, rests arriving);
                               next-session.js (the next session's date and who's coming); speakers.js (who's who and name spellings, on
-                              the Sessions tab); compendium.js (⚙ → Compendium);
+                              the Sessions tab); compendium.js (⚙ → Compendium); table-chat.js (the top bar's Chat);
                               modules.js (⚙ → Modules: the DM's campaign modules; players' House rules; module messages arriving), module-pages.js (modules' page parts)
                   sheet/      sheet.js (Sheet tab) with inventory.js (the Inventory tab), spells.js (the Spells box), characters.js (the
                               player's characters above it), header.js (the header), spend.js (the Spend list), builder.js (the character builder) with creation-help.js (its Class, Race and Background steps), background.js,
@@ -193,8 +193,8 @@ DNDApp/
                   map/        map.js (Map tab: loading, drawing, tokens, selection, panning and zooming) with state.js (shared state),
                               fog.js (fog of war and the DM's fog tools), walls.js (walls, doors, terrain, raised areas, roofs, stairs, lights,
                               AI walls), pins.js, signals.js (pings and quick drawings), ruler.js (measuring), dm-tools.js (the DM's
-                              tools), combat.js (turn order), markers.js (the Markers toggle, M to peek), lighting.js (night, glows,
-                              darkvision grey), shadows.js (height shadows), roofs.js (roofs drawn in play), badges.js (campaign modules' badges on tokens), view-as.js (the DM's View as a player),
+                              tools), combat.js (turn order) with timed.js (timed effects in it), markers.js (the Markers toggle, M to peek), lighting.js (night, glows,
+                              darkvision grey), shadows.js (height shadows), roofs.js (roofs drawn in play), badges.js (campaign modules' badges on tokens), view-as.js (the DM's View as a player), weather.js (rain, snow, mist, water ripples),
                               companions.js (a player's companions and summons), spell-templates.js, attacks.js (attacks and area spells:
                               the picker, targeting, the cards, the Attack log), full-screen.js, places.js (the world: places, the breadcrumb,
                               who sees a map or a place), world.js, travel.js, wiki-layers.js, wiki-link.js;
@@ -239,6 +239,7 @@ Electron was dropped (owner's call: overkill, since there's a server and an addr
 - **Sessions in detail:** past uploads (number, date, title, matched player notes, attendance, status with progress; refreshed every few seconds while processing; Retry/Process when failed or unprocessed) and **dates with player notes but no transcript**. Upload form: session number (default next), date played (default the newest date with waiting notes, else today's note date), optional title, transcript file or pasted text. Choosing a transcript calls the preview, which lists each speaker name with an account dropdown (current link, or a guess from account/character names). On upload, links are validated before anything is archived, and merged into the speaker map before processing is queued, so attendance uses them. Warns about an existing number, a date another session already has, and unlinked names. The admin login is for management only and isn't in any campaign; an admin who plays uses a separate, ordinary player account (§5.5 applies to it like anyone else).
 - **Player view:** ask questions (streamed answers, a status line while it searches, clickable citations that jump to the quoted transcript lines, follow-ups); **chats**: a list (drawer, or a sidebar in wide layouts) with Pinned and Recent sections and a filter; pin, rename or delete any chat. Deleting erases its questions and answers for good, but the bare `qa_log` rows stay so the hourly limit and usage figures still count them. Take notes (saved to today's session, listed by session date); character sheet (§6.4). Works on phones.
 - **Rest** (§6.8): the DM gets a Rest button in the header (short or long rest for everyone or chosen players).
+- **Give** (§6.8, docs/spec/table.md): everyone gets a Give button in the header: the DM gives coins, XP and items to players (each, or split), a player hands coins and items to another player.
 - **Dice** (§6.5): a Dice button in the player header opens the dice tray; rolls from the sheet; 3D dice over the page; results, and the table's rolls you may see.
 - **Map** (§6.6): a Map tab. The DM imports maps (or a PDF page), places tokens, runs the fog, tracks hit points and conditions, and gets stat blocks and records; players see shown maps, move their own token and keep private pins; changes are live.
 - **DM tabs:** for someone with the `dm` role, the **Bestiary** (once Creatures) replaces the Sheet tab (the DM has no character sheet: no Sheet tab, no Sheet window, and the server refuses `/sheet` for the `dm` role; §6.6), an Archivist tab holds the archivist's open questions and the DM's corrections (§4.1). Players have an Inventory tab instead (§6.4), which the DM doesn't. All of them can go beside the map too. **Items and Merchants aren't tabs** (owner, 2026-10-28): they're views of the DM's wiki space, **Items** (`#/items`) and **Merchants** (`#/merchants`) on its rail (`wiki/panels.js`). As the Atlas does with the map, the page itself is moved into the wiki's main area (the page list hidden) and put back on leaving, so it keeps everything it does; Put on the map goes to the Map tab. They don't go beside the map or pop out any more, and a saved Look that named them (tab order, the tab to open on) drops them. A player's wiki has neither.
@@ -334,6 +335,7 @@ Also accepted: `[MM:SS]`, fractional seconds, no brackets, `0:01:30 - Name: text
 | `merchants` | source | Merchants (JSON: name, description, notes, colour, picture, open, `stock`: lines of item, price, qty, restock level; `restock`: every N long rests and the count; the last 50 `sales`, removed). Schema v14. |
 | `modules`, `module_data` | source | Campaign modules (JSON: the module, enabled, order, version, source, paused, removed) and their fields' values (`values: { key: { field: value } }`), library storage (§6.13). Schema v22. |
 | `module_log` | operational | What modules did (event, action, who), for the DM's log. Not archived. Schema v22. |
+| `chat_messages` | source | The table chat: a message to everyone or a whisper to one person (`to_user_id`); the DM sees every whisper. Archived as chat.jsonl. Not given to the archivist. |
 | `rests` | source | Short and long rests the DM called (JSON: kind, when, by, edition, the players in it, who got nothing from it). Schema v13. |
 | `corrections` | source | DM corrections with `after_session` (where to replay them in a rebuild). |
 | `attendance` | derived | Who was at each session. |
@@ -393,6 +395,7 @@ data/archive/
     module-messages.jsonl             append-only: what campaign modules said to the table or a player (for the archivist)
     module-requests.jsonl             append-only: what the module builder couldn't do (for the owner's admin screen)
     rests.jsonl                       append-only: each rest the DM called
+    chat.jsonl                        append-only: the table chat, one line a message
     sessions/0001/transcript.txt      read-only, sha256 in meta.json
     outputs/v<PIPELINE_VERSION>/<timestamp>-<run>/report.json, journal.json, knowledge_base.json, questions.json
     deleted.json                      only if the admin deleted the campaign (restore skips it; nothing else is touched)
@@ -538,6 +541,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 - [x] The map creator's second stage: 32 blending floors, 356 built-in assets in 14 groups, wall styles, curves, round towers, secret doors, windows and archways, roads and rivers, labels, the look and moods, scatter, areas and stamps (built in and the DM's own), 18 kinds of starting map, an AI draft from a description or sketch, floors of a building, autosave, and a .dd2vtt download (§6.6).
 - [x] Merchants and items: the DM's Items (made, looked up, or found online) and Merchants tabs; merchant tokens players buy from on their own; restocking every N long rests (§6.9).
 - [x] Rests and hit dice: spend hit dice from the sheet, short rests; the DM calls short and long rests for the party (§6.8).
+- [x] Giving: the DM gives coins, XP and items to players (each or split); players give coins and items to each other (§6.8).
 - [x] Wild Shape: druids keep the beast forms they can take on their sheet; in a form, its hit points, scores, saves, skills and attacks roll from the sheet and its token (§6.4).
 - [x] Class features: one box with every class's uses, pools and worked-out numbers (both editions), the player's own rows, Wild Shape as a row; rests give them back; the DM sees what's left (§6.4).
 - [x] Subclass features: the Player's Handbook's subclasses (2014 and 2024) as a section of the same box, with Combat Wild Shape's slot healing and Portent (§6.4).
@@ -571,11 +575,11 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 | 6.4 | Character sheets: several characters, contents, attacks and spells, Inventory, item actions, Wild Shape, companions, class/subclass/race features, features in play, level up, creation help, backgrounds, point buy, layouts, rules, saving, upload, spell lookup, pictures, beside the map, Review sheet | [docs/spec/sheets.md](docs/spec/sheets.md) |
 | 6.5 | Dice: server rolls, 3D rollers (Deluxe, Classic), styles, sharing | [docs/spec/dice.md](docs/spec/dice.md) |
 | 6.6 | Maps: import, showing, reading, tokens, companions, fog, walls and sight, height, bridges, stairs, hit points, stat blocks, pins, lights, pings, movement, variants, full screen, Edit map, links, map events, who can do what | [docs/spec/maps.md](docs/spec/maps.md) |
-| 6.6 | Combat on maps: spell templates, initiative, attacks and area spells, spells that aren't attacks, the DM's own effects | [docs/spec/map-combat.md](docs/spec/map-combat.md) |
+| 6.6 | Combat on maps: spell templates, initiative, start and end of turn, attacks and area spells, spells that aren't attacks, the DM's own effects | [docs/spec/map-combat.md](docs/spec/map-combat.md) |
 | 6.6 | The world: places, maps inside maps, who sees what, where everyone is, travel and time, roads, encounters | [docs/spec/world.md](docs/spec/world.md) |
 | 6.6 | The map creator: tools, floors, walls, assets, stamps, AI draft, levels, saving, export, map art | [docs/spec/map-creator.md](docs/spec/map-creator.md) |
 | 6.6, 6.9 | The DM's creatures (Bestiary and People, Find online), items and merchants | [docs/spec/creatures-items.md](docs/spec/creatures-items.md) |
-| 6.7, 6.8, 6.10 | Handouts; rests and hit dice; campaign settings; the next session; the compendium | [docs/spec/table.md](docs/spec/table.md) |
+| 6.7, 6.8, 6.10 | Handouts; rests and hit dice; giving loot and XP; campaign settings; the next session; the compendium; the table chat | [docs/spec/table.md](docs/spec/table.md) |
 | 6.11 | The DM's wiki and its space (stages 0 to 11) | [docs/spec/wiki.md](docs/spec/wiki.md) |
 | 6.12 | Recording sessions from Discord | [docs/spec/recording.md](docs/spec/recording.md) |
 | 6.13 | Campaign modules: house rules as data, the engine, fields, tables, buttons, scripts, sheet numbers, badges on tokens, the catalogue, the module builder | [docs/spec/modules.md](docs/spec/modules.md) |

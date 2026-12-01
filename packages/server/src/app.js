@@ -17,6 +17,7 @@ import { RateLimitError } from './qa/agent.js';
 import { SheetConflictError } from './sheets/store.js';
 import { registerAccounts } from './routes/accounts.js';
 import { registerCompendium } from './routes/compendium.js';
+import { createChat } from './table/chat.js';
 import { registerCampaign } from './routes/campaign.js';
 import { registerCharacters } from './routes/characters.js';
 import { registerTable } from './routes/table.js';
@@ -24,12 +25,15 @@ import { registerMaps } from './routes/maps.js';
 import { registerMapTokens } from './routes/map-tokens.js';
 import { registerCombat } from './routes/combat.js';
 import { registerAttacks } from './routes/attacks.js';
+import { registerTurns } from './routes/turns.js';
 import { registerCreatures } from './routes/creatures.js';
 import { registerItems } from './routes/items.js';
 import { registerMerchants } from './routes/merchants.js';
 import { registerMapCreator } from './routes/map-creator.js';
 import { LABEL_FONT_FILES } from './maps/fonts.js';
 import { registerRests } from './routes/rests.js';
+import { registerGifts } from './routes/gifts.js';
+import { createGifts } from './sheets/gifts.js';
 import { registerLevelUp } from './routes/level-up.js';
 import { registerCompanions } from './routes/companions.js';
 import { registerItemActions } from './routes/item-actions.js';
@@ -284,7 +288,7 @@ export function exposureWarnings({ host, publicUrl }) {
 
 const trustProxySetting = (v) => (v === 'true' ? true : v === 'false' || v === 'off' || v === '' ? false : v);
 
-export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules = null, moduleBuilder = null, items, itemFinder, merchants, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm = null, random = (sides) => crypto.randomInt(1, sides + 1), logger = true }) {
+export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, chat = null, modules = null, moduleBuilder = null, items, itemFinder, merchants, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm = null, random = (sides) => crypto.randomInt(1, sides + 1), logger = true }) {
   const app = Fastify({
     logger,
     bodyLimit: SMALL_BODY,
@@ -397,7 +401,10 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
     !db.prepare('SELECT 1 FROM attendance WHERE session_id = ?').get(sessionId);
 
   // The routes, by part of the app (routes/). Each takes what it needs from r and adds what later ones use.
-  const r = { db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules, moduleBuilder, items, itemFinder, merchants, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm, random, upload, requireAdmin, access, openLiveStream, forViewer, attended, openSse, publicMessage, DATE };
+  if (!chat) chat = createChat({ db, archive, store });
+  const r = { chat, db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules, moduleBuilder, items, itemFinder, merchants, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm, random, upload, requireAdmin, access, openLiveStream, forViewer, attended, openSse, publicMessage, DATE };
+  // Giving items, coins and XP: made here (from the sheets) so the live stream (registerTable) can tell players.
+  r.gifts = createGifts({ db, sheets, items, editions });
   registerAccounts(app, r);
   registerCampaign(app, r);
   registerRecordings(app, r);
@@ -407,11 +414,13 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
   registerMapTokens(app, r);
   registerCombat(app, r);
   registerAttacks(app, r);
+  registerTurns(app, r);
   registerCreatures(app, r);
   registerItems(app, r);
   registerMerchants(app, r);
   registerMapCreator(app, r);
   registerRests(app, r);
+  registerGifts(app, r);
   registerModules(app, r);
   registerLevelUp(app, r);
   registerCompanions(app, r);

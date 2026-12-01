@@ -153,6 +153,8 @@ function spellAction(sp, calc, { id, slot, d20 = () => '' }) {
     ranged: /ranged spell attack/i.test(sp.description), finesse: false, magical: true, area,
     conditions: fx.conditions, lasting: fx.lasting, difficult: !!area && fx.difficult, targets_max: area ? null : fx.targets.max, self: !area && fx.targets.self,
     check: breakFree(sp.description), duration: sp.duration,
+    // On the turns of whoever it's on: the save again, ongoing damage (spell-effects.js spellTurns).
+    turns: fx.turns,
     half: kind === 'save' ? halvesOnSave(sp.description, { cantrip: sp.level === 0 }) : false,
     level: sp.level, slot, upcast: sp.level >= 1 && !!sp.higher_damage.trim(), prepared: sp.prepared, ability: calc.values.spell_ability ?? '', text: '',
     d20: d20(kind),

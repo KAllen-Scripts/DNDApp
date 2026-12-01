@@ -167,7 +167,7 @@ export function renderWalls() {
   // A secret door players haven't found shows the DM where it is, dashed.
   const cls = (w) => (w.door || !state.canEdit
     ? `door${w.open ? ' open' : ''}${w.locked ? ' locked' : ''}${w.secret && !w.revealed ? ' secret' : ''}`
-    : `wall${w.kind === 'low' ? ' low' : ''}${w.source === 'ai' ? ' ai' : ''}`);
+    : `wall${w.kind === 'low' ? ' low' : ''}${w.one_way ? ' one-way' : ''}${w.source === 'ai' ? ' ai' : ''}`);
   // Lights (the DM's): the dim reach, the bright reach and the source.
   if (state.canEdit && !hidden) {
     const k = pxPerUnit(map);
@@ -183,14 +183,31 @@ export function renderWalls() {
   const doors = list.filter((w) => w.door || !state.canEdit);
   for (const w of list) if (!doors.includes(w)) svg.append(line(w, 'wall-halo'));
   for (const w of list) if (!doors.includes(w)) svg.append(line(w, cls(w)));
+  // A one-way wall's arrow points to its blind side (from there it blocks sight; from the other side it doesn't).
+  for (const w of list) if (w.one_way && !doors.includes(w)) svg.append(oneWayArrow(map, w));
   // Doors on top, drawn as doors so nobody mistakes them for walls.
   for (const w of doors) svg.append(doorShape(map, w, cls(w)));
   const d = state.wallDraw;
-  const draft = ['door', 'low', 'stairs', 'ladder', 'road', 'river'].includes(state.wallMode) ? ` ${state.wallMode}` : '';
+  const draft = ['door', 'low', 'oneway', 'stairs', 'ladder', 'road', 'river'].includes(state.wallMode) ? ` ${state.wallMode}` : '';
   const path = (pts) => svgEl('polyline', { points: pts.map((p) => `${p.x},${p.y}`).join(' '), class: `wall-draft${draft}` });
   if (d && state.wallMode === 'circle') svg.append(path(circlePoints(d.a, Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y))));
   else if (d) svg.append(line({ x1: d.a.x, y1: d.a.y, x2: d.b.x, y2: d.b.y }, `wall-draft${draft}`));
   if (state.curveBend) svg.append(path(arcThrough(state.curveBend.a, state.curveBend.m, state.curveBend.b)));
+}
+
+/** The arrow on a one-way wall, from its middle into its blind side. */
+function oneWayArrow(map, w) {
+  const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) || 1;
+  const nx = -(w.y2 - w.y1) / len;
+  const ny = (w.x2 - w.x1) / len;
+  const s = squarePx(map) / 3;
+  const mx = (w.x1 + w.x2) / 2;
+  const my = (w.y1 + w.y2) / 2;
+  const tip = [mx + nx * s, my + ny * s];
+  const ux = (w.x2 - w.x1) / len;
+  const uy = (w.y2 - w.y1) / len;
+  const pts = [[mx + ux * s * 0.5, my + uy * s * 0.5], tip, [mx - ux * s * 0.5, my - uy * s * 0.5]];
+  return svgEl('polyline', { points: pts.map((p) => p.join(',')).join(' '), class: 'one-way-arrow' });
 }
 
 /**
@@ -253,7 +270,7 @@ export function renderTerrain() {
   defs.append(pattern);
   const pts = (list) => list.map((p) => p.join(',')).join(' ');
   // Difficult terrain is a marker: shown with the markers, or while a token is moved or something measured.
-  svg.replaceChildren(defs, ...(terrainShown() ? map.terrain ?? [] : []).map((a) => svgEl('polygon', { points: pts(a.points), class: `difficult${a.source === 'ai' ? ' ai' : ''}` })));
+  svg.replaceChildren(defs, ...(terrainShown() ? map.terrain ?? [] : []).map((a) => svgEl('polygon', { points: pts(a.points), class: `difficult${a.water ? ' water' : ''}${a.source === 'ai' ? ' ai' : ''}` })));
   // Raised areas, roofs and stairs: outlines and heights with the markers (always in Edit map); in play the map shows their shadows.
   if (markersOn()) {
     const font = Math.max(10, squarePx(map) * 0.4);
@@ -267,7 +284,7 @@ export function renderTerrain() {
       const ys = a.points.map((p) => p[1]);
       const label = svgEl('text', { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, class: 'raised-label', 'font-size': font, 'text-anchor': 'middle', 'dominant-baseline': 'middle' });
       // The AI's guess shows a question mark until the DM accepts or corrects it.
-      label.textContent = `${a.bridge ? 'bridge ' : ''}${a.height > 0 ? '↑' : a.height < 0 ? '↓' : ''}${Math.abs(a.height)} ft${guess ? '?' : ''}`;
+      label.textContent = `${a.bridge ? 'bridge ' : ''}${a.sheer ? 'sheer ' : ''}${a.height > 0 ? '↑' : a.height < 0 ? '↓' : ''}${Math.abs(a.height)} ft${guess ? '?' : ''}`;
       svg.append(label);
       // The picked one's corners to drag, and a dot halfway along each side to add a corner there.
       if (a.id === picked) {
@@ -292,7 +309,7 @@ export function renderTerrain() {
   }
   if (state.terrainDraw) {
     const r = fogRect(map, state.terrainDraw.a, state.terrainDraw.b);
-    svg.append(svgEl('polygon', { points: pts([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]]), class: state.wallMode === 'raised' ? 'raised' : state.wallMode === 'roof' ? 'roof' : 'difficult' }));
+    svg.append(svgEl('polygon', { points: pts([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]]), class: state.wallMode === 'raised' ? 'raised' : state.wallMode === 'roof' ? 'roof' : state.wallMode === 'water' ? 'difficult water' : 'difficult' }));
   }
 }
 
@@ -461,12 +478,15 @@ export function raisedControls(area) {
   });
   const bridge = h('input', { type: 'checkbox', id: 'map-raised-bridge', ...(area.bridge && { checked: '' }), onchange: (e) => raised({ set: { id: area.id, bridge: e.target.checked } }) });
   bridge.checked = !!area.bridge;
+  const sheer = h('input', { type: 'checkbox', id: 'map-raised-sheer', onchange: (e) => raised({ set: { id: area.id, sheer: e.target.checked } }) });
+  sheer.checked = !!area.sheer;
   const others = aiGuesses(state.current).filter((a) => a.id !== area.id);
   return [
     h('strong', {}, area.bridge ? 'Bridge' : area.height < 0 ? 'Sunken area' : 'Raised area'),
     h('span', { class: 'muted small' }, guess ? "The AI's guess: check it" : 'Drag its corners to change what it covers; drag a dot between two to add a corner'),
     h('label', { class: 'map-check small' }, height, ' ft'),
     h('label', { class: 'map-check small', title: 'Open space under it, like a bridge or a walkway: tokens can walk under it, and see under it' }, bridge, ' Bridge'),
+    h('label', { class: 'map-check small', title: "Sheer sides, like a castle wall-walk or a cliff: players can only go up or down by its stairs or a ladder (unless they can climb or fly)" }, sheer, ' Sheer'),
     h('span', { class: 'spacer' }),
     guess ? h('button', { class: 'primary', id: 'map-raised-ok', title: 'Keep it as it is (it stays through the next AI walls)', onclick: () => raised({ accept: area.id }).then(() => (others.length ? selectRaised(others[0].id, { center: true }) : renderSelection())) }, others.length ? 'Looks right, next' : 'Looks right') : null,
     others.length ? h('button', { class: 'ghost', id: 'map-raised-next', title: 'Go to the next height the AI guessed', onclick: () => selectRaised(others[0].id, { center: true }) }, `Next guess (${others.length})`) : null,
@@ -597,6 +617,7 @@ export function wallUp(e) {
       raised({ remove: map.raised.findLast((a) => pointInPolygon(at.x, at.y, a.points)).id });
     }
     else if (state.wallMode === 'door' && door) walls({ toggle: door.id });
+    else if (state.wallMode === 'oneway' && near?.one_way) walls({ flip: near.id });
     else if (state.wallMode === 'lock' && door) walls({ lock: door.id });
     return;
   }
@@ -604,5 +625,5 @@ export function wallUp(e) {
   if (Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) < 1 || (roadMode() && click)) return;
   if (roadMode()) return roads({ add: { kind: state.wallMode, x1: d.a.x, y1: d.a.y, x2: d.b.x, y2: d.b.y } });
   if (state.wallMode === 'stairs' || state.wallMode === 'ladder') return climbs({ add: { kind: state.wallMode, x1: d.a.x, y1: d.a.y, x2: d.b.x, y2: d.b.y } });
-  walls({ add: { x1: d.a.x, y1: d.a.y, x2: d.b.x, y2: d.b.y, door: state.wallMode === 'door', kind: state.wallMode === 'low' ? 'low' : 'wall' } });
+  walls({ add: { x1: d.a.x, y1: d.a.y, x2: d.b.x, y2: d.b.y, door: state.wallMode === 'door', kind: state.wallMode === 'low' ? 'low' : 'wall', ...(state.wallMode === 'oneway' && { one_way: true }) } });
 }

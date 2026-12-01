@@ -137,7 +137,7 @@ export function atlasLayers(map, pages, { as = null } = {}) {
   const people = [];
   for (const t of map.tokens) {
     const page = t.page && byId.get(t.page.id);
-    if (!page || kindFamily(page.kind) !== 'person' || (as != null && t.hidden)) continue;
+    if (!page || kindFamily(page.kind) !== 'person' || (as != null && (t.hidden || t.hidden_from?.includes(as)))) continue;
     people.push({ x: t.x, y: t.y, from: 'token', token_id: t.id, page: atlasPage(page) });
   }
   const placed = new Set(people.map((x) => x.page.id));
