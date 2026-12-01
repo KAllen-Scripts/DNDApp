@@ -13,7 +13,7 @@ import { CITATION_RE } from '/shared/citations.js';
 import { initLook } from './look.js';
 import { initDice, setDiceCampaign } from '../dice/dice.js';
 import { loadMaps, initMapActions, stopMaps, openMapAt } from '../map/map.js';
-import { placeCreature, placeMerchant } from '../map/dm-tools.js';
+import { enemiesOnMap, placeCreature, placeCreatures, placeMerchant } from '../map/dm-tools.js';
 import { loadTable, stopTable, handoutsOpened } from '../campaign/table.js';
 import { setRestsCampaign, initRests } from '../campaign/rests.js';
 import { setGiftsCampaign, initGifts } from '../campaign/gifts.js';
@@ -887,7 +887,7 @@ initMapActions();
 phoneSheet($('#map-main-bar'), $('#map-more')); // on a phone, ⋯ opens all the map's tools from the bottom
 initArchivistActions();
 initSessionActions();
-initCreatureActions({ place: placeCreature });
+initCreatureActions({ place: placeCreature, placeMany: placeCreatures, enemiesOnMap });
 initItemActions();
 initMerchantActions({ place: placeMerchant });
 // The DM's lists: Find and New stay in the row on a phone; the rest go in ⋯.

@@ -51,6 +51,14 @@ test('the DM gives coins, XP and items: to each, or split across the party; play
     assert.equal(sam.coins.gp * 100 + sam.coins.sp * 10 + sam.coins.cp - 10500 + lyra.coins.gp * 100 + lyra.coins.sp * 10 + lyra.coins.cp, 3100);
     assert.equal(xpOf(sam.xp) - 500 + xpOf(lyra.xp), 1001);
 
+    // An unidentified magic item arrives as its guise, and the reason names only the guise.
+    const ring = (await t.request('POST', `/campaigns/${cid}/items`, { body: { name: 'Ring of Protection', kind: 'magic', rarity: 'rare', attunement: true, unidentified: true } })).json();
+    res = await give({ to: [t.alex.id], items: [{ item: ring.id }] });
+    assert.equal(res.statusCode, 201, res.body);
+    const line = t.sheets.get(cid, t.alex.id).sheet.inventory.find((g) => g.item_id === ring.id);
+    assert.ok(line.unidentified && !/Protection/.test(line.name), line.name);
+    assert.doesNotMatch(t.archive.readSheetChanges(t.campaign.slug, t.alex.id).at(-1).reason, /Protection/);
+
     // Players can't; nothing to give; someone not in the campaign.
     assert.equal((await give({ to: [t.alex.id], coins: { gp: 1 } }, t.sam.token)).statusCode, 403);
     assert.equal((await give({ to: [t.alex.id] })).statusCode, 400);

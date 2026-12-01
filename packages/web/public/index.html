@@ -335,6 +335,7 @@
             <button id="sheet-review" class="ghost" title="Check the sheet is valid for its level, classes and race: the rules, then the AI with your books (and the web for what they don't cover)">Review sheet</button>
             <button id="sheet-upload" class="ghost">Upload a sheet</button>
             <input id="sheet-file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.json,.txt,application/pdf,image/*" hidden>
+            <button id="sheet-history" class="ghost" title="Earlier versions of this character, to look back or put one back">History</button>
             <button id="sheet-download" class="ghost">Download</button>
             <button id="sheet-print" class="ghost">Print</button>
             <button id="sheet-popout" class="ghost" title="Open your character sheet in its own window (to keep it open beside the map, or on another screen)">Pop out</button>
@@ -344,6 +345,7 @@
       <!-- The player's characters: who they play now, and the list to switch, make, rename or delete (sheet-characters.js). -->
       <div id="sheet-characters" class="sheet-characters" role="region" aria-label="Your characters" hidden></div>
       <div id="sheet-review-result" class="notice sheet-review" role="region" aria-label="Sheet review" hidden></div>
+      <div id="sheet-history-list" class="notice sheet-history" role="region" aria-label="Sheet history" hidden></div>
       <div id="sheet" class="sheet"></div>
     </section>
 
@@ -369,6 +371,7 @@
         <div id="bestiary-switch" class="bestiary-switch" role="tablist" aria-label="Bestiary or people"></div>
         <button id="creature-new" class="primary">New creature</button>
         <button id="creature-find" class="ghost" title="Have the AI find a creature on the web, official or not, with a picture">Find online</button>
+        <button id="creature-encounter" class="ghost" title="Build a fight: pick creatures and how many, see how hard it is for the party (by the DMG), and put them all on the map">Encounter</button>
         <input id="creatures-filter" type="search" placeholder="Find…" aria-label="Find a creature or person">
         <span id="creatures-status" class="muted small" role="status"></span>
       </div>

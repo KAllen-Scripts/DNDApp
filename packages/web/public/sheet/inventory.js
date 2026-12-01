@@ -232,6 +232,8 @@ function gearRow(g) {
       h('strong', { class: 'gear-title' }, g.name),
       h('span', { class: 'tag' }, g.armor?.type === 'shield' ? 'Shield' : GEAR_KINDS[g.kind] ?? 'Other'),
       g.rarity ? h('span', { class: 'tag rarity' }, cap(g.rarity)) : null,
+      g.unidentified ? h('span', { class: 'tag unidentified', title: 'You don\'t know what this is yet' }, 'Not identified') : null,
+      g.unidentified && g.item_id ? h('button', { type: 'button', class: 'ghost small', 'aria-label': `Identify ${g.name}`, title: 'When someone casts Identify on it, or you spend a short rest handling it: learn what it is', onclick: () => identify(g, 'spell') }, 'Identify') : null,
       labelled('Qty', qty, 'inline'),
       equip,
       g.weapon || g.armor ? tick('Proficient', g.proficient, (on) => { g.proficient = on; gearChanged(); }, 'Are you proficient with it? Ticked for you when your class is; change it if not.') : null,
@@ -240,6 +242,7 @@ function gearRow(g) {
           box.checked = false;
           return gearStatus(`You can be attuned to ${attuneLimit()} items at most. Stop being attuned to one first.`, true);
         }
+        if (on && g.unidentified && g.item_id) return identify(g, 'attune');
         g.attuned = on;
         gearChanged(g.id);
       }, 'Needs attunement: its magic only works while you are attuned (at most three items, more for an artificer).') : null,
@@ -289,6 +292,22 @@ async function drink(g) {
       gearStatus(`Drank ${g.name}: ${res.healed ? `regained ${res.healed} hit point${res.healed === 1 ? '' : 's'}` : 'no hit points regained'}.`);
     },
   });
+}
+
+/** Identify an unidentified item (Identify, a short rest, or attuning to it): the server fills in what it really is. */
+async function identify(g, how) {
+  if (how !== 'attune' && !confirm(`Identify ${g.name}? Do this when someone casts Identify on it, or after a short rest handling it.`)) return;
+  await flush();
+  let res;
+  try {
+    res = await state.guarded(() => api('POST', `${base()}/sheet/gear/identify`, { id: g.id, how }));
+  } catch (err) {
+    return gearStatus(err.message, true);
+  }
+  if (!res) return;
+  useSheet(res.sheet, res.version, res.number);
+  announce();
+  gearStatus(`${res.was} is ${res.name}!${how === 'attune' ? ' You are attuned to it.' : ''}`);
 }
 
 /**

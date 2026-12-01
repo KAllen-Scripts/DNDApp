@@ -36,3 +36,11 @@
 @keyframes creature-wait { 50% { opacity: 0.4; } }
 @media (prefers-reduced-motion: reduce) { .creature.pending .creature-face { animation: none; } }
 .creature-source a { color: inherit; }
+
+/* The encounter builder (encounter.js). */
+.encounter h3 { margin: 0.8rem 0 0.3rem; font-size: 1rem; }
+.encounter-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin: 0.2rem 0; }
+.encounter-name { font-weight: 600; }
+.encounter-add { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.5rem 0; }
+.encounter-result { margin-top: 0.6rem; padding: 0.5rem 0.7rem; border: 1px solid var(--border); border-radius: 6px; }
+.encounter-result[data-rating="deadly"], .encounter-result[data-rating="beyond high"] { border-color: var(--danger, #b33a3a); }

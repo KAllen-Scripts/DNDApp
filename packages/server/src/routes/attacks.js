@@ -8,7 +8,7 @@
  */
 import { z } from 'zod';
 import { ROLL_MODES, parseRoll, rollDice } from '@dndapp/shared/dice.js';
-import { PLAYER_KINDS, ownToken, tokensInTemplate } from '@dndapp/shared/map.js';
+import { PLAYER_KINDS, fallDamage, ownToken, tokensInTemplate } from '@dndapp/shared/map.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { spendForAttack } from '@dndapp/shared/attack-extras.js';
 import { activeForm, formHasHp, setFormHp } from '@dndapp/shared/wild-shape.js';
@@ -564,6 +564,37 @@ export function registerAttacks(app, r) {
       throw new BadRequestError(action.area ? `Place ${action.name}'s area on the map first.` : 'Pick who to attack.');
     }
     return perform({ a, map, dm, body, attacker, pre, action, targets, template, edition });
+  });
+
+  /**
+   * A token falls (the gaps list, 2026-11-30: "falls!" showed, but nothing happened): from its height above the
+   * ground under it to the ground, taking 1d6 bludgeoning for every full 10 feet (at most 20d6) and landing
+   * prone when it takes any (fallDamage). The DM, or whoever controls the token. The damage is rolled like the
+   * DM's own effect from "The ground" (a card in the Attack log, resistances, concentration, the sheet's hit
+   * points; a player's waits for the DM when the campaign says so). Returns { map, attack?, rolls, feet }.
+   */
+  app.post('/campaigns/:cid/maps/:mid/tokens/:tid/fall', async (request) => {
+    const a = access(request);
+    const { map, view } = viewableMap(request);
+    const dm = a.role === 'dm';
+    const seen = (dm ? map.tokens : view.tokens).find((t) => t.id === request.params.tid);
+    if (!seen) throw new NotFoundError('No such token');
+    if (!dm && !ownToken(seen, a.userId)) throw new AuthError('You can only make your own character or companions fall.', 403);
+    const token = map.tokens.find((t) => t.id === seen.id);
+    const feet = Math.round((token.elevation ?? 0) * 10) / 10;
+    if (feet <= 0) throw new BadRequestError(`${token.name} is on the ground already.`);
+    const { notation } = fallDamage(feet);
+    let out = { map: null, attack: null, rolls: [] };
+    if (notation) {
+      const custom = { name: `Fall (${feet} ft)`, from: 'The ground', kind: 'auto', bonus: 0, dc: 10, save: 'dex', damage: `${notation} bludgeoning`, half: false, conditions: ['prone'], magical: false, ranged: false, area: null, lasts: false, rounds: 0, concentration: false, difficult: false };
+      const body = { custom, mode: 'normal', use_slot: false, riders: [], rider_options: {}, two_hands: false };
+      out = perform({ a, map, dm, body, attacker: null, pre: { list: [], sheet: null }, action: customAction(custom), targets: [token], template: null, edition: await editions.of(a.cid) });
+    }
+    const after = maps.change(a.cid, map.id, (m) => {
+      const t = m.tokens.find((x) => x.id === token.id);
+      if (t) t.elevation = 0;
+    }, { by: a.userId, reason: `${token.name} fell ${feet} ft` });
+    return { ...out, map: maps.view(after, a), feet };
   });
 
   /**

@@ -8,6 +8,7 @@
 import { EventEmitter } from 'node:events';
 import { COINS, COIN_VALUES } from '@dndapp/shared/coins.js';
 import { addToInventory, normalizeGear } from '@dndapp/shared/gear.js';
+import { giveItem, guiseName } from '../items/store.js';
 import { classKey } from '@dndapp/shared/sheet.js';
 import { BadRequestError } from '../store.js';
 
@@ -80,7 +81,7 @@ export function createGifts({ db, sheets, items, editions }) {
         if (!l.item) return { thing: { name: l.name, text: l.text ?? '' }, qty: l.qty };
         const x = items.get(cid, l.item);
         if (x.finding) throw new BadRequestError(x.finding.status === 'pending' ? 'The AI is still looking for that item.' : "The AI didn't find that item.");
-        return { thing: x, qty: l.qty };
+        return { thing: x, qty: l.qty, shown: x.unidentified ? guiseName(x) : x.name };
       });
       if (!anyCoins(coins) && !(xp > 0) && !things.length) throw new BadRequestError('Give something: coins, XP or an item.');
       const n = chosen.length;
@@ -90,12 +91,12 @@ export function createGifts({ db, sheets, items, editions }) {
       const edition = await editions.of(cid);
       const given = [];
       chosen.forEach((p, i) => {
-        const share = { coins: purses[i], xp: xps[i], items: things.map((t, j) => ({ name: t.thing.name, qty: counts[j][i] })).filter((g) => g.qty > 0) };
+        const share = { coins: purses[i], xp: xps[i], items: things.map((t, j) => ({ name: t.shown ?? t.thing.name, qty: counts[j][i] })).filter((g) => g.qty > 0) };
         if (!anyCoins(share.coins) && !(share.xp > 0) && !share.items.length) return;
         const { sheet } = sheets.get(cid, p.id);
         let inventory = sheet.inventory;
         things.forEach((t, j) => {
-          if (counts[j][i] > 0) inventory = addToInventory(inventory, t.thing, counts[j][i], { classKey: keyOf(sheet), edition });
+          if (counts[j][i] > 0) inventory = (t.thing.id ? giveItem : addToInventory)(inventory, t.thing, counts[j][i], { classKey: keyOf(sheet), edition });
         });
         const text = giftText(share);
         const next = { ...sheet, coins: addCoins(sheet.coins, share.coins), inventory, ...(share.xp > 0 && { xp: String(xpOf(sheet.xp) + share.xp) }) };
@@ -143,7 +144,8 @@ export function createGifts({ db, sheets, items, editions }) {
       // What they get: the same lines (charges used, notes and all), not worn or attuned; joined to a line they already have.
       let got = theirs.inventory.map((g) => ({ ...g }));
       for (const { line, qty } of moved) {
-        const same = got.find((g) => (line.item_id && g.item_id === line.item_id) || g.name.toLowerCase() === line.name.toLowerCase());
+        // The DM's items join only the same item (and identified or not alike); others join a line of the same name.
+        const same = got.find((g) => (line.item_id ? g.item_id === line.item_id && !!g.unidentified === !!line.unidentified : !g.item_id && g.name.toLowerCase() === line.name.toLowerCase()));
         if (same) same.qty += qty;
         else got.push(normalizeGear({ ...line, id: undefined, qty, equipped: 0, attuned: false }));
       }

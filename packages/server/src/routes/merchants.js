@@ -7,13 +7,12 @@ import fs from 'node:fs';
 import { MAX_TOKENS, snapToken } from '@dndapp/shared/map.js';
 import { addCoins, payCoins, totalCp, formatPrice } from '@dndapp/shared/coins.js';
 import { gearValue, offerFor } from '@dndapp/shared/prices.js';
-import { addToInventory } from '@dndapp/shared/gear.js';
 import { classKey } from '@dndapp/shared/sheet.js';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { MAX_MERCHANT_NOTES, MAX_SALES, MAX_STOCK, newStockId, restocked } from '../items/merchants.js';
-import { itemForPlayers } from '../items/store.js';
+import { giveItem, itemForPlayers } from '../items/store.js';
 import { MAX_PICTURE_BYTES } from '../images.js';
 import { newTokenId } from '../maps/store.js';
 
@@ -285,23 +284,24 @@ export function registerMerchants(app, r) {
     if (!m.open) throw new BadRequestError(`${m.name} isn't selling right now.`);
     const line = lineOf(m, lid);
     const x = items.get(a.cid, line.item, { removed: true });
-    if (line.qty != null && line.qty < qty) throw new BadRequestError(line.qty ? `${m.name} only has ${line.qty} left.` : `${m.name} has sold out of ${x.name}.`);
+    if (line.qty != null && line.qty < qty) throw new BadRequestError(line.qty ? `${m.name} only has ${line.qty} left.` : `${m.name} has sold out of ${x.unidentified ? itemForPlayers(x).name : x.name}.`);
     const cost = line.price * qty;
     const current = sheets.get(a.cid, a.userId);
     const purse = payCoins(current.sheet.coins, cost);
     if (!purse) throw new BadRequestError(`You can't afford that: it costs ${formatPrice(cost)} and you have ${formatPrice(totalCp(current.sheet.coins))}.`);
     // Both changes happen together (no waiting in between), so two buyers can't take the last one.
     const who = db.prepare('SELECT u.name, m.character_name FROM users u LEFT JOIN memberships m ON m.user_id = u.id AND m.campaign_id = ? WHERE u.id = ?').get(a.cid, a.userId);
-    const saved = sheets.save(a.cid, a.userId, { ...current.sheet, coins: purse, inventory: addToInventory(current.sheet.inventory, x, qty, { classKey: classKey(current.sheet.classes.find((c) => c.name.trim())?.name), edition }) }, {
-      by: a.userId, reason: `bought ${qty > 1 ? `${qty} × ` : ''}${x.name} from ${m.name} for ${formatPrice(cost)}`,
+    const saved = sheets.save(a.cid, a.userId, { ...current.sheet, coins: purse, inventory: giveItem(current.sheet.inventory, x, qty, { classKey: classKey(current.sheet.classes.find((c) => c.name.trim())?.name), edition }) }, {
+      by: a.userId, reason: `bought ${qty > 1 ? `${qty} × ` : ''}${x.name}${x.unidentified ? ' (unidentified)' : ''} from ${m.name} for ${formatPrice(cost)}`,
     });
     const sale = { at: new Date().toISOString(), user_id: a.userId, who: current.sheet.name || who?.character_name || who?.name || '', item: x.id, name: x.name, qty, paid: cost };
+    const shown = x.unidentified ? itemForPlayers(x).name : x.name;
     const after = change(a.cid, m.id, (next) => ({
       ...next,
       stock: next.stock.map((l) => (l.id === line.id && l.qty != null ? { ...l, qty: l.qty - qty } : l)),
       sales: [...next.sales, sale].slice(-MAX_SALES),
     }));
-    return { shop: shopView(a.cid, after, a), sheet_version: saved.version, bought: { name: x.name, qty, paid: cost } };
+    return { shop: shopView(a.cid, after, a), sheet_version: saved.version, bought: { name: shown, qty, paid: cost } };
   });
 
   /**
