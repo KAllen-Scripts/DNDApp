@@ -24,6 +24,7 @@ export const GUIDE = [
       { name: 'Logging in', what: 'The admin makes your account and tells you your name and password. A login lasts 30 days from when you last used it.', example: 'Log in as "Mags", then choose a new password if asked.' },
       { name: 'Campaigns', what: 'Each campaign is separate: its own records, notes, maps and chats. In more than one? Pick after logging in.', example: '⚙ → Switch campaign to go from "Saltreach" to your other game.' },
       { name: 'The top bar', what: 'Your tabs, then Pop out, Dice and the ⚙ menu (settings, Look, password, log out, this guide).', example: '⚙ → About the app opens this page.' },
+      { name: 'Next session', what: 'The DM sets when and where the group plays next; it shows in everyone\'s top bar. Say Coming, Maybe or Can\'t make it, and see who else is.', example: '📅 Next: Fri 5 Dec, 19:00 → Coming.' },
       { name: 'Pop out', what: 'Opens the tab you are on in its own window, to keep beside another or on a second screen.', example: 'Pop out the Sheet and keep it next to the Map.' },
       { name: 'On a phone', what: 'The page fills the screen. ☰ (top right) opens the pages and settings; ⋯ on a toolbar opens the tools that didn\'t fit.', example: 'On the map, Fit, Measure, Ping and Draw float along the bottom.' },
       { name: 'Change password', what: 'In the ⚙ menu. Your other devices are logged out after.' },
@@ -75,6 +76,7 @@ export const GUIDE = [
       { name: 'Rituals', what: 'A ritual spell\'s slot list has "Ritual (no slot, +10 min)". Out of slots, casting offers it as a ritual.', example: 'Detect Magic as a ritual keeps your last 1st-level slot.' },
       { name: 'Spell scrolls', what: 'A scroll in your Inventory has Read: it casts the spell with the scroll\'s DC and is used up. Too high a level? A check comes first.', example: 'Spell Scroll (Fireball): DC 15 Dex save, 8d6 fire.' },
       { name: 'Costly components', what: 'Casting a spell that needs a priced component checks your Inventory, asks if it\'s missing, and uses it up if the spell consumes it.', example: 'Revivify takes the Diamond (300 gp) line away.' },
+      { name: 'Tools & languages', what: 'Tools you know roll a check (ability + proficiency, double with Expertise); languages as chips. Names in your notes are offered to add.', example: "Thieves' tools: +7 with expertise, click to roll." },
       { name: 'Upload a sheet', what: 'A PDF, a photo or a text file. The AI copies it in, keeping numbers that differ from the rules.', example: 'Upload a photo of your paper sheet from last campaign.' },
       { name: 'Review sheet', what: 'Has the AI check the sheet against the books and say what looks off.' },
       { name: 'Several characters', what: 'Characters lists yours: New character, Make active, Rename, Delete. The active one is your token and the one the DM sees.' },
@@ -234,6 +236,7 @@ export const GUIDE = [
       { name: 'Other pictures', what: 'Swap the same map\'s picture.', example: 'The village by night, or after the fire.' },
       { name: 'Links', what: 'Stairs or a trapdoor that take a token to another map.' },
       { name: '.dd2vtt', what: 'Download any gridded map for Foundry or Dungeondraft, and bring one back in with its heights kept.' },
+      { name: 'Undo', what: 'Takes back your last change to the map: walls, fog, lights, heights, roofs, places, a token added or removed. Ctrl+Z too.', example: 'Deleted the wrong goblin? Undo puts it back where it stood.' },
     ],
   },
   {
@@ -324,6 +327,7 @@ export const GUIDE = [
     spec: [],
     items: [
       { name: 'Sessions tab', what: 'Upload a transcript with its session number and date played, then link each speaker to an account.', example: 'Session 3, played 14 Nov: "Theo" → test-theo.' },
+      { name: 'Who\'s who and spellings', what: 'At the bottom of the Sessions tab: change which account each transcript name is, and how names are spelled.', example: '"Vex Moor" and "Vexmore" are Vexmoor.' },
       { name: 'Who was there', what: 'Speaker links tell the archivist who knows what. Players only learn what they were there for.' },
       { name: 'Progress', what: 'Each upload shows its status while it runs, with Retry if it fails.' },
       { name: 'Archivist tab', what: 'The archivist\'s questions when sources disagree. Answer, or Dismiss.', example: '"Is it Brother Hal or Brother Hale?"' },

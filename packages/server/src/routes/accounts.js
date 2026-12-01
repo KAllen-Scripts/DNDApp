@@ -6,7 +6,7 @@ import { MAX_CUSTOM_BACKGROUNDS } from '@dndapp/shared/backgrounds.js';
 import { z } from 'zod';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { AI_EFFORTS, aiSettingsProblem } from '../llm/settings.js';
-import { ATTACK_DAMAGE, EDITIONS, LEVEL_UP_WHO, TRAVEL_PARTS, TRAVEL_TIME, WEIGHT_RULES } from '@dndapp/shared/settings.js';
+import { ATTACK_DAMAGE, EDITIONS, LEVEL_UP_WHO, NEXT_SESSION_REPLIES, TRAVEL_PARTS, TRAVEL_TIME, WEIGHT_RULES } from '@dndapp/shared/settings.js';
 
 export function registerAccounts(app, r) {
   const { access, auth, config, db, requireAdmin, search, store } = r;
@@ -85,12 +85,42 @@ export function registerAccounts(app, r) {
       calendar: z.record(z.string(), z.unknown()).nullable().optional(),
       // The wiki space's settings: the Timeline's lanes (page ids).
       wiki: z.object({ lanes: z.array(z.string().regex(/^[a-f0-9]{10}$/)).max(12) }).partial().strict().optional(),
+      // When the group plays next (null: not set). A new time clears the players' replies.
+      next_session: z.object({ at: z.string().datetime({ offset: true }), where: z.string().max(200).optional(), note: z.string().max(500).optional() }).strict().nullable().optional(),
     }).strict().parse(request.body ?? {});
+    if (body.next_session) {
+      const before = store.getSettings(a.cid).next_session;
+      const same = before && Date.parse(before.at) === Date.parse(body.next_session.at);
+      body.next_session = { ...body.next_session, replies: same ? before.replies : {} };
+    }
     if (body.attacks) body.attacks = { ...store.getSettings(a.cid).attacks, ...body.attacks };
     // Travel switches change one at a time.
     if (body.travel) body.travel = { ...store.getSettings(a.cid).travel, ...body.travel };
     if (body.wiki) body.wiki = { ...store.getSettings(a.cid).wiki, ...body.wiki };
     return store.setSettings(a.cid, body);
+  });
+
+  /** The next session and the players who can answer (names only), for anyone in the campaign. */
+  app.get('/campaigns/:cid/next-session', async (request) => {
+    const a = access(request);
+    const players = db.prepare(`SELECT u.id, u.name, m.character_name FROM memberships m JOIN users u ON u.id = m.user_id
+      WHERE m.campaign_id = ? AND m.role = 'player' AND u.revoked_at IS NULL ORDER BY u.name COLLATE NOCASE`).all(a.cid);
+    return { next_session: store.getSettings(a.cid).next_session, players };
+  });
+
+  /**
+   * A player says whether they're coming to the next session: { reply: 'yes' | 'maybe' | 'no' | null }.
+   * Only their own answer; everyone in the campaign hears the settings live.
+   */
+  app.put('/campaigns/:cid/next-session/reply', async (request) => {
+    const a = access(request);
+    const { reply } = z.object({ reply: z.enum(Object.keys(NEXT_SESSION_REPLIES)).nullable() }).strict().parse(request.body ?? {});
+    const next = store.getSettings(a.cid).next_session;
+    if (!next) throw new BadRequestError('The DM hasn\'t set a next session yet.');
+    const replies = { ...next.replies };
+    if (reply) replies[a.userId] = reply;
+    else delete replies[a.userId];
+    return store.setSettings(a.cid, { next_session: { ...next, replies } });
   });
 
   // ---------- admin (accounts, campaigns, who's in which campaign) ----------
