@@ -367,3 +367,30 @@ test('a bow shows its arrows and the target\'s cover in the picker and spends on
     assert.equal(t.maps.get(t.campaign.id, map.id).tokens.find((x) => x.id === orc.id).hp.current, 16);
   });
 });
+
+test('grapple from the attack picker: the server rolls the contest and the card says who won', async () => {
+  const dice = scripted();
+  await withPage({
+    setup: { llm: mapLLM(), random: dice.random },
+    before: async (t) => {
+      const map = await importMap(t, { patch: SHOWN });
+      await sheet(t, t.sam, { classes: [{ name: 'Fighter', subclass: '', level: 1 }], abilities: { str: 16, dex: 10, con: 12, int: 10, wis: 10, cha: 10 }, skills: { athletics: 'proficient' } });
+      await addToken(t, map, { kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+      const goblin = await addToken(t, map, { kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5, stats: { text: GOBLIN } });
+      return { map, goblin };
+    },
+    page: (t) => ({ as: t.sam, storage: NO_3D }),
+  }, async (page, t, { map, goblin }) => {
+    await openMapTab(page);
+    tap(page, 'Goblin', 87, 52);
+    await page.settle();
+    page.click(page.$('#map-selection [data-attack="at"]'));
+    await page.waitFor(() => page.$('#map-dialog [data-manoeuvre="grapple"]'), { what: 'Grapple in the picker' });
+    dice.next(12, 10);
+    page.click(page.$('#map-dialog [data-manoeuvre="grapple"]'));
+    await page.waitFor(() => page.$('#map-attack-cards .attack-card'), { what: 'the card' });
+    assert.match(page.text('#map-attack-cards'), /Thorin · Grapple · Athletics 17/);
+    assert.match(page.text('#map-attack-cards'), /Goblin: Acrobatics 12 vs 17: loses, grappled/);
+    assert.ok(t.maps.get(t.campaign.id, map.id).tokens.find((x) => x.id === goblin.id).conditions.includes('grappled'));
+  });
+});

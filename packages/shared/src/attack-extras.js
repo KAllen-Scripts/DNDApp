@@ -207,6 +207,50 @@ export const CHOICES = [
   // Hunter ranger, 3rd level.
   { id: 'colossus_slayer', group: 'prey', name: 'Colossus Slayer', text: 'Once a turn, a weapon hit on a creature below its hit point maximum deals 1d8 more.' },
   { id: 'horde_breaker', group: 'prey', name: 'Horde Breaker', text: 'Once a turn, one more attack with the same weapon against another creature within 5 feet of the first.' },
+  { id: 'giant_killer', group: 'prey', name: 'Giant Killer', text: '2014: a reaction when a Large or larger creature within 5 feet hits or misses you: attack it straight after.', ed: '2014' },
+  // Hunter ranger, 7th level: Defensive Tactics (2024: Escape the Horde or Multiattack Defense, changed on a rest).
+  { id: 'escape_the_horde', group: 'tactics', name: 'Escape the Horde', text: 'Opportunity attacks against you have disadvantage.' },
+  { id: 'multiattack_defense', group: 'tactics', name: 'Multiattack Defense', text: 'After a creature hits you, +4 AC against its other attacks this turn.' },
+  { id: 'steel_will', group: 'tactics', name: 'Steel Will', text: 'Advantage on saves against being frightened.', ed: '2014' },
+  // Hunter ranger, 11th level (2014): Multiattack.
+  { id: 'volley', group: 'multiattack', name: 'Volley', text: 'An action: a ranged attack against every creature within 10 feet of a point you can see in range (one ammunition each).' },
+  { id: 'whirlwind_attack', group: 'multiattack', name: 'Whirlwind Attack', text: 'An action: a melee attack against every creature within your reach.' },
+  // Hunter ranger, 15th level (2014): Superior Hunter's Defense.
+  { id: 'hunter_evasion', group: 'hunter_defense', name: 'Evasion', text: 'A Dexterity save for half damage: none on a success, half on a failure.' },
+  { id: 'stand_against_the_tide', group: 'hunter_defense', name: 'Stand Against the Tide', text: 'A reaction when a creature misses you in melee: it attacks another creature of your choice instead.' },
+  { id: 'hunter_uncanny_dodge', group: 'hunter_defense', name: 'Uncanny Dodge', text: 'A reaction: halve the damage of an attack that hits you from an attacker you can see.' },
+  // Warlock, 3rd level (2014): Pact Boon (2024: invocations).
+  { id: 'pact_of_the_chain', group: 'pact', name: 'Pact of the Chain', text: 'Find Familiar as a ritual, with an imp, pseudodragon, quasit or sprite as well; it can attack with its reaction when you give up one of your attacks.' },
+  { id: 'pact_of_the_blade', group: 'pact', name: 'Pact of the Blade', text: 'An action: make a pact weapon in your hand (any melee weapon, and you\'re proficient), or bind a magic weapon to it.' },
+  { id: 'pact_of_the_tome', group: 'pact', name: 'Pact of the Tome', text: 'A Book of Shadows: three cantrips from any class\'s list, cast as warlock cantrips.' },
+  { id: 'pact_of_the_talisman', group: 'pact', name: 'Pact of the Talisman', text: "Tasha's: an amulet; its wearer adds a d4 to a failed ability check (proficiency bonus times a long rest)." },
+  // Totem Warrior barbarian (2014): Totem Spirit at 3rd, Aspect of the Beast at 6th, Totemic Attunement at 14th.
+  { id: 'totem_bear', group: 'totem', name: 'Bear', text: 'While raging, resistance to all damage but psychic.' },
+  { id: 'totem_eagle', group: 'totem', name: 'Eagle', text: 'While raging without heavy armour, opportunity attacks against you have disadvantage, and you can Dash as a bonus action.' },
+  { id: 'totem_wolf', group: 'totem', name: 'Wolf', text: 'While raging, friends have advantage on melee attacks against enemies of yours within 5 feet of you.' },
+  { id: 'aspect_bear', group: 'aspect', name: 'Bear', text: 'Carrying capacity doubled; advantage on Strength checks to push, pull, lift or break things.' },
+  { id: 'aspect_eagle', group: 'aspect', name: 'Eagle', text: 'See up to a mile clearly; dim light doesn\'t give disadvantage on Perception.' },
+  { id: 'aspect_wolf', group: 'aspect', name: 'Wolf', text: 'Track at a fast pace, and move stealthily at a normal pace.' },
+  { id: 'attune_bear', group: 'attunement', name: 'Bear', text: 'While raging, enemies within 5 feet that can see or hear you have disadvantage on attacks against others.' },
+  { id: 'attune_eagle', group: 'attunement', name: 'Eagle', text: 'While raging, fly at your walking speed (you fall at the end of your turn if nothing holds you up).' },
+  { id: 'attune_wolf', group: 'attunement', name: 'Wolf', text: 'While raging, a bonus action after a melee hit knocks a Large or smaller creature prone.' },
+  // Artificer (Tasha's), 2nd level: infusions known.
+  { id: 'inf_armor_of_magical_strength', group: 'infusion', name: 'Armor of Magical Strength', text: 'Armour: 6 charges; spend one for a check or save with your Intelligence modifier added, or to avoid being knocked prone.' },
+  { id: 'inf_boots_of_the_winding_path', group: 'infusion', name: 'Boots of the Winding Path', text: '6th level. Boots: a bonus action, teleport up to 15 feet to a space you were in this turn.' },
+  { id: 'inf_enhanced_arcane_focus', group: 'infusion', name: 'Enhanced Arcane Focus', text: 'A focus: +1 to spell attacks (+2 from 10th level), and they ignore half cover.' },
+  { id: 'inf_enhanced_defense', group: 'infusion', name: 'Enhanced Defense', text: 'Armour or a shield: +1 AC (+2 from 10th level).' },
+  { id: 'inf_enhanced_weapon', group: 'infusion', name: 'Enhanced Weapon', text: 'A weapon: +1 to attack and damage (+2 from 10th level).' },
+  { id: 'inf_helm_of_awareness', group: 'infusion', name: 'Helm of Awareness', text: '10th level. A helmet: advantage on initiative; you can\'t be surprised.' },
+  { id: 'inf_homunculus_servant', group: 'infusion', name: 'Homunculus Servant', text: 'A gem: a homunculus companion that acts on your turn (add it under Companions).' },
+  { id: 'inf_mind_sharpener', group: 'infusion', name: 'Mind Sharpener', text: 'Armour or robes: 4 charges; a reaction to spend one and pass a failed concentration save.' },
+  { id: 'inf_radiant_weapon', group: 'infusion', name: 'Radiant Weapon', text: '6th level. A weapon: +1, sheds light, 4 charges to blind an attacker as a reaction.' },
+  { id: 'inf_repeating_shot', group: 'infusion', name: 'Repeating Shot', text: 'An ammunition weapon: +1, makes its own ammunition, ignores loading.' },
+  { id: 'inf_replicate_magic_item', group: 'infusion', name: 'Replicate Magic Item', text: 'Copy a common or uncommon magic item from the artificer\'s table (pick it each time you learn this; it can be learned more than once).' },
+  { id: 'inf_repulsion_shield', group: 'infusion', name: 'Repulsion Shield', text: '6th level. A shield: +1 AC, 4 charges to push an attacker 15 feet away as a reaction.' },
+  { id: 'inf_resistant_armor', group: 'infusion', name: 'Resistant Armor', text: '6th level. Armour: resistance to one damage type of your choice.' },
+  { id: 'inf_returning_weapon', group: 'infusion', name: 'Returning Weapon', text: 'A thrown weapon: +1, and it flies back to your hand.' },
+  { id: 'inf_spell_refueling_ring', group: 'infusion', name: 'Spell-Refueling Ring', text: '6th level. A ring: an action to get back a spell slot of 3rd level or lower, once a dawn.' },
+  { id: 'inf_arcane_propulsion_armor', group: 'infusion', name: 'Arcane Propulsion Armor', text: '14th level. Armour: +5 ft speed, gauntlets that strike for 1d8 force and fly back.' },
 ];
 export const CHOICE_BY_ID = Object.fromEntries(CHOICES.map((c) => [c.id, c]));
 export const CHOICE_GROUPS = {
@@ -217,6 +261,14 @@ export const CHOICE_GROUPS = {
   blessed: 'Blessed Strikes',
   fury: 'Elemental Fury',
   prey: "Hunter's Prey",
+  tactics: 'Defensive Tactics',
+  multiattack: 'Multiattack',
+  hunter_defense: "Superior Hunter's Defense",
+  pact: 'Pact Boon',
+  totem: 'Totem Spirit',
+  aspect: 'Aspect of the Beast',
+  attunement: 'Totemic Attunement',
+  infusion: 'Infusions known',
 };
 
 /** Things going on right now that change attacks or the sheet: raging, Bladesong (AC and speed), a creature marked with Hunter's Mark, one hexed. */
@@ -261,6 +313,17 @@ export function choiceGroups(sheet, edition = '2014') {
   if (k.ed === '2024' && L.cleric >= 7) out.push({ group: 'blessed', count: 1 });
   if (k.ed === '2024' && L.druid >= 7) out.push({ group: 'fury', count: 1 });
   if (k.sub.ranger === 'hunter' && L.ranger >= 3) out.push({ group: 'prey', count: 1 });
+  if (k.sub.ranger === 'hunter' && L.ranger >= 7) out.push({ group: 'tactics', count: 1 });
+  if (k.ed === '2014' && k.sub.ranger === 'hunter' && L.ranger >= 11) out.push({ group: 'multiattack', count: 1 });
+  if (k.ed === '2014' && k.sub.ranger === 'hunter' && L.ranger >= 15) out.push({ group: 'hunter_defense', count: 1 });
+  if (k.ed === '2014' && L.warlock >= 3) out.push({ group: 'pact', count: 1 });
+  if (k.ed === '2014' && k.sub.barbarian === 'totem_warrior') {
+    if (L.barbarian >= 3) out.push({ group: 'totem', count: 1 });
+    if (L.barbarian >= 6) out.push({ group: 'aspect', count: 1 });
+    if (L.barbarian >= 14) out.push({ group: 'attunement', count: 1 });
+  }
+  // Artificer infusions known (Tasha's): 4 at 2nd, 6 at 6th, 8 at 10th, 10 at 14th, 12 at 18th.
+  if (L.artificer >= 2) out.push({ group: 'infusion', count: L.artificer >= 18 ? 12 : L.artificer >= 14 ? 10 : L.artificer >= 10 ? 8 : L.artificer >= 6 ? 6 : 4 });
   return out.map((g) => ({ ...g, name: CHOICE_GROUPS[g.group], options: CHOICES.filter((c) => c.group === g.group && (!c.ed || c.ed === k.ed)) }));
 }
 
