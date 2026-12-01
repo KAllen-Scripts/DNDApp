@@ -44,7 +44,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 5. **Not built yet, if wanted** (by feature; designs in docs/spec/):
    - *Recording:* transcribing during the session; playing a line's audio.
    - *Sheet:* multiclass proficiencies; Battle Master manoeuvre choices, Metamagic and Invocation choices, rows that refill on initiative; feats outside `shared/src/feats.js` (War Caster, Sentinel… are the player's to apply); Luck and Elven Accuracy on Wild Shape forms' attacks; the AI sheet review checks 2014 numbers (its prompt: bump `PIPELINE_VERSION`); re-checking the 2024 PHB subclass rows against the PDF; subclasses and other books' races in the creation help; backgrounds from books not in the folder; Wild Shape's hours and the 2024 form swap; companions ending when their time runs out, Wild Companion spending the use, drag from sheet to map; homebrew weapon names in attacks; pictures for players' own inventory lines and looked-up items; magic item effects beyond the listed ones; Q&A reading the asker's own sheet; the DM seeing or switching a player's other characters.
-   - *Map combat:* Multiattack in one go, Magic Missile darts and Scorching Ray beams, cover, once-a-turn limits on extra damage, attacks in the roll log and in the archivist's map events (bump `PIPELINE_VERSION`); Bless's d4 and Shield's AC by themselves, auras following the caster, rolling on entering an area, durations outside a fight; saved custom effects, counting an NPC's slots and uses a day. New on-hit damage goes in `shared/src/attack-riders.js`; feats and features in `feats.js` / `subclass-traits.js`, numbers in `weaponExtras` (attack-extras.js) or `computeSheet`.
+   - *Map combat:* Multiattack in one go, Magic Missile darts and Scorching Ray beams on the map (the sheet has them), cover, once-a-turn limits on extra damage, attacks in the roll log and in the archivist's map events (bump `PIPELINE_VERSION`); Bless's d4 and Shield's AC by themselves, auras following the caster, rolling on entering an area, durations outside a fight; saved custom effects, counting an NPC's slots and uses a day. New on-hit damage goes in `shared/src/attack-riders.js`; feats and features in `feats.js` / `subclass-traits.js`, numbers in `weaponExtras` (attack-extras.js) or `computeSheet`.
    - *Maps:* raised edges blocking moves except at stairs, cover hints, a Height box on creatures, the measure tool counting height, "last seen" markers, hiding from some players, one-way walls, heights in the explored-places memory; bridges in the creator and too-tall creatures under bridges; one editor for imported pictures too (the creator only edits maps it made); snapping AI walls to dark lines (option 4 in `docs/notes/ai-walls-options.md`); party-shared sight; dim light looking different.
    - *Map creator and art:* sails on generated ships; a premade creature and asset library; asset packs from a folder on the host (part 2 of `docs/notes/picture-assets-research.md`), per-asset heights, a hex grid; ~300 props still drawn in code, trees, the grandfather clock (art picks in `scripts/art/picks.js`, rebuild with `node scripts/art/build.js <downloads> <renders>`, downloads in `D:\Code\map-assets`). Known limit: a small map grown to 60 squares keeps its px a square (8400 px pictures).
    - *The world:* weather, getting lost, a mount's gallop, wagons' cargo, food and water, layers, AI help.
@@ -187,9 +187,19 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 - Still open: followers trailing a dragged leader, a companion's checks, nothing tried with the real AI.
 - Tests: server test/modules.test.js (fights, watched moments, items and coins).
 
+### 2026-12-01: Sheet gaps 6: darts, rays and beams
+- `spellShots` / `timesRoll` (shared/rolls.js); the sheet's spell buttons roll every Magic Missile dart, and each Scorching Ray ray / Eldritch Blast beam in turn for one slot (`sheet/spells.js`). Map attacks not changed. Tests: shared rolls, web sheet-spells.
+
+### 2026-12-01: One-way walls and tokens hidden from some players
+- Gaps list, Maps (DM tools) 5 (part): Edit map's **One-way** wall blocks sight only from its arrow side (`one_way`, `oneWayBlocks` in map-sight.js, `flip`); a token's `hidden_from` hides it from only the players ticked in its dialog. Tests: shared one-way-walls.test.js, server walls.test.js and maps.test.js, web map-hidden-from.test.js.
+
+### 2026-12-01: Surprise at the start of a fight (map combat gaps)
+- **With surprise…** in the turn order (and a ! per row in round 1): 2014 passes over a surprised creature's first turn, 2024 rolls its initiative with disadvantage (`nextTurnPastSurprise`/`surpriseOver` in shared map.js, `rollEntry` in maps/fight.js, routes/combat.js, table.js for a player's roll). Tests: server and web combat.test.js.
+
 ### 2026-12-01: The players' compendium
 - From the gaps list (Table and DM): ⚙ → **Compendium** for everyone: the SRD 5.1's spells, monsters, magic items, equipment, conditions and rules, searched on the server, dice as inline rolls (`server/src/compendium/`, `routes/compendium.js`, `campaign/compendium.js`, `scripts/compendium/build.js`; docs/spec/table.md).
 - Tests: server test/compendium.test.js, web test/compendium.test.js.
+
 ### 2026-12-01: Sheet gaps 5: restore an earlier sheet version
 - ⋯ More → History (`sheet/history.js`), `GET /sheet/history`, `POST /sheet/restore` (`sheets.history`, `sheets.atVersion`). Tests: web sheet-history.
 

@@ -8,6 +8,7 @@
 .map-walls .wall-draft.road { stroke: #e0a050; }
 .map-walls .wall-draft.river { stroke: #6cc0ff; }
 .token.hidden-token { opacity: 0.5; border-style: dashed; }
+.token.hidden-some { border-style: dashed; }
 .token.down :is(.token-initials, .token-picture) { opacity: 0.45; }
 .token.down.has-picture .token-picture { filter: grayscale(1); }
 .token.down::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.4em; color: rgb(255 255 255 / 0.85); pointer-events: none; }

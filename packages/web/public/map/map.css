@@ -260,6 +260,8 @@ button.busy:disabled { opacity: 1; }
 .map-walls polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .map-walls .wall-draft.door { stroke: #ffb74d; }
 .map-walls .wall-draft.low { stroke: #81c784; }
+.map-walls .wall.one-way, .map-walls .wall-draft.oneway { stroke: #ba68c8; }
+.map-walls .one-way-arrow { fill: none; stroke: #ba68c8; stroke-width: 3; stroke-linejoin: round; }
 .map-walls .wall-draft.stairs, .map-walls .wall-draft.ladder { stroke: #c000ff; }
 /* Private pins: a teardrop marker that stays the same size on screen at any zoom. */
 .map-pins { position: absolute; inset: 0; pointer-events: none; }
