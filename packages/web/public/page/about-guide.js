@@ -187,7 +187,7 @@ export const GUIDE = [
     intro: 'Initiative, attacks, hit points and conditions, all on the map.',
     spec: ['map-combat.md'],
     items: [
-      { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is.' },
+      { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is; monsters at 0 HP are skipped.' },
       { name: 'Group, delay and ready', what: 'Group identical creatures shares one roll. On your turn, Delay waits (Act to jump back in) and Ready… notes your trigger.', example: 'Delay until the goblins move, then press Act.' },
       { name: 'Start and end of turn', what: 'Saves again, ongoing damage and "until your next turn" effects happen on the right turn. + Effect puts one on.', example: 'Held Thorin saves at the end of his turn; Dodge ends as his next turn starts.' },
       { name: 'Grapple and shove', what: 'In the attack picker: Grapple, Shove to knock prone or push 5 ft. The server rolls the contest (2014) or save (2024).', example: 'Thorin grapples the goblin: Athletics 17 beats its Acrobatics 12.' },
@@ -197,7 +197,6 @@ export const GUIDE = [
       { name: 'Cover', what: 'Walls and creatures in the way give half (+2 AC) or three-quarters (+5) cover, and Dex saves too. Change it in the attack picker.', example: 'Goblin behind a crate: half cover (an obstacle), 15 misses AC 17.' },
       { name: 'Darts and beams', what: 'Magic Missile\'s darts, Scorching Ray\'s rays and Eldritch Blast\'s beams: tap who each one goes to, the same one twice for two.', example: 'Three darts: two at the mage, one at the wolf.' },
       { name: 'Hit points and conditions', what: 'Type -7, +5 or 12 in the token bar. Players see enemies only as unhurt, hurt, bloodied or down.' },
-      { name: 'Down monsters', what: 'A monster or NPC at 0 HP is struck through in the turn order, and Next turn skips it.' },
       { name: 'Your token is your sheet', what: 'Damage on the map changes your sheet, and healing on the sheet changes your token.' },
       { name: 'Companions and summons', what: 'Companion on the map toolbar adds yours: move, heal, dismiss, and Roll its attacks from its stat block.', example: 'Find Familiar: add your owl and see what it sees.' },
       { name: 'Flying', what: 'A fly speed (from the sheet, a stat block or the Fly box) lets a token rise over walls, but not under a roof or ceiling.', example: 'Winged Boots: fly 30 ft and hop the courtyard wall.' },
