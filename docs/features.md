@@ -98,6 +98,10 @@ Only the DM writes it; each player reads their own version, with only the pages 
 
 After each session (and each correction or batch of sheet changes) the AI reads what the archivist recorded and proposes wiki changes: new pages, changed or new sections, and reveals ("Thorin read the ledger: make that section available to him?"). They wait under **The AI's changes** for the DM to approve, edit then approve, or reject; nothing reaches a page before that. Each proposed part is offered only to the players who know it. A section the AI wrote stays the AI's to keep up to date until the DM changes it. **Read the records now** runs it on demand (for a campaign that already had sessions); `WIKI_AUTO=off` leaves it to that button. `MODEL_WIKI` and `EFFORT_WIKI` (default `medium`) set its model and effort.
 
+## Who's who and name spellings
+
+At the bottom of the DM's **Sessions** tab, **Who's who and name spellings** opens two lists. **Who's who in the transcripts**: each name the transcripts use (a Discord username, "SamPlays"), how it's shown, and whose account it is (or nobody, for a guest); attendance and who knows what follow it. **Name spellings**: the right spelling of a name and the ways speech-to-text gets it wrong; the archivist and the Discord transcriber use the right one. Add, change or remove rows and save each list.
+
 ## The DM's Archivist tab
 
 Only the DM has it. It lists the archivist's questions (when sources disagree, e.g. two spellings of an NPC), each with an answer box and Dismiss; an answer becomes a correction. Below, the DM can send any correction in plain words and see earlier ones. The archivist applies them in the background.
@@ -130,6 +134,7 @@ For running a fight, the DM has:
 - **Darkness and lights**: night or underground, torches and other lights (placed, carried, or suggested by the AI's wall draft), darkvision per token.
 - **Height**: raised areas (roofs, castle wall-walks, cliffs) and how tall tokens are; players see over them only where the line from their eyes clears the edges.
 - **How the map looks in play**: walls, light rings, heights and roofs' outlines are only drawn while editing; in play tick **Markers** (or hold **M**) to see them. Instead the map shows them as it would look: soft fog edges, a blue night with warm, flickering torchlight, darkvision in grey, raised places casting shadows, flying tokens lifted off their shadow, and roofs drawn in thatch, shingles, slate, clay tiles or stone (pick it beside the Roof tool) that lift off when you walk in or look through the door. **Look → Lights and shadows** makes the lights still, or turns all of it off (Plain) on a slow phone.
+- **Falling**: **Fall** on a token's bar (shown when a flyer can't stay up, else under More) drops it to the ground, rolls 1d6 bludgeoning for every 10 ft and leaves it prone if hurt.
 - **Flying**: any token can have a flying speed (the token bar's Fly box, or worked out from the sheet, Wild Shape form or stat block; on the sheet, the Fly box under Speed picks what you fly by: wings you switch on, Winged Boots, Wings of Flying, a broom or carpet, or the Fly spell; aarakocra, fairies, owlin and winged tieflings always fly) and a highest height (Max). Up above the ground with a flying speed, it flies over walls it's higher than (Map settings → Flying sets how tall walls are), but not under a **Roof** (Edit map) or the map's **Ceiling**, which also keep it below them. In a fight it moves at its flying speed. The map creator's **Roof** tool roofs its buildings the same way.
 - **Difficult terrain** (costs double), **other pictures** of the same map (night, after a fire) and **links** between maps (stairs, a trapdoor) that take a token through.
 

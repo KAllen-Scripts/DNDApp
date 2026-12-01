@@ -181,6 +181,7 @@ export const GUIDE = [
       { name: 'Your token is your sheet', what: 'Damage on the map changes your sheet, and healing on the sheet changes your token.' },
       { name: 'Companions and summons', what: 'Companion on the map toolbar adds yours: move, heal, dismiss, and Roll its attacks from its stat block.', example: 'Find Familiar: add your owl and see what it sees.' },
       { name: 'Flying', what: 'A fly speed (from the sheet, a stat block or the Fly box) lets a token rise over walls, but not under a roof or ceiling.', example: 'Winged Boots: fly 30 ft and hop the courtyard wall.' },
+      { name: 'Falling', what: 'Fall on a token up in the air drops it to the ground: 1d6 bludgeoning per 10 ft, prone if hurt, on a card.', example: 'A prone harpy 30 ft up shows falls!; Fall rolls 3d6.' },
       { name: 'Height', what: 'Roofs, wall-walks and cliffs are raised. You see over an edge only where your eyes clear it.' },
       { name: 'Stat block (AI)', what: 'The DM fills in an enemy\'s stat block: from their own creatures, the books (with the page), or the AI.' },
       { name: 'Hidden tokens', what: 'The DM can hide a token so players don\'t see it at all.' },
@@ -328,6 +329,7 @@ export const GUIDE = [
     spec: [],
     items: [
       { name: 'Sessions tab', what: 'Upload a transcript with its session number and date played, then link each speaker to an account.', example: 'Session 3, played 14 Nov: "Theo" → test-theo.' },
+      { name: 'Who\'s who and spellings', what: 'At the bottom of the Sessions tab: change which account each transcript name is, and how names are spelled.', example: '"Vex Moor" and "Vexmore" are Vexmoor.' },
       { name: 'Who was there', what: 'Speaker links tell the archivist who knows what. Players only learn what they were there for.' },
       { name: 'Progress', what: 'Each upload shows its status while it runs, with Retry if it fails.' },
       { name: 'Archivist tab', what: 'The archivist\'s questions when sources disagree. Answer, or Dismiss.', example: '"Is it Brother Hal or Brother Hale?"' },
