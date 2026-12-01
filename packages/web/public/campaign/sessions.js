@@ -12,6 +12,7 @@
  */
 import { api } from '../page/api.js';
 import { $, h } from '../page/dom.js';
+import { speakersBox } from './speakers.js';
 
 const MAX_BYTES = 50 * 1024 * 1024; // the server's upload limit (MAX_UPLOAD_MB)
 
@@ -413,6 +414,7 @@ function draw() {
     h('details', { class: 'upload', open: !state.view.sessions.length },
       h('summary', {}, 'Upload a session transcript'),
       uploadForm()),
+    speakersBox({ campaignId: state.campaign.id, guarded: state.guarded }),
   );
 }
 
