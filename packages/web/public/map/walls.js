@@ -270,7 +270,7 @@ export function renderTerrain() {
   defs.append(pattern);
   const pts = (list) => list.map((p) => p.join(',')).join(' ');
   // Difficult terrain is a marker: shown with the markers, or while a token is moved or something measured.
-  svg.replaceChildren(defs, ...(terrainShown() ? map.terrain ?? [] : []).map((a) => svgEl('polygon', { points: pts(a.points), class: `difficult${a.source === 'ai' ? ' ai' : ''}` })));
+  svg.replaceChildren(defs, ...(terrainShown() ? map.terrain ?? [] : []).map((a) => svgEl('polygon', { points: pts(a.points), class: `difficult${a.water ? ' water' : ''}${a.source === 'ai' ? ' ai' : ''}` })));
   // Raised areas, roofs and stairs: outlines and heights with the markers (always in Edit map); in play the map shows their shadows.
   if (markersOn()) {
     const font = Math.max(10, squarePx(map) * 0.4);
@@ -309,7 +309,7 @@ export function renderTerrain() {
   }
   if (state.terrainDraw) {
     const r = fogRect(map, state.terrainDraw.a, state.terrainDraw.b);
-    svg.append(svgEl('polygon', { points: pts([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]]), class: state.wallMode === 'raised' ? 'raised' : state.wallMode === 'roof' ? 'roof' : 'difficult' }));
+    svg.append(svgEl('polygon', { points: pts([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]]), class: state.wallMode === 'raised' ? 'raised' : state.wallMode === 'roof' ? 'roof' : state.wallMode === 'water' ? 'difficult water' : 'difficult' }));
   }
 }
 
