@@ -82,6 +82,14 @@ test('initiative: the DM starts a fight from the panel; the player rolls, takes 
     await page.waitFor(() => tokenEl(page, 'Thorin').classList.contains('turn'), { what: "Thorin's turn" });
     assert.match(page.text('#map-combat'), /Thorin's turn/);
     assert.ok(page.$('#map-combat li.current').textContent.startsWith('Thorin'));
+    // What Thorin has left this turn, on his row: Sam ticks off his action (and the token bar shows it too).
+    const strip = () => page.$('#map-combat li.current .turn-strip');
+    assert.deepEqual([...strip().querySelectorAll('.turn-use')].map((b) => [b.textContent, b.classList.contains('used')]), [['Action', false], ['Bonus', false], ['Reaction', false]]);
+    page.click(strip().querySelector('[data-use="action"]'));
+    await page.waitFor(() => strip()?.querySelector('[data-use="action"]').classList.contains('used'), { what: 'the action to be ticked off' });
+    assert.deepEqual(t.maps.get(t.campaign.id, map.id).combat.entries.find((e) => e.id === thorin.id).used, ['action']);
+    page.click(page.$$('#map-combat li .who')[0]);
+    assert.ok(page.$('#map-selection [data-use="action"]').classList.contains('used'));
     page.click(panelButton(page, 'End my turn'));
     await page.settle();
     assert.ok(tokenEl(page, 'Goblin').classList.contains('turn'));
