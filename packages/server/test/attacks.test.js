@@ -446,6 +446,10 @@ test('dying from the map: down at 0 (unconscious, prone), a crit at 0 is two fai
     // The DM can switch that off.
     await t.request('PATCH', `/campaigns/${t.campaign.id}/settings`, { body: { dying: { skip: false } } });
     assert.equal((await t.request('POST', `${base}/combat`, { body: { action: 'next' } })).json().map.combat.turn, goblin.id);
+  } finally {
+    await t.cleanup();
+  }
+});
 
 const LONGBOW = { name: 'Longbow', qty: 1, equipped: 1, proficient: true, kind: 'weapon', weapon: { damage: '1d8 piercing', ability: 'dex', category: 'martial', properties: ['ammunition', 'heavy', 'two-handed'] } };
 const ARROWS = { name: 'Arrows (20)', qty: 1, kind: 'gear' };
