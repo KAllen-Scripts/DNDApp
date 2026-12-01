@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Sheet gaps 3: costly components
+- `costlyMaterial` / `materialLine` (shared/gear.js): casting asks when the Inventory lacks the priced component; a consumed one is used up by `rests.castSpell`. Tests: web sheet-spells.
+
 ### 2026-11-30: Selling to merchants
 - Players sell their things in a merchant's shop (Sell to <name>): the merchant pays its buy rate (50% by default, the DM's per merchant, or doesn't buy) of the merchant's price, the DM's item price, the PHB price or a magic item's rarity price (`shared/src/prices.js`); coins onto the sheet, line down, the merchant's stock up, a "sold" line in Sales. `POST …/merchants/:mid/sell`; docs/spec/creatures-items.md. Tests: merchants (server, web), coins.
 
