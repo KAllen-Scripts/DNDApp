@@ -1,7 +1,7 @@
 /**
  * On a map in play: the fight (initiative and turns) and spell templates (areas of effect anyone can place).
  */
-import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, stepTurn } from '@dndapp/shared/map.js';
+import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, nextTurnPastSurprise, stepTurn, surpriseOver } from '@dndapp/shared/map.js';
 import { outOfFight } from '@dndapp/shared/dying.js';
 import { endMapSpell, expireMapSpells } from '@dndapp/shared/spell-effects.js';
 import { z } from 'zod';
@@ -15,7 +15,7 @@ import { applyToMap } from '../modules/apply.js';
 export { sheetInitiative } from '../maps/fight.js';
 
 export function registerCombat(app, r) {
-  const { access, maps, modules, sheets, store, viewableMap } = r;
+  const { access, editions, maps, modules, sheets, store, viewableMap } = r;
 
   // ---------- initiative (a fight on a map) ----------
 
@@ -68,8 +68,10 @@ export function registerCombat(app, r) {
     const { map, view } = viewableMap(request);
     const body = z
       .object({
-        action: z.enum(['start', 'end', 'next', 'prev', 'add', 'remove', 'roll', 'set']),
+        action: z.enum(['start', 'end', 'next', 'prev', 'add', 'remove', 'roll', 'set', 'surprise']),
         ids: z.array(z.string().max(20)).max(MAX_TOKENS).optional(),
+        // start: who's caught by surprise; surprise (the DM): this token is (true) or isn't (false).
+        surprised: z.union([z.array(z.string().max(20)).max(MAX_TOKENS), z.boolean()]).optional(),
         id: z.string().max(20).optional(),
         init: z.number().int().min(-20).max(99).optional(),
       })
@@ -86,28 +88,41 @@ export function registerCombat(app, r) {
         throw new AuthError(body.action === 'next' ? "It isn't your turn." : 'Only the DM can do that', 403);
       }
     }
-    if ((body.action === 'set' || body.action === 'remove') && !token) throw new BadRequestError('Which token?');
+    if ((body.action === 'set' || body.action === 'remove' || body.action === 'surprise') && !token) throw new BadRequestError('Which token?');
+    if (body.action === 'surprise' && combat.round > 1) throw new BadRequestError('Surprise only counts in the first round.');
     if (body.action === 'set' && body.init === undefined) throw new BadRequestError('What did they roll?');
-    if (token && ['roll', 'set', 'remove'].includes(body.action) && !combat.entries.some((e) => e.id === token.id)) {
+    if (token && ['roll', 'set', 'remove', 'surprise'].includes(body.action) && !combat.entries.some((e) => e.id === token.id)) {
       throw new BadRequestError(`${token.name} isn't in the fight.`);
     }
     if ((body.action === 'next' || body.action === 'prev') && !stepTurn(combat, 1)) throw new BadRequestError('Roll initiative first.');
     // Players roll once; the DM can roll again.
     if (!dm && body.action === 'roll' && combat.entries.find((e) => e.id === token.id)?.init != null) throw new BadRequestError('You already rolled initiative.');
 
+    // The edition only matters when someone is surprised (looking it up can wait on the books).
+    const surprise = (Array.isArray(body.surprised) && body.surprised.length) || combat?.entries.some((e) => e.surprised);
+    const edition = surprise ? await editions.of(a.cid) : '2014';
     const rolls = [];
-    const roll = (m, entry) => rolls.push(rollEntry(sheets, a.cid, m, entry));
+    const roll = (m, entry) => rolls.push(rollEntry(sheets, a.cid, m, entry, edition));
+    let skipped = [];
     let setOne = null;
     const reasons = { start: 'fight started', end: 'fight ended', next: 'next turn', prev: 'previous turn' };
     const saved = maps.change(a.cid, map.id, (m) => {
       if (body.action === 'start') {
-        rolls.push(...beginFight(sheets, a.cid, m, body.ids ?? null));
+        rolls.push(...beginFight(sheets, a.cid, m, body.ids ?? null, { surprised: Array.isArray(body.surprised) ? body.surprised : [], edition }));
       } else if (body.action === 'end') {
         m.combat = null;
       } else if (body.action === 'next' || body.action === 'prev') {
         // Monsters and NPCs at 0 hit points are passed over (the DM can switch that off: settings → dying).
         const skip = store.getSettings(a.cid).dying.skip ? (id) => outOfFight(m.tokens.find((t) => t.id === id)) : null;
-        Object.assign(m.combat, stepTurn(m.combat, body.action === 'next' ? 1 : -1, skip));
+        if (body.action === 'prev') Object.assign(m.combat, stepTurn(m.combat, -1, skip));
+        else {
+          // Surprise: the turn that ends is over its surprise; under 2014 rules a surprised creature's first turn is passed over.
+          const ending = m.combat.turn;
+          const at = nextTurnPastSurprise(m.combat, edition, skip);
+          skipped = at.skipped;
+          Object.assign(m.combat, { round: at.round, turn: at.turn });
+          surpriseOver(m.combat, [...(ending ? [ending] : []), ...skipped]);
+        }
         // A new turn: its token hasn't moved yet.
         if (body.action === 'next') for (const e of m.combat.entries) if (e.id === m.combat.turn) e.moved = 0;
         // Spells whose time is up end (Entangle's minute is 10 rounds), taking their areas and conditions with them.
@@ -123,6 +138,10 @@ export function registerCombat(app, r) {
         const kindOf = (e) => m.tokens.find((t) => t.id === e.id)?.kind;
         const which = token ? m.combat.entries.filter((e) => e.id === token.id) : m.combat.entries.filter((e) => e.init == null && kindOf(e) !== 'pc');
         for (const e of which) roll(m, e);
+      } else if (body.action === 'surprise') {
+        const e = m.combat.entries.find((x) => x.id === token.id);
+        if (body.surprised === true) e.surprised = true;
+        else delete e.surprised;
       } else if (body.action === 'set') {
         const mod = initiativeMod(sheets, a.cid, token);
         Object.assign(m.combat.entries.find((e) => e.id === token.id), { init: body.init, mod });
@@ -138,7 +157,11 @@ export function registerCombat(app, r) {
       if (heard.started || heard.ended || heard.rolls.length) notes.push(...fightModules({ maps, sheets, store, modules }, a.cid, map.id, heard, request.user.id));
     }
     const latest = notes.length ? maps.get(a.cid, map.id) : saved;
-    return { map: maps.view(latest, a), rolls, ...(notes.length && { notes }) };
+    // Passed over for surprise (2014): said in words, by the names this viewer sees.
+    const view2 = maps.view(latest, a);
+    const skippedNames = skipped.map((id) => view2.tokens.find((t) => t.id === id)?.name).filter(Boolean);
+    if (skippedNames.length) notes.unshift(`Surprised, so no turn this round: ${skippedNames.join(', ')}`);
+    return { map: view2, rolls, ...(notes.length && { notes }) };
   });
 
   // ---------- spell templates (areas of effect anyone can place) ----------

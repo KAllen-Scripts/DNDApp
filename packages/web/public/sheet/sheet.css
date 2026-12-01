@@ -503,7 +503,7 @@ details.spell > summary::-webkit-details-marker { display: none; }
 
 @media print {
   body { background: #fff; color: #000; }
-  .topbar, .sheet-bar, .sheet-review, .add-spell, .sh-fold > summary, .ws-add, .cf-add, .cf-add-open, .cf-actions, .cf-step, .spell-actions, .slot-help, .reset, .add-row, .icon-x, .icon-roll, .spell-rolls select, .sh-tabbar, button.link { display: none !important; }
+  .topbar, .sheet-bar, .sheet-review, .sheet-history, .add-spell, .sh-fold > summary, .ws-add, .cf-add, .cf-add-open, .cf-actions, .cf-step, .spell-actions, .slot-help, .reset, .add-row, .icon-x, .icon-roll, .spell-rolls select, .sh-tabbar, button.link { display: none !important; }
   .cf-note.folded { white-space: normal; }
   #app-view, #app-view.wide { --page-width: none; height: auto; display: block; }
   .panel { display: block; overflow: visible; padding: 0; }
@@ -514,3 +514,20 @@ details.spell > summary::-webkit-details-marker { display: none; }
   textarea { resize: none; border: none; }
   .md-preview { max-height: none; overflow: visible; border: none; padding: 0; }
 }
+
+/* Tools & languages (sheet/tools.js) */
+.proficiencies .tool-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin: 0.15rem 0; }
+.proficiencies .tool-row .roll-name { flex: 1 1 8rem; text-align: left; }
+.proficiencies .tool-bonus { min-width: 2.2rem; font-weight: 600; }
+.proficiencies .lang-list { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.proficiencies .chip.lang { display: inline-flex; align-items: center; gap: 0.2rem; }
+.proficiencies .add-prof input { width: 100%; margin: 0.25rem 0; }
+.proficiencies h4 { margin: 0.5rem 0 0.2rem; }
+.proficiencies .found-profs .chip { margin: 0.1rem 0.2rem; }
+
+/* ⋯ More → History (sheet/history.js) */
+.sheet-history .history-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.sheet-history .history-list { list-style: none; padding: 0; margin: 0.25rem 0; max-height: 50vh; overflow: auto; }
+.sheet-history .history-row { display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; padding: 0.2rem 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
+.sheet-history .history-when { min-width: 10rem; }
+.sheet-history .history-what { flex: 1 1 12rem; }
