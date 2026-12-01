@@ -93,6 +93,26 @@ export function attackRolls(a, { values }) {
 const d20 = (bonus) => (bonus ? `1d20${bonus > 0 ? '+' : ''}${bonus}` : '1d20');
 
 /** How many times a cantrip's damage has gone up by its character level: 0, then 1 at 5th, 2 at 11th, 3 at 17th. */
+/**
+ * Spells that make several attacks or darts, each rolled on its own: Magic Missile's darts (3, one more per
+ * slot level above 1st), Scorching Ray's rays (3, one more per level above 2nd), Eldritch Blast's beams (one
+ * more at character levels 5, 11 and 17). { count, word } or null for any other spell.
+ */
+export function spellShots(spell, slot = spell?.level, level = 1) {
+  const name = String(spell?.name ?? '');
+  const s = Number(slot) || Number(spell?.level) || 0;
+  if (/\bmagic missile\b/i.test(name)) return { count: 3 + Math.max(0, s - 1), word: 'dart' };
+  if (/\bscorching ray\b/i.test(name)) return { count: 3 + Math.max(0, s - 2), word: 'ray' };
+  if (/\beldritch blast\b/i.test(name)) return { count: 1 + cantripSteps(level), word: 'beam' };
+  return null;
+}
+
+/** A roll made n times over, as one roll: timesRoll('1d4+1', 3) → '3d4+3' (every dice group and number). */
+export function timesRoll(notation, n) {
+  if (!(n > 1)) return notation;
+  return String(notation ?? '').replace(/(\d*)d(\d+)|(\d+)/gi, (m, c, die, flat) => (die ? `${(Number(c) || 1) * n}d${die}` : `${Number(flat) * n}`));
+}
+
 export const cantripSteps = (level) => (level >= 17 ? 3 : level >= 11 ? 2 : level >= 5 ? 1 : 0);
 
 /**

@@ -25,13 +25,17 @@ export function initiativeMod(sheets, cid, token) {
 
 const d20 = () => crypto.randomInt(1, 21);
 
-/** Roll one fight entry's initiative (in a map being changed); returns { id, name, d20, mod, total }. */
-export function rollEntry(sheets, cid, m, entry) {
+/**
+ * Roll one fight entry's initiative (in a map being changed); returns { id, name, d20, mod, total, surprised? }.
+ * Surprised under 2024 rules: with disadvantage (two d20s, the lower).
+ */
+export function rollEntry(sheets, cid, m, entry, edition = '2014') {
   const t = m.tokens.find((x) => x.id === entry.id);
   const mod = initiativeMod(sheets, cid, t);
-  const die = d20();
+  const worse = entry.surprised && edition === '2024';
+  const die = worse ? Math.min(d20(), d20()) : d20();
   Object.assign(entry, { init: die + mod, mod });
-  return { id: t.id, name: t.name, d20: die, mod, total: die + mod };
+  return { id: t.id, name: t.name, d20: die, mod, total: die + mod, ...(worse && { surprised: true }) };
 }
 
 /** A fight's facts for modules: its round, whose turn, how many are in it. */
@@ -41,13 +45,13 @@ export function combatFacts(map, sheetOf) {
 }
 
 /**
- * Start a fight on a map (in the map being changed): `ids` who's in it (default every token); NPCs and enemies
- * roll straight away. Returns the rolls.
+ * Start a fight on a map (in the map being changed): `ids` who's in it (default every token); `surprised` the
+ * ones caught by surprise; NPCs and enemies roll straight away. Returns the rolls.
  */
-export function beginFight(sheets, cid, m, ids = null) {
+export function beginFight(sheets, cid, m, ids = null, { surprised = [], edition = '2014' } = {}) {
   const set = new Set(ids ?? m.tokens.map((t) => t.id));
-  m.combat = { round: 1, turn: null, entries: m.tokens.filter((t) => set.has(t.id)).map((t) => ({ id: t.id, init: null, mod: null })) };
-  return m.combat.entries.filter((e) => m.tokens.find((t) => t.id === e.id).kind !== 'pc').map((e) => rollEntry(sheets, cid, m, e));
+  m.combat = { round: 1, turn: null, entries: m.tokens.filter((t) => set.has(t.id)).map((t) => ({ id: t.id, init: null, mod: null, ...(surprised.includes(t.id) && { surprised: true }) })) };
+  return m.combat.entries.filter((e) => m.tokens.find((t) => t.id === e.id).kind !== 'pc').map((e) => rollEntry(sheets, cid, m, e, edition));
 }
 
 /**

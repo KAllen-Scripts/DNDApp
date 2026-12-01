@@ -276,6 +276,14 @@ export async function tokenDialog(token = null) {
   // A player character with a saved sheet has the sheet's hit points.
   if (token?.hp_sheet) Object.assign(hpMax, { disabled: true, title: 'From the player’s character sheet' });
   const hidden = h('input', { type: 'checkbox', checked: !!token?.hidden });
+  // Or hidden from only some players (the rest see it as usual).
+  const hiddenFrom = (state.players ?? []).map((p) => ({ id: p.id, box: h('input', { type: 'checkbox', checked: !!token?.hidden_from?.includes(p.id), 'data-player': String(p.id) }), name: p.character_name || p.name }));
+  const someField = hiddenFrom.length ? h('fieldset', { class: 'map-field hidden-from' },
+    h('legend', { class: 'small' }, 'Or hidden only from'),
+    ...hiddenFrom.map((x) => h('label', { class: 'map-check small' }, x.box, ` ${x.name}`))) : null;
+  const showSome = () => { if (someField) someField.hidden = hidden.checked; };
+  hidden.addEventListener('change', showSome);
+  showSome();
   const darkvision = h('input', { type: 'number', min: '0', step: '5', value: token?.darkvision || '', placeholder: 'none' });
 
   // "Who is it?": one list for everyone a token can stand for, so the dialog
@@ -390,6 +398,7 @@ export async function tokenDialog(token = null) {
       size: Number(size.value),
       color: color.value,
       hidden: hidden.checked,
+      hidden_from: hidden.checked ? [] : hiddenFrom.filter((x) => x.box.checked).map((x) => x.id),
       darkvision: Math.max(0, Number(darkvision.value) || 0),
     };
     // Picking a player keeps whatever record the token was already linked to.
@@ -425,6 +434,7 @@ export async function tokenDialog(token = null) {
       field('Name', name),
       h('div', { class: 'map-row' }, field('Size', size), field('Colour', color), field('Max HP', hpMax), field(`Darkvision (${map.scale?.unit ?? 'ft'})`, darkvision)),
       h('label', { class: 'map-check' }, hidden, ' Hidden from players (an ambush, someone lurking)'),
+      someField,
       lookUpField,
       wikiLink.el,
       token ? null : h('p', { class: 'muted small' }, 'It appears in the middle of what you can see; drag it into place.'),

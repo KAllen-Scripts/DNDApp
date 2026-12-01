@@ -31,6 +31,8 @@ import { registerMerchants } from './routes/merchants.js';
 import { registerMapCreator } from './routes/map-creator.js';
 import { LABEL_FONT_FILES } from './maps/fonts.js';
 import { registerRests } from './routes/rests.js';
+import { registerGifts } from './routes/gifts.js';
+import { createGifts } from './sheets/gifts.js';
 import { registerLevelUp } from './routes/level-up.js';
 import { registerCompanions } from './routes/companions.js';
 import { registerItemActions } from './routes/item-actions.js';
@@ -400,6 +402,8 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
   // The routes, by part of the app (routes/). Each takes what it needs from r and adds what later ones use.
   if (!chat) chat = createChat({ db, archive, store });
   const r = { chat, db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules, moduleBuilder, items, itemFinder, merchants, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm, random, upload, requireAdmin, access, openLiveStream, forViewer, attended, openSse, publicMessage, DATE };
+  // Giving items, coins and XP: made here (from the sheets) so the live stream (registerTable) can tell players.
+  r.gifts = createGifts({ db, sheets, items, editions });
   registerAccounts(app, r);
   registerCampaign(app, r);
   registerRecordings(app, r);
@@ -414,6 +418,7 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
   registerMerchants(app, r);
   registerMapCreator(app, r);
   registerRests(app, r);
+  registerGifts(app, r);
   registerModules(app, r);
   registerLevelUp(app, r);
   registerCompanions(app, r);
