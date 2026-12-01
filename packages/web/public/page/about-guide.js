@@ -168,6 +168,10 @@ export const GUIDE = [
     items: [
       { name: 'Initiative', what: 'The DM starts a fight: NPCs roll with their Dex, players roll their own. A ring shows whose turn it is.' },
       { name: 'Attacks', what: 'Pick an enemy and attack, or cast an area spell. The server rolls, applies damage and saves, and shows a card.', example: 'Longsword vs the bandit: 17 hits, 9 slashing.' },
+      { name: 'Multiattack', what: 'A creature\'s Multiattack in one tap: each attack it makes rolls in turn at one target, a card each.', example: 'Dragon: bite, claw, claw at the fighter.' },
+      { name: 'Recharge and uses a day', what: 'A used Recharge 5–6 ability is greyed out until a d6 at the start of its turn brings it back. 2/Day abilities and spell slots count down.', example: 'Fire Breath: not yet (rolled 3).' },
+      { name: 'Legendary actions', what: 'The DM spends them from the picker between turns; they come back on its turn. A failed save on a card has Legendary Resistance.', example: 'Wing Attack costs 2 of 3.' },
+      { name: 'Lair actions', what: 'A stat block with lair actions gives the fight a Lair turn on initiative 20 (losing ties). Tick Lair in the turn order to switch it.', example: 'On 20: magma erupts.' },
       { name: 'Hit points and conditions', what: 'Type -7, +5 or 12 in the token bar. Players see enemies only as unhurt, hurt, bloodied or down.' },
       { name: 'Your token is your sheet', what: 'Damage on the map changes your sheet, and healing on the sheet changes your token.' },
       { name: 'Companions and summons', what: 'Companion on the map toolbar adds yours: move, heal, dismiss, and Roll its attacks from its stat block.', example: 'Find Familiar: add your owl and see what it sees.' },
