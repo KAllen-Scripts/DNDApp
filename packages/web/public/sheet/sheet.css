@@ -507,3 +507,4 @@ details.spell > summary::-webkit-details-marker { display: none; }
   textarea { resize: none; border: none; }
   .md-preview { max-height: none; overflow: visible; border: none; padding: 0; }
 }
+.gear-attack .gear-ammo { font-weight: 400; }

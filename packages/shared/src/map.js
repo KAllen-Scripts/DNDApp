@@ -686,6 +686,9 @@ export function formatDistance(d) {
 
 // ---------- initiative ----------
 
+/** What a creature has once a turn (its reaction: once between the starts of its own turns). */
+export const TURN_USES = ['action', 'bonus', 'reaction'];
+
 /**
  * A fight on a map: the turn order, whose turn it is and the round, or null
  * when there's no fight. Each entry is a token on the map with its
@@ -707,6 +710,8 @@ export function normalizeCombat(c, tokens = []) {
       mod: num(e.mod, { min: -99, max: 99, fallback: null }),
       // How far it has moved on its turn so far (in the map's unit).
       moved: round(num(e.moved, { min: 0, max: 1_000_000, fallback: 0 }), 2),
+      // What it has used since its turn started: its action, bonus action, reaction (TURN_USES).
+      used: TURN_USES.filter((u) => Array.isArray(e.used) && e.used.includes(u)),
     });
   }
   const sorted = sortCombat(entries, tokens);

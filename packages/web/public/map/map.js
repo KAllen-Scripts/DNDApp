@@ -17,7 +17,7 @@ import { canChangeTemplate, placeTemplate, renderTemplates, selectTemplate, temp
 import { openShop } from '../items/merchants.js';
 import { openCreator } from './creator/creator.js';
 import { chooseTokenPicture, fillStats, forgetPlayers, importMap, newMapDialog, recordDialog, removeToken, removeTokenPicture, saveCreature, settingsDialog, statsDialog, tokenDialog } from './dm-tools.js';
-import { renderCombat } from './combat.js';
+import { renderCombat, turnStrip } from './combat.js';
 import { companionDialog, companionRolls, dismissCompanion, myCompanion } from './companions.js';
 import { attackControls, attackLog, customForm, pickTarget, seeAttacks, spellTags, stopTargeting } from './attacks.js';
 import { initMapFull } from './full-screen.js';
@@ -719,6 +719,7 @@ export function renderSelection() {
       ...travelControls(token),
       ...journeyControls(token),
       ...spellTags(token),
+      turnStrip(token),
       h('span', { class: 'spacer' }),
       editable && !state.canEdit ? h('span', { class: 'muted small' }, 'Drag to move') : null,
       ...attackControls(token),

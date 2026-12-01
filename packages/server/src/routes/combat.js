@@ -2,7 +2,7 @@
  * On a map in play: the fight (initiative and turns) and spell templates (areas of effect anyone can place).
  */
 import crypto from 'node:crypto';
-import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, dexModifier, stepTurn } from '@dndapp/shared/map.js';
+import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, TURN_USES, dexModifier, ownToken, stepTurn } from '@dndapp/shared/map.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { endMapSpell, expireMapSpells } from '@dndapp/shared/spell-effects.js';
 import { z } from 'zod';
@@ -40,7 +40,9 @@ export function registerCombat(app, r) {
    * straight away), end, next, prev, add (ids), remove (id), roll (id, or
    * every NPC and enemy not rolled yet), set (id, init: a number rolled at
    * the table). A player: roll or set their own token's initiative, and
-   * next when it's their own turn (ending it).
+   * next when it's their own turn (ending it). use (id, use: { action?, bonus?, reaction? }): tick off or
+   * give back what a token used this turn (the DM any, a player their own); a token gets them all back as
+   * its turn starts (its reaction too). Attacks from the map tick them off by themselves (routes/attacks.js).
    * Rolls are d20 + the token's initiative modifier, by the server.
    * Returns { map, rolls: [{ id, name, d20, mod, total }] }.
    */
@@ -73,10 +75,12 @@ export function registerCombat(app, r) {
     const { map, view } = viewableMap(request);
     const body = z
       .object({
-        action: z.enum(['start', 'end', 'next', 'prev', 'add', 'remove', 'roll', 'set']),
+        action: z.enum(['start', 'end', 'next', 'prev', 'add', 'remove', 'roll', 'set', 'use']),
         ids: z.array(z.string().max(20)).max(MAX_TOKENS).optional(),
         id: z.string().max(20).optional(),
         init: z.number().int().min(-20).max(99).optional(),
+        // use: tick (true) or untick what it has used this turn: { action: true, reaction: false }.
+        use: z.object(Object.fromEntries(TURN_USES.map((u) => [u, z.boolean().optional()]))).optional(),
       })
       .parse(request.body ?? {});
     const dm = a.role === 'dm';
@@ -87,13 +91,16 @@ export function registerCombat(app, r) {
     if (!dm) {
       const own = token && token.user_id === request.user.id;
       const ownTurn = body.action === 'next' && combat.turn != null && map.tokens.find((t) => t.id === combat.turn)?.user_id === request.user.id;
-      if (!((body.action === 'roll' || body.action === 'set') && own) && !ownTurn) {
+      // A player ticks off their own token's action, bonus action and reaction (their companions' too).
+      const ownUse = body.action === 'use' && token && ownToken(token, request.user.id);
+      if (!((body.action === 'roll' || body.action === 'set') && own) && !ownTurn && !ownUse) {
         throw new AuthError(body.action === 'next' ? "It isn't your turn." : 'Only the DM can do that', 403);
       }
     }
-    if ((body.action === 'set' || body.action === 'remove') && !token) throw new BadRequestError('Which token?');
+    if ((body.action === 'set' || body.action === 'remove' || body.action === 'use') && !token) throw new BadRequestError('Which token?');
+    if (body.action === 'use' && !body.use) throw new BadRequestError('What did they use?');
     if (body.action === 'set' && body.init === undefined) throw new BadRequestError('What did they roll?');
-    if (token && ['roll', 'set', 'remove'].includes(body.action) && !combat.entries.some((e) => e.id === token.id)) {
+    if (token && ['roll', 'set', 'remove', 'use'].includes(body.action) && !combat.entries.some((e) => e.id === token.id)) {
       throw new BadRequestError(`${token.name} isn't in the fight.`);
     }
     if ((body.action === 'next' || body.action === 'prev') && !stepTurn(combat, 1)) throw new BadRequestError('Roll initiative first.');
@@ -108,7 +115,7 @@ export function registerCombat(app, r) {
       Object.assign(entry, { init: die + mod, mod });
       rolls.push({ id: t.id, name: t.name, d20: die, mod, total: die + mod });
     };
-    const reasons = { start: 'fight started', end: 'fight ended', next: 'next turn', prev: 'previous turn' };
+    const reasons = { start: 'fight started', end: 'fight ended', next: 'next turn', prev: 'previous turn', use: 'turn: used' };
     const saved = maps.change(a.cid, map.id, (m) => {
       if (body.action === 'start') {
         const ids = new Set(body.ids ?? m.tokens.map((t) => t.id));
@@ -118,8 +125,8 @@ export function registerCombat(app, r) {
         m.combat = null;
       } else if (body.action === 'next' || body.action === 'prev') {
         Object.assign(m.combat, stepTurn(m.combat, body.action === 'next' ? 1 : -1));
-        // A new turn: its token hasn't moved yet.
-        if (body.action === 'next') for (const e of m.combat.entries) if (e.id === m.combat.turn) e.moved = 0;
+        // A new turn: its token hasn't moved yet, and has its action, bonus action and reaction back.
+        if (body.action === 'next') for (const e of m.combat.entries) if (e.id === m.combat.turn) Object.assign(e, { moved: 0, used: [] });
         // Spells whose time is up end (Entangle's minute is 10 rounds), taking their areas and conditions with them.
         if (body.action === 'next') expireMapSpells(m);
       } else if (body.action === 'add') {
@@ -133,6 +140,11 @@ export function registerCombat(app, r) {
         const kindOf = (e) => m.tokens.find((t) => t.id === e.id)?.kind;
         const which = token ? m.combat.entries.filter((e) => e.id === token.id) : m.combat.entries.filter((e) => e.init == null && kindOf(e) !== 'pc');
         for (const e of which) roll(m, e);
+      } else if (body.action === 'use') {
+        const e = m.combat.entries.find((x) => x.id === token.id);
+        const used = new Set(e.used ?? []);
+        for (const [u, on] of Object.entries(body.use)) if (on === true) used.add(u); else if (on === false) used.delete(u);
+        e.used = TURN_USES.filter((u) => used.has(u));
       } else if (body.action === 'set') {
         Object.assign(m.combat.entries.find((e) => e.id === token.id), { init: body.init, mod: initiativeMod(a.cid, token) });
       }

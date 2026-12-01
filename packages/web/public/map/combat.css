@@ -62,3 +62,13 @@
 .map-terrain .difficult.ai { stroke: #b388ff; }
 .map-terrain.players .difficult { stroke-opacity: 0.6; }
 .map-terrain .hatch { stroke: rgb(201 162 39 / 0.55); stroke-width: 2px; }
+
+/* What a creature has left this turn (map/combat.js turnStrip): in the turn order and on the token's bar. */
+.map-combat li.with-strip { flex-wrap: wrap; }
+.map-combat li .turn-strip { flex-basis: 100%; padding-left: 1.05rem; }
+.turn-strip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; font-weight: 400; }
+.turn-strip .turn-use, .map-combat li .turn-strip button.turn-use { padding: 0.05rem 0.4rem; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); background: color-mix(in srgb, #3fa34d 22%, transparent); color: inherit; font: inherit; font-size: 0.8rem; line-height: 1.3; }
+.turn-strip .turn-use.used { background: none; text-decoration: line-through; opacity: 0.55; }
+.turn-strip button.turn-use { cursor: pointer; }
+.turn-strip .turn-feet { font-variant-numeric: tabular-nums; }
+.map-combat li .turn-reacted { flex: none; }
