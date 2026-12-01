@@ -187,6 +187,7 @@ export const GUIDE = [
       { name: 'Flying', what: 'A fly speed (from the sheet, a stat block or the Fly box) lets a token rise over walls, but not under a roof or ceiling.', example: 'Winged Boots: fly 30 ft and hop the courtyard wall.' },
       { name: 'Falling', what: 'Fall on a token up in the air drops it to the ground: 1d6 bludgeoning per 10 ft, prone if hurt, on a card.', example: 'A prone harpy 30 ft up shows falls!; Fall rolls 3d6.' },
       { name: 'Height', what: 'Roofs, wall-walks and cliffs are raised. You see over an edge only where your eyes clear it.' },
+      { name: 'Sheer sides', what: 'Tick Sheer on a raised area: players only get up or down by its stairs or a ladder, unless they can climb or fly.', example: 'The castle wall-walk, reached only by the tower stairs.' },
       { name: 'Stat block (AI)', what: 'The DM fills in an enemy\'s stat block: from their own creatures, the books (with the page), or the AI.' },
       { name: 'Hidden tokens', what: 'The DM can hide a token so players don\'t see it at all.' },
     ],
