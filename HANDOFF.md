@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Weather, water and light spilling past walls
+- Gaps list, Maps (DM tools) 6: Fog & sight's **Weather** (`map.weather`: rain, snow, mist), Edit map's **Water** (terrain with `water`, ripples), and at night a faint unclipped lift round each light (`map/weather.js`, lighting.js). Looks only. Tests: server walls.test.js "weather", web map-weather.test.js. Needs a look on Kenny's phone (docs/vscode-checks.md).
+
 ### 2026-12-01: Sheer raised areas
 - Gaps list, Maps (DM tools) 5 (last part): a raised area ticked **Sheer** can only be walked on or off by stairs or a ladder (or by climbers and flyers): `sheerBlocked` in map-height.js, in `moveBlocked`. Tests: shared sheer-edges.test.js, server heights.test.js "sheer".
 

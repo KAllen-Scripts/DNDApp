@@ -223,6 +223,8 @@ export const GUIDE = [
       { name: 'Markers', what: 'Walls, light rings and height outlines show only while editing. Tick Markers, or hold M, to see them in play.' },
       { name: 'Night and light', what: 'A blue night with warm, flickering torchlight; darkvision shows in grey.' },
       { name: 'Shadows', what: 'Raised places cast shadows, and flying tokens lift off theirs.' },
+      { name: 'Weather', what: 'The DM picks rain, snow or mist in Fog & sight; it drifts over the map for everyone.', example: 'Rain over the docks for the night-time chase.' },
+      { name: 'Water', what: 'Draw water in Edit map: difficult terrain that ripples in play. Light also spills softly past corners.' },
       { name: 'Roofs', what: 'Thatch, shingles, slate, clay tiles or stone. A roof lifts off when you walk in or look through the door.' },
       { name: 'Slow phone?', what: 'Look → Lights and shadows makes the lights still, or Plain turns it all off.' },
     ],
