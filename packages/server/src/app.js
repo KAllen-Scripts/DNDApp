@@ -25,6 +25,7 @@ import { registerMaps } from './routes/maps.js';
 import { registerMapTokens } from './routes/map-tokens.js';
 import { registerCombat } from './routes/combat.js';
 import { registerAttacks } from './routes/attacks.js';
+import { registerTurns } from './routes/turns.js';
 import { registerCreatures } from './routes/creatures.js';
 import { registerItems } from './routes/items.js';
 import { registerMerchants } from './routes/merchants.js';
@@ -413,6 +414,7 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
   registerMapTokens(app, r);
   registerCombat(app, r);
   registerAttacks(app, r);
+  registerTurns(app, r);
   registerCreatures(app, r);
   registerItems(app, r);
   registerMerchants(app, r);

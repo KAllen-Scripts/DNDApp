@@ -33,6 +33,7 @@ const MODULES = {
   'shared/spell-counts.js': '@dndapp/shared/spell-counts.js',
   'shared/encounter.js': '@dndapp/shared/encounter.js',
   'shared/tools.js': '@dndapp/shared/tools.js',
+  'shared/durations.js': '@dndapp/shared/durations.js',
   'shared/class-traits.js': '@dndapp/shared/class-traits.js',
   'shared/subclass-traits.js': '@dndapp/shared/subclass-traits.js',
   'shared/feats.js': '@dndapp/shared/feats.js',
@@ -73,6 +74,7 @@ const MODULES = {
   'shared/wiki-templates.js': '@dndapp/shared/wiki-templates.js',
   'shared/bestiary.js': '@dndapp/shared/bestiary.js',
   'shared/modules.js': '@dndapp/shared/modules.js',
+  'shared/turn-effects.js': '@dndapp/shared/turn-effects.js',
   'vendor/marked.js': 'marked',
   'vendor/purify.js': 'dompurify',
 };

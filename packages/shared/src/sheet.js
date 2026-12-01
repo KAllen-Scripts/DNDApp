@@ -23,6 +23,7 @@ import { conditionEffects, normalizeConditions } from './conditions.js';
 import { sheetFlight } from './flight.js';
 import { moduleSheetEffects } from './module-sheet.js';
 import { normalizeLanguages, normalizeTools } from './tools.js';
+import { normalizeTimers } from './durations.js';
 
 export { WEAPONS };
 
@@ -211,6 +212,7 @@ export function emptySheet({ name = '', player_name = '' } = {}) {
     exhaustion: 0, // exhaustion level, 0 to 6
     concentration: '', // the spell the character is concentrating on, '' for none
     flying: '', // what they're flying by now (flight.js: a source's id, e.g. 'wings_of_flying'), '' for none
+    timers: [], // what runs out on the campaign clock: a spell, a Wild Shape form, a companion (durations.js); only the server sets them
     level_log: [], // each level up taken with Level up: { class, level, die, hp (the die rolled, null: the average), asi, feat, at } (level-up.js)
     overrides: {},
   };
@@ -357,6 +359,7 @@ export function normalizeSheet(input = {}) {
   out.combat = normalizeCombat(s.combat);
   Object.assign(out, normalizeConditions(s));
   out.flying = /^[a-z_]{1,40}$/.test(String(s.flying ?? '')) ? String(s.flying) : '';
+  out.timers = normalizeTimers(s.timers);
   // Sheets from before the class features box kept Wild Shape uses spent with the forms.
   const oldUses = int(s.wild_shape?.uses_spent, { min: 0, max: 20, fallback: 0 });
   if (oldUses && s.class_features?.spent?.wild_shape == null) out.class_features.spent.wild_shape = oldUses;

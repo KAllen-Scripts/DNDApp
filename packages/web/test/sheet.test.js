@@ -1386,6 +1386,42 @@ test('sheet: flying (owner, 2026-11-28): wings a race always has, a flying item 
   });
 });
 
+test('inventory: a bow shoots its arrows from the Inventory (the bundle counted one by one), asks with none left, and Pick up gives half back', async () => {
+  const LONGBOW = { name: 'Longbow', qty: 1, equipped: 1, proficient: true, kind: 'weapon', weapon: { damage: '1d8 piercing', ability: 'dex', category: 'martial', properties: ['ammunition', 'heavy', 'two-handed'] } };
+  const before = async (t) => {
+    const { sheet, version } = await serverSheet(t);
+    await t.request('PUT', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token, body: { sheet: { ...sheet, inventory: [LONGBOW, { name: 'Arrows (20)', qty: 1, kind: 'gear' }] }, version } });
+  };
+  await withPage(sheetPage({ before }), async (page, t) => {
+    page.click('[data-tab=sheet]');
+    const ammo = () => page.$$('#sheet .gear-attack').find((a) => a.querySelector('.gear-name').textContent.startsWith('Longbow')).querySelector('.gear-ammo').textContent;
+    assert.equal(ammo(), ' · Arrows (20): 1');
+    page.click(byLabel(page, 'Roll Longbow to hit'));
+    await page.settle();
+    assert.equal(ammo(), ' · Arrows: 19');
+    page.click(byLabel(page, 'Roll Longbow to hit'));
+    await saved(page);
+    let { sheet } = await serverSheet(t);
+    assert.deepEqual(sheet.inventory.filter((g) => !g.weapon).map((g) => [g.name, g.qty, g.ammo_spent]), [['Arrows', 18, 2]]);
+    // Pick up half of the two shot.
+    const pickUp = page.$('#inventory [data-recover]');
+    assert.equal(pickUp.textContent, 'Pick up 1');
+    page.click(pickUp);
+    await saved(page);
+    ({ sheet } = await serverSheet(t));
+    assert.deepEqual(sheet.inventory.filter((g) => !g.weapon).map((g) => [g.name, g.qty, g.ammo_spent ?? 0]), [['Arrows', 19, 0]]);
+    // None left: asked first; No doesn't roll.
+    page.type(page.$('#inventory [aria-label="How many: Arrows"]'), '0');
+    await saved(page);
+    const rolled = page.requests.filter((r) => r.path.endsWith('/roll')).length;
+    page.answers.confirm = [false];
+    page.click(byLabel(page, 'Roll Longbow to hit'));
+    await page.settle();
+    assert.match(page.dialogs.at(-1).message, /No arrows left for your Longbow/);
+    assert.equal(page.requests.filter((r) => r.path.endsWith('/roll')).length, rolled);
+  });
+});
+
 test('inventory: an unidentified item shows "Not identified"; Identify asks the server and shows what it really is', async () => {
   await withPage(sheetPage({
     before: async (t) => {
