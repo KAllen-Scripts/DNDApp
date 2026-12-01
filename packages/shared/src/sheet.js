@@ -22,6 +22,7 @@ import { str, int, newId } from './clean.js';
 import { conditionEffects, normalizeConditions } from './conditions.js';
 import { sheetFlight } from './flight.js';
 import { moduleSheetEffects } from './module-sheet.js';
+import { normalizeLanguages, normalizeTools } from './tools.js';
 
 export { WEAPONS };
 
@@ -190,6 +191,8 @@ export function emptySheet({ name = '', player_name = '' } = {}) {
     abilities: Object.fromEntries(ABILITIES.map((a) => [a, 10])),
     inspiration: false,
     skills: {}, // skill key -> 'proficient' | 'expertise'
+    tools: [], // tools proficient with, each rolling a check: { name, ability, expertise } (tools.js)
+    languages: [], // languages spoken (tools.js)
     hp: { current: null, temp: null },
     hit_dice_spent: {}, // die size -> how many of those hit dice are spent, e.g. { 10: 2, 6: 1 }
     death_saves: { successes: 0, failures: 0 },
@@ -323,6 +326,8 @@ export function normalizeSheet(input = {}) {
   for (const [k, v] of Object.entries(s.skills ?? {})) {
     if (SKILLS[k] && (v === 'proficient' || v === 'expertise')) out.skills[k] = v;
   }
+  out.tools = normalizeTools(s.tools);
+  out.languages = normalizeLanguages(s.languages);
   out.hp = { current: int(s.hp?.current, { min: -999, max: 9999 }), temp: int(s.hp?.temp, { min: 0, max: 9999 }) };
   for (const [die, n] of Object.entries(s.hit_dice_spent ?? {})) {
     const used = int(n, { min: 0, max: 40, fallback: 0 });

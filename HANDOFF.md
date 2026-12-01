@@ -185,6 +185,12 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 ### 2026-11-30: Next session date and who's coming
 - From the gaps list (Table and DM): the DM's 📅 **Next session** in the top bar sets a date, place and note; players see it there and answer Coming / Maybe / Can't make it (`campaign/next-session.js`; settings `next_session`; `GET …/next-session`, `PUT …/next-session/reply`; docs/spec/table.md).
 - Tests: server test/next-session.test.js, web test/next-session.test.js.
+### 2026-12-01: Sheet gaps 4: tools and languages
+- `tools` and `languages` lists on the sheet (`shared/src/tools.js`, `sheet/tools.js`): tool checks roll with proficiency/expertise; names in the proficiencies text offered as chips. Tests: web sheet-tools.
+
+### 2026-12-01: About the app fills the window
+- The guide was a ~500px strip on a 2560px PC (`.map-dialog`'s width won). Now nearly full window, a 14rem index, and features as cards (name, text, example under it); regression test in `web/test/about.test.js`.
+
 ### 2026-12-01: Undo for map editing
 - Gaps list, Maps (DM tools) 2: the DM's **Undo** (map bar, or Ctrl+Z) takes back their last change to a map's set-up or a token they added or removed, from the archived change lines (`maps/undo.js`, `POST .../maps/:mid/undo`; design in docs/spec/maps.md). Tests: server map-undo.test.js, web map-undo.test.js.
 

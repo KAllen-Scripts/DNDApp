@@ -76,6 +76,7 @@ export const GUIDE = [
       { name: 'Rituals', what: 'A ritual spell\'s slot list has "Ritual (no slot, +10 min)". Out of slots, casting offers it as a ritual.', example: 'Detect Magic as a ritual keeps your last 1st-level slot.' },
       { name: 'Spell scrolls', what: 'A scroll in your Inventory has Read: it casts the spell with the scroll\'s DC and is used up. Too high a level? A check comes first.', example: 'Spell Scroll (Fireball): DC 15 Dex save, 8d6 fire.' },
       { name: 'Costly components', what: 'Casting a spell that needs a priced component checks your Inventory, asks if it\'s missing, and uses it up if the spell consumes it.', example: 'Revivify takes the Diamond (300 gp) line away.' },
+      { name: 'Tools & languages', what: 'Tools you know roll a check (ability + proficiency, double with Expertise); languages as chips. Names in your notes are offered to add.', example: "Thieves' tools: +7 with expertise, click to roll." },
       { name: 'Upload a sheet', what: 'A PDF, a photo or a text file. The AI copies it in, keeping numbers that differ from the rules.', example: 'Upload a photo of your paper sheet from last campaign.' },
       { name: 'Review sheet', what: 'Has the AI check the sheet against the books and say what looks off.' },
       { name: 'Several characters', what: 'Characters lists yours: New character, Make active, Rename, Delete. The active one is your token and the one the DM sees.' },
