@@ -58,7 +58,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
    - *The world:* weather, getting lost, a mount's gallop, wagons' cargo, food and water, layers, AI help.
    - *Wiki:* as of an in-game day (needs the clock's history), the old map picture in the past, pictures in players' lore; a players' bestiary.
    - *Pop-out windows:* windows other than the sheet's telling each other about changes.
-   - *Later, planned:* sessions built from notes only ([docs/notes/notes-only-sessions.md](docs/notes/notes-only-sessions.md), SPEC §6.3); a creature library from the books; the rest of the DM screen (on hold).
+   - *Later, planned:* a creature library from the books; the rest of the DM screen (on hold).
 6. **Books folder (owner):** rename `Players Handbook 5th Edition DD.pdf` to `Player's Handbook (2014).pdf`. The 2014 DMG is an EPUB, which isn't read.
 7. **Hosting:** a short player guide; whether the server should start with Windows; whether Claude Code's WebFetch (Find online) can reach home-network addresses; Cloudflare's Browser Cache TTL to "Respect Existing Headers" (it keeps old .js for 4 hours).
 8. **Install workaround (owner's call):** keep typing `npm install --ignore-scripts`, or add `ignore-scripts=true` to a project `.npmrc`.
@@ -193,6 +193,10 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 
 ### 2026-12-01: Loot piles on the map
 - Gaps list, Maps (DM tools) 3: a token's `loot` (coins and things; the DM's **Add loot** dialog, typed or from their items, 💰 on the token); a player next to it presses **Take…** and it lands on their sheet through the DM's Give (`PUT .../tokens/:tid/loot`, `POST .../loot/take`, `normalizeLoot` in shared/map.js, `map/loot.js`). Tests: server map-loot.test.js, web map-loot.test.js.
+
+### 2026-12-01: Sessions built from notes only
+- From the gaps list (Table and DM): a game nobody recorded becomes a session from the players' notes (Notes tab "Send my notes to the archivist", Sessions tab "Build from notes"; `POST …/sessions/from-notes`). No transcript: ingest skips parsing and chunking, attendance is note-takers plus DMs, the archivist is told to build it from notes and map events. A transcript uploaded later reads it again. `PIPELINE_VERSION` 44. The private-note flag still waits on open question 2.
+- Tests: server test/notes-sessions.test.js, web test/notes-sessions.test.js.
 
 ### 2026-12-01: Dying and death saves (gap pick 1)
 - 0 HP now means unconscious + prone, damage at 0 = failed death saves (crit 2), massive damage kills, the server rolls death saves and ticks the pips (POST /sheet/death-save), Stabilise, monsters at 0 skipped in the turn order. One rules file, `shared/src/dying.js`, used by the sheet header, map attacks (with Undo) and the roll. DM switches in settings `dying`. Design: docs/spec/map-combat.md **Dying**. Tests: shared dying.test.js, server attacks/rests, web sheet.

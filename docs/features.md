@@ -124,6 +124,8 @@ Only the DM has it. It lists the archivist's questions (when sources disagree, e
 
 The **Notes** tab: private notes, grouped by session date. Each can be edited or deleted; the archive keeps every version. Changes to notes for a session that was already processed reach the archivist later, like sheet changes.
 
+**Sessions from notes:** for a game nobody recorded, a day with notes but no session has **Send my notes to the archivist** on the Notes tab (the DM has **Build from notes** under "Player notes waiting for a transcript" on the Sessions tab). The archivist builds the session from everyone's notes and the map events of that day; whoever wrote notes, plus the DM, counts as there. If a transcript turns up later, uploading it for that session reads it again with the transcript.
+
 ## What the archivist reads between sessions
 
 Besides transcripts and notes, the archivist gets each player's character sheet (in full the first time, then every change with the time it was saved), notes written, edited or deleted after their session was processed, and handouts (their text, and what the AI read in their pictures: any writing word for word, then what it shows). This runs once things have been quiet for `ARCHIVIST_UPDATES_DELAY_MINUTES` (default 10), so filling in a sheet is one AI run, not one per keystroke. What's only on a sheet stays known only by that player in the knowledge base, though the DM sees every record (as with notes).
