@@ -185,6 +185,12 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 ### 2026-12-01: Sheet gaps 2: spell scrolls
 - Read on a scroll in the Inventory (`POST /sheet/gear/scroll`; `scrollSpellName`, `scrollReading`, `useUpOne` in shared/gear.js): the check for a spell above the character's level, the scroll used up, the spell rolled with the scroll's DC/attack. Tests: web sheet-spells.
 
+### 2026-11-30: View as a player on the map
+- Gaps list, Maps (DM tools) 1: the DM's **View as…** on the map bar shows the map exactly as one player gets it (`GET .../maps/:mid?as=<id>`, the same `maps.view`), drawn as their page draws it (fog and darkvision from their tokens), look only, with Back to your view (`map/view-as.js`). Tests: server maps.test.js "View as", web map-view-as.test.js.
+
+### 2026-11-30: Roll from a Bestiary stat block (map combat gaps)
+- The stat block dialog (Bestiary and map tokens) has roll buttons: attacks' to-hit and damage, save actions' damage, saving throws, checks and skills (`statRolls` in `creatures/stat-block.js`; `statBlockRolls` in `shared/src/map.js` now also reads saves, skills and save actions). Tests: shared map.test.js, web creatures.test.js. From the gaps list (`/mnt/project-files/research/gaps/gaps-2026-11-30.md`, Map combat).
+
 ### 2026-11-30: Sheet gaps 1: spell counts and rituals
 - `shared/src/spell-counts.js` (cantrips and spells known/prepared against the class limit, 2014 and 2024 tables); a line under the slots on the Spells tab, red when over (never blocks). Ritual spells get "Ritual (no slot, +10 min)" in their slot list (`/sheet/spells/cantrip` with `ritual: true`) and are offered as a ritual when slots run out. Tests: shared spell-counts, web sheet-spells, server modules stage 6.
 

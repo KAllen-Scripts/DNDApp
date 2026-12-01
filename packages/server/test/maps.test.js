@@ -401,6 +401,35 @@ test('tokens: hit points and conditions; players see how hurt enemies look, neve
   }
 });
 
+test('View as: the DM gets a map exactly as one player does, or not_shown; players cannot ask', async () => {
+  const t = await setup({ llm: mapLLM() });
+  try {
+    const map = await importMap(t, await terrain(700, 490, { size: 35 }));
+    const base = `/campaigns/${t.campaign.id}/maps/${map.id}`;
+    const add = async (body) => (await t.request('POST', `${base}/tokens`, { body })).json().token;
+    await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id });
+    await add({ kind: 'enemy', name: 'Assassin', hidden: true, hp: { current: 30, max: 30 } });
+    // The players are listed for the DM's picker, never for players.
+    const list = (await t.request('GET', `/campaigns/${t.campaign.id}/maps`)).json();
+    assert.ok(list.players.some((p) => p.id === t.sam.id));
+    assert.equal((await t.request('GET', `/campaigns/${t.campaign.id}/maps`, { as: t.sam.token })).json().players, undefined);
+    // Hidden from players: View as says so.
+    assert.deepEqual((await t.request('GET', `${base}?as=${t.sam.id}`)).json(), { id: map.id, name: map.name, not_shown: true });
+    await t.request('PATCH', base, { body: { shown: true } });
+    const asSam = (await t.request('GET', `${base}?as=${t.sam.id}`)).json();
+    const sams = (await t.request('GET', base, { as: t.sam.token })).json();
+    assert.deepEqual(asSam.tokens.map((x) => x.name), ['Thorin']);
+    assert.deepEqual(asSam.tokens, sams.tokens);
+    assert.ok(!asSam.can_edit);
+    // Not a player of this campaign; and a player can't look through someone else's eyes.
+    assert.equal((await t.request('GET', `${base}?as=999999`)).statusCode, 400);
+    assert.deepEqual((await t.request('GET', `${base}?as=${t.alex.id}`, { as: t.sam.token })).json().tokens.map((x) => x.name), ['Thorin']);
+    assert.equal((await t.request('GET', `${base}?as=${t.alex.id}`, { as: t.sam.token })).json().can_edit, sams.can_edit);
+  } finally {
+    await t.cleanup();
+  }
+});
+
 test("tokens: a player character with a saved sheet shows the sheet's hit points; a change on the map goes on the sheet", async () => {
   const t = await setup({ llm: mapLLM() });
   try {
