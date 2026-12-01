@@ -33,6 +33,7 @@ import { loadCharacters, refreshCharacters, nameTyped } from './characters.js';
 import { traitsList } from './traits.js';
 import { offhandWeapon } from '/shared/attack-extras.js';
 import { withD20Rule } from '/shared/feats.js';
+import { dyingState } from '/shared/dying.js';
 import { attackPlan, combatBar, extrasLine, rollAttackPlan, rollDamagePlan } from './attacks.js';
 import { backgroundBox, backgroundNames, forgetApplied } from './background.js';
 import { forgetHelpTab } from './creation-help.js';
@@ -47,6 +48,7 @@ import { actionSpells, spells } from './spells.js';
 import { applyMode, sheetHeader, sheetMode } from './header.js';
 import { spendBox } from './spend.js';
 import { houseRulesBox } from './modules.js';
+import { downtimeBox } from './downtime.js';
 import { toolsBox } from './tools.js';
 import { showHistory } from './history.js';
 
@@ -831,14 +833,60 @@ export async function restCalled(rest) {
   status(rest.kind === 'long' ? 'The DM called a long rest: your sheet is updated.' : 'The DM called a short rest: spend hit dice to heal.');
 }
 
-const deathSaves = () =>
-  box('Death saves', 'death',
+/**
+ * Death saves at 0 hit points: the pips (editable by hand: the DM's ruling wins), where the character
+ * stands (dying, stable, dead), Roll (the server rolls it and ticks the pips, shared/dying.js) and
+ * Stabilise (a Medicine check or Spare the Dying: three successes).
+ */
+function deathSaves() {
+  const standing = h('p', { class: 'ds-state small', role: 'status' });
+  const rollButton = h('button', { type: 'button', class: 'ghost ds-roll', title: 'The server rolls a d20: 10 or more is a success, a 1 is two failures, a 20 brings you back up with 1 hit point (Shift: advantage, Alt: disadvantage)', onclick: (e) => rollDeathSave(rollModeFromEvent(e)) }, 'Roll a death save');
+  const stabilise = h('button', { type: 'button', class: 'ghost ds-stable', title: 'Someone made a DC 10 Medicine check on you, or cast Spare the Dying: you stop making death saves', onclick: () => {
+    state.sheet.death_saves = { successes: 3, failures: state.sheet.death_saves.failures };
+    changed();
+    status('Stable: no more death saves. You wake with 1 hit point after 1d4 hours, or as soon as you\'re healed.');
+  } }, 'Stabilise');
+  state.renders.push(() => {
+    const max = Number(state.calc.values.hp_max) || 0;
+    const now = state.sheet.hp.current ?? max;
+    const where = dyingState(max ? now : null, state.sheet.death_saves);
+    standing.textContent = { dying: 'Dying: unconscious, rolling death saves.', stable: 'Stable: unconscious, no more death saves.', dead: 'Dead.', up: '' }[where];
+    standing.dataset.state = where;
+    stabilise.hidden = where !== 'dying';
+  });
+  return box('Death saves', 'death',
     h('div', { class: 'ds' },
       ['successes', 'failures'].map((kind) => h('div', { class: `ds-row ds-${kind}` }, h('span', {}, cap(kind)), pips(`death_saves.${kind}`, cap(kind), 3))),
     ),
-    h('button', { type: 'button', class: 'ghost ds-roll', onclick: (e) => roll(withD20Rule('1d20', state.calc.d20), { label: 'Death save', mode: rollModeFromEvent(e) }) }, 'Roll a death save'),
+    standing,
+    h('div', { class: 'ds-buttons' }, rollButton, stabilise),
   );
+}
 
+/**
+ * Roll a death save. Dying, with the campaign's dying rules on: the server rolls it and ticks the pips.
+ * Otherwise (rules off, or not at 0 hit points by the sheet) it's an ordinary d20 roll, ticked by hand.
+ */
+async function rollDeathSave(mode) {
+  const max = Number(state.calc.values.hp_max) || 0;
+  const where = dyingState(max ? (state.sheet.hp.current ?? max) : null, state.sheet.death_saves);
+  if (state.settings?.dying?.on === false || where !== 'dying') {
+    roll(withD20Rule('1d20', state.calc.d20), { label: 'Death save', mode });
+    return;
+  }
+  await flush();
+  await roll('', {
+    label: 'Death save',
+    path: `${base()}/sheet/death-save`,
+    body: mode ? { mode } : {},
+    onServer: (res) => {
+      if (!res.sheet) return;
+      useSheet(res.sheet, res.version, res.number);
+      announce();
+      if (res.death_save) status(`Death save: ${res.total}, ${res.death_save.words}.`);
+    },
+  });
+}
 
 function attacks() {
   const list = h('div', { class: 'sh-table attacks' });
@@ -1311,7 +1359,7 @@ function sheetBody() {
     actions: () => [actionsList()],
     spells: () => [spells()],
     inventory: () => [inventoryPanel, equipment()],
-    features: () => [features(), houseRulesBox({ campaignId: state.campaignId, userId: state.userId, guarded: state.guarded }), box('Additional features & traits', 'd-additional', markdownField('additional_features', { label: 'Additional features & traits', rows: 5 }))],
+    features: () => [features(), houseRulesBox({ campaignId: state.campaignId, userId: state.userId, guarded: state.guarded }), downtimeBox({ state, changed, flush, useSheet }), box('Additional features & traits', 'd-additional', markdownField('additional_features', { label: 'Additional features & traits', rows: 5 }))],
     companions: () => [companions()],
     about: () => [infoBox(), traits(), details()],
   };

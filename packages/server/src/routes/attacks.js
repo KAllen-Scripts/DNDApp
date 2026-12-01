@@ -8,8 +8,10 @@
  */
 import { z } from 'zod';
 import { ROLL_MODES, parseRoll, rollDice } from '@dndapp/shared/dice.js';
-import { PLAYER_KINDS, fallDamage, ownToken, tokensInTemplate } from '@dndapp/shared/map.js';
+import { PLAYER_KINDS, fallDamage, ownToken, snapToken, squarePx, tokensInTemplate } from '@dndapp/shared/map.js';
+import { MANOEUVRES, creatureGrapple, pushedTo, resolveManoeuvre, sheetGrapple } from '@dndapp/shared/manoeuvres.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
+import { conditionsAtHp, damageCharacter } from '@dndapp/shared/dying.js';
 import { spendForAttack } from '@dndapp/shared/attack-extras.js';
 import { COVER, COVER_LEVELS, coverFrom } from '@dndapp/shared/cover.js';
 import { ammoFor, refundAmmo, spendAmmo, unbundle } from '@dndapp/shared/gear.js';
@@ -24,6 +26,7 @@ import { TIMED_PRESETS, addTimed, untilLeft } from '@dndapp/shared/turn-effects.
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
+import { markOnce, onceUsed } from '@dndapp/shared/attack-riders.js';
 import { flanking, mapFacts, spellFacts, tokenFacts } from '../modules/facts.js';
 
 /** Which side a token is on, for "an ally within 5 ft" (Sneak Attack): the party, the enemies, or nobody's. */
@@ -171,7 +174,9 @@ export function registerAttacks(app, r) {
       if (sheet) {
         const near = target ? allyNear(map, token, target) : false;
         const rs = attackRiders(sheet.sheet, sheet.calc.values, x, { edition });
-        if (rs.length) riders[x.id] = rs.map((rd) => ({ id: rd.id, name: rd.name, note: rd.note, dice: rd.dice, ...(rd.hit && { hit: rd.hit }), checked: rd.suggest(sit?.mode ?? 'normal', near), ...(rd.options && { options: rd.options, picked: rd.picked }) }));
+        // Once a turn: one already landed this turn is offered unticked, and said so.
+        const spent = onceUsed(map.combat, token.id);
+        if (rs.length) riders[x.id] = rs.map((rd) => ({ id: rd.id, name: rd.name, note: rd.note, dice: rd.dice, ...(rd.hit && { hit: rd.hit }), checked: !(rd.once && spent.includes(rd.id)) && rd.suggest(sit?.mode ?? 'normal', near), ...(rd.once && spent.includes(rd.id) && { used: true }), ...(rd.options && { options: rd.options, picked: rd.picked }) }));
       }
       return { ...actionView(x), ...(sit && { situation: { mode: sit.mode, reasons: sit.reasons } }) };
     });
@@ -204,7 +209,7 @@ export function registerAttacks(app, r) {
    * token's hit points (to 0 at the lowest; up to the maximum when healed). Returns { change, before, after, note }:
    * change is what to take back on Undo.
    */
-  const applyHp = (cid, m, token, amount, { heal = false, later, reason, by }) => {
+  const applyHp = (cid, m, token, amount, { heal = false, crit = false, later, reason, by }) => {
     const s = sheetOf(cid, token);
     if (s) {
       // The attacker's own sheet may already be changing in this attack (a spell slot): build on that.
@@ -219,17 +224,24 @@ export function registerAttacks(app, r) {
       }
       const current = sheet.hp.current ?? max ?? 0;
       const temp = sheet.hp.temp ?? 0;
+      const savesBefore = { successes: sheet.death_saves?.successes ?? 0, failures: sheet.death_saves?.failures ?? 0 };
       let next = current;
       let nextTemp = temp;
-      if (heal) next = Math.min(max ?? Infinity, Math.max(0, current) + amount);
-      else {
-        const fromTemp = Math.min(temp, amount);
-        nextTemp = temp - fromTemp;
-        next = Math.max(0, current - (amount - fromTemp));
+      let note = '';
+      if (heal) {
+        next = Math.min(max ?? Infinity, Math.max(0, current) + amount);
+        if (next > 0) sheet.death_saves = { successes: 0, failures: 0 };
+      } else {
+        // The dying rules (shared/dying.js): failed death saves at 0 (a critical hit, two), massive damage.
+        const d = damageCharacter({ current, temp, max, death_saves: sheet.death_saves }, amount, { crit, rules: store.getSettings(cid).dying });
+        next = d.current;
+        nextTemp = d.temp;
+        sheet.death_saves = d.death_saves;
+        note = d.massive ? 'dead (massive damage)' : d.dead ? 'dead (three failed death saves)' : d.failed ? `${d.failed} failed death save${d.failed === 2 ? 's' : ''}` : d.down ? 'down' : '';
       }
       sheet.hp = { ...sheet.hp, current: next, temp: nextTemp };
       later.push({ user_id: token.user_id, sheet, reason, by });
-      return { change: { hp: next - current, temp: nextTemp - temp, sheet: true }, before: { current, temp, max }, after: { current: next, temp: nextTemp, max }, note: !heal && next === 0 && current > 0 ? 'down' : '' };
+      return { change: { hp: next - current, temp: nextTemp - temp, sheet: true, saves: savesBefore }, before: { current, temp, max }, after: { current: next, temp: nextTemp, max }, note };
     }
     const t = m.tokens.find((x) => x.id === token.id);
     if (!t?.hp || (t.hp.current == null && t.hp.max == null)) return { change: null, before: null, after: null, note: 'no hit points on its token' };
@@ -251,7 +263,7 @@ export function registerAttacks(app, r) {
       const sheet = later.findLast((l) => l.user_id === token.user_id)?.sheet ?? got.sheet;
       const max = computeSheet(sheet, store.getSettings(cid)).values.hp_max;
       const current = sheet.hp.current ?? max ?? 0;
-      later.push({ user_id: token.user_id, sheet: { ...sheet, hp: { ...sheet.hp, current: Math.min(max ?? Infinity, current - c.hp), temp: Math.max(0, (sheet.hp.temp ?? 0) - (c.temp ?? 0)) } }, reason: 'an attack on the map was undone (by the DM)', by });
+      later.push({ user_id: token.user_id, sheet: { ...sheet, ...(c.saves && { death_saves: c.saves }), hp: { ...sheet.hp, current: Math.min(max ?? Infinity, current - c.hp), temp: Math.max(0, (sheet.hp.temp ?? 0) - (c.temp ?? 0)) } }, reason: 'an attack on the map was undone (by the DM)', by });
       return true;
     }
     if (!token?.hp) return false;
@@ -267,8 +279,15 @@ export function registerAttacks(app, r) {
     for (const uid of new Set(later.map((l) => l.user_id))) {
       const mine = later.filter((l) => l.user_id === uid);
       const { sheet: now } = sheets.get(cid, uid);
-      const { conditions, exhaustion, concentration } = now;
-      sheets.save(cid, uid, { ...mine.at(-1).sheet, conditions, exhaustion, concentration }, { by: mine[0].by, reason: mine.map((l) => l.reason).join('; ') });
+      const { exhaustion } = now;
+      const last = mine.at(-1).sheet;
+      // Dropping to 0 puts on unconscious and prone (and ends concentration); back above 0 takes unconscious off.
+      const on = store.getSettings(cid).dying.on;
+      const before = now.hp.current;
+      const after = last.hp.current;
+      const conditions = conditionsAtHp(now.conditions, before, after, on);
+      const concentration = on && before != null && before > 0 && after != null && after <= 0 ? '' : now.concentration;
+      sheets.save(cid, uid, { ...last, conditions, exhaustion, concentration }, { by: mine[0].by, reason: mine.map((l) => l.reason).join('; ') });
     }
   };
 
@@ -443,6 +462,9 @@ export function registerAttacks(app, r) {
     const defenses = new Map(targets.map((t) => [t.id, defensesOf(a.cid, t, edition)]));
     const riders = [...(pre.sheet ? attackRiders(pre.sheet.sheet, pre.sheet.calc.values, action, { edition, picks: body.rider_options }).filter((rd) => body.riders.includes(rd.id)) : []), ...mods.riders];
     // What the riders use up (Divine Smite's slot, a superiority die...): refused now if there's none left, spent below on a hit.
+    // Once a turn (Sneak Attack, Colossus Slayer…): a player can't add one that already landed this turn; the DM can.
+    const again2 = riders.filter((rd) => rd.once && onceUsed(map.combat, attacker?.id).includes(rd.id));
+    if (again2.length && !dm) throw new BadRequestError(`${again2.map((rd) => rd.name).join(' and ')} ${again2.length > 1 ? 'are' : 'is'} once a turn and already landed this turn. Untick ${again2.length > 1 ? 'them' : 'it'} to attack.`);
     const spends = riders.filter((rd) => rd.spend).map((rd) => ({ ...rd.spend, name: rd.name }));
     let sheetAfterSpends = null;
     if (spends.length && pre.sheet) {
@@ -498,6 +520,12 @@ export function registerAttacks(app, r) {
           entry.action.turn_use = use;
         }
       }
+      // Once-a-turn riders that landed (on a hit) count for this turn.
+      const onceIds = riders.filter((rd) => rd.once).map((rd) => rd.id);
+      if (attacker && onceIds.length && result.targets.some((x) => x.hit === true)) {
+        const marked = markOnce(m.combat, attacker.id, onceIds);
+        if (marked) entry.action.once = marked;
+      }
       const under = [];
       for (const res of result.targets) {
         const token = m.tokens.find((t) => t.id === res.id);
@@ -508,7 +536,7 @@ export function registerAttacks(app, r) {
             entry.status = 'pending';
           } else {
             const reason = res.heal ? `healed ${res.amount} by ${from.name}'s ${action.name} on the map` : `took ${res.amount} damage from ${from.name}'s ${action.name} on the map`;
-            Object.assign(t, applyHp(a.cid, m, token, res.amount, { heal: !!res.heal, later, reason, by: a.userId }), { status: 'applied' });
+            Object.assign(t, applyHp(a.cid, m, token, res.amount, { heal: !!res.heal, crit: !!res.crit, later, reason, by: a.userId }), { status: 'applied' });
             if (!res.heal) t.concentration = concentration(m, token, defenses.get(token.id), res.amount, !!sheetOf(a.cid, token));
           }
         }
@@ -689,6 +717,69 @@ export function registerAttacks(app, r) {
   });
 
   /**
+   * Grapple or shove (shared/manoeuvres.js): { attacker, target, kind: grapple | shove, push? }. A player with their
+   * own token, at a creature they can see within 5 ft (the DM: any, anywhere). 2014: Athletics against the target's
+   * better of Athletics or Acrobatics; 2024: the target's better of a Strength or Dexterity save against DC 8 + Str
+   * + proficiency. A win gives Grappled, or Prone, or pushes the target 5 ft away. It goes in the Attack log as a
+   * card (Undo takes the condition off) and, in a fight, uses the attacker's action on their turn. Returns
+   * { map, attack, rolls }.
+   */
+  app.post('/campaigns/:cid/maps/:mid/manoeuvre', async (request) => {
+    const a = access(request);
+    mustBeOn(a.cid);
+    const { map, view } = viewableMap(request);
+    const dm = a.role === 'dm';
+    const body = z.object({ attacker: z.string().max(20), target: z.string().max(20), kind: z.enum(Object.keys(MANOEUVRES)), push: z.boolean().default(false) }).parse(request.body ?? {});
+    const attacker = actorOf(request, a, map, view, body.attacker);
+    const seen = (dm ? map.tokens : view.tokens).find((t) => t.id === body.target);
+    if (!seen || seen.id === attacker.id) throw new NotFoundError('No such target');
+    const target = map.tokens.find((t) => t.id === seen.id);
+    if (!dm && tokenGap(map, attacker, target) > 5) throw new BadRequestError(`${target.name} is too far away: you have to be next to them.`);
+    const edition = await editions.of(a.cid);
+    const numbers = (t) => {
+      const s = sheetOf(a.cid, t, edition);
+      return { name: t.name, size: t.size, conditions: t.conditions, ...(s ? sheetGrapple(s.calc.values) : creatureGrapple(t.stats)) };
+    };
+    const defenses = defensesOf(a.cid, target, edition);
+    const res = resolveManoeuvre({ kind: body.kind, push: body.push, edition: edition === '2024' ? '2024' : '2014', attacker: numbers(attacker), target: { ...numbers(target), saves: defenses.saves, sheetSave: defenses.sheetSave }, random });
+    if (!res.ok) throw new BadRequestError(res.why);
+    const id = newTokenId();
+    const what = body.kind === 'grapple' ? 'Grapple' : body.push ? 'Shove (push 5 ft)' : 'Shove (knock prone)';
+    const saved = maps.change(a.cid, map.id, (m) => {
+      const t = m.tokens.find((x) => x.id === target.id);
+      const entry = {
+        id, at: new Date().toISOString(), by: a.userId, status: 'done',
+        attacker: { id: attacker.id, name: attacker.name, kind: attacker.kind },
+        action: { name: res.by ? `${what} · Athletics ${res.by.total}` : `${what} · DC ${res.dc}`, kind: 'save', manoeuvre: body.kind, dc: res.dc, save: res.save.ability, half: false, slot: null, used: null, dice: '', riders: [], two_hands: false },
+        template: null, targets: [],
+      };
+      const fighter = m.combat?.entries.find((e) => e.id === attacker.id);
+      if (fighter) {
+        const use = m.combat.turn === attacker.id ? 'action' : 'reaction';
+        if (!(fighter.used ?? []).includes(use)) {
+          fighter.used = [...(fighter.used ?? []), use];
+          entry.action.turn_use = use;
+        }
+      }
+      const line = { id: target.id, name: target.name, kind: target.kind, status: 'none', save: res.save, rolled: [], amount: 0, conditions: [], notes: [], change: null, before: null, after: null, concentration: null };
+      if (t && res.condition) {
+        line.conditions = [res.condition];
+        line.conditions_added = t.conditions.includes(res.condition) ? [] : [res.condition];
+        t.conditions = [...new Set([...t.conditions, res.condition])];
+      }
+      if (t && res.push) {
+        Object.assign(t, snapToken(m, t, ...Object.values(pushedTo(m, attacker, t, squarePx(m)))));
+        line.notes.push('pushed 5 ft away');
+      }
+      if (!res.success) line.notes.push(body.kind === 'grapple' ? 'breaks the hold' : 'stands firm');
+      entry.targets.push(line);
+      m.attacks = [...(m.attacks ?? []), entry];
+    }, { by: a.userId, reason: `${body.kind}: ${attacker.name} → ${target.name}` });
+    const out = maps.view(saved, a);
+    return { map: out, attack: out.attacks.find((e) => e.id === id) ?? null, rolls: res.rolls };
+  });
+
+  /**
    * A spell in play: { do: end | again | break, target? }. end: it ends (its area goes, the conditions it
    * gave come off, the caster stops concentrating); the DM, or whoever controls the caster. again: rolled
    * again for whoever is in its area now (a creature that walks into Entangle; Spirit Guardians' damage on a
@@ -820,6 +911,9 @@ export function registerAttacks(app, r) {
         }
         const fighter = e.action.turn_use && m.combat?.entries.find((x) => x.id === e.attacker.id);
         if (fighter) fighter.used = (fighter.used ?? []).filter((u) => u !== e.action.turn_use);
+        // Its once-a-turn riders can be used again this turn.
+        const onceEntry = e.action.once && m.combat?.entries.find((x) => x.id === e.attacker.id);
+        if (onceEntry && onceEntry.once?.at === e.action.once.at) onceEntry.once.ids = onceEntry.once.ids.filter((x) => !e.action.once.ids.includes(x));
         if (e.action.used && e.action.slot) {
           const attacker = m.tokens.find((t) => t.id === e.attacker.id);
           const s = attacker && sheetOf(a.cid, attacker);
@@ -837,7 +931,7 @@ export function registerAttacks(app, r) {
         }
         const amount = body.do === 'half' ? Math.floor(t.amount / 2) : t.amount;
         const reason = t.heal ? `healed ${amount} by ${e.attacker.name}'s ${e.action.name} on the map` : `took ${amount} damage from ${e.attacker.name}'s ${e.action.name} on the map`;
-        const res = applyHp(a.cid, m, token, amount, { heal: !!t.heal, later, reason, by: a.userId });
+        const res = applyHp(a.cid, m, token, amount, { heal: !!t.heal, crit: !!t.crit, later, reason, by: a.userId });
         Object.assign(t, { change: res.change, before: res.before, after: res.after, status: 'applied', amount });
         if (res.note) t.notes = [...(t.notes ?? []), res.note];
         if (!t.heal) t.concentration = concentration(m, token, defensesOf(a.cid, token, '2014'), amount, !!sheetOf(a.cid, token));

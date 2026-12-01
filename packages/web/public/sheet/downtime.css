@@ -1,0 +1,16 @@
+/* The Downtime box (sheet/downtime.js). */
+.downtime .dt-days { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem; }
+.downtime .dt-num { width: 5rem; }
+.dt-projects { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.6rem; }
+.dt-project { display: grid; gap: 0.3rem; padding: 0.45rem 0.55rem; border: 1px solid var(--border); border-radius: 8px; }
+.dt-project.finished { opacity: 0.75; }
+.dt-head { display: flex; gap: 0.35rem; align-items: center; }
+.dt-head .dt-name { flex: 1; min-width: 0; font-weight: 600; }
+.dt-progress { height: 0.45rem; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.dt-progress > span { display: block; height: 100%; background: var(--accent); }
+.dt-facts, .dt-spend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.dt-facts .dt-num, .dt-spend .dt-num { width: 4.2rem; }
+.dt-done { color: var(--accent); }
+.dt-notes { width: 100%; }
+.dt-add { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.dt-add input[type=text] { flex: 1; min-width: 10rem; }

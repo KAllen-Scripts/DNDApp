@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { AI_EFFORTS, aiSettingsProblem } from '../llm/settings.js';
 import { ATTACK_DAMAGE, EDITIONS, LEVEL_UP_WHO, NEXT_SESSION_REPLIES, TRAVEL_PARTS, TRAVEL_TIME, WEIGHT_RULES } from '@dndapp/shared/settings.js';
+import { DYING_PARTS } from '@dndapp/shared/dying.js';
 
 export function registerAccounts(app, r) {
   const { access, auth, config, db, requireAdmin, search, store } = r;
@@ -67,7 +68,7 @@ export function registerAccounts(app, r) {
   /**
    * Change the campaign's settings (DM): { weight?: 'capacity' | 'variant' | 'ignore',
    * edition?: '2014' | '2024' | null (null: not chosen, follow the books), level_up?: 'player' | 'dm', travel?: { time?, roads?, terrain?,
-   * vehicles?, marches?, encounters? }, attacks?: { on?, damage?: 'auto' | 'dm', show_ac? } (shared/settings.js; the rest
+   * vehicles?, marches?, encounters? }, attacks?: { on?, damage?: 'auto' | 'dm', show_ac? }, dying?: { on?, massive?, skip? } (shared/settings.js, dying.js; the rest
    * stay as they were), backgrounds?: the DM's own backgrounds, the whole list (shared/backgrounds.js) }. Everyone in
    * it hears `settings` live.
    */
@@ -79,6 +80,7 @@ export function registerAccounts(app, r) {
       level_up: z.enum(Object.keys(LEVEL_UP_WHO)).optional(),
       travel: z.object({ time: z.enum(Object.keys(TRAVEL_TIME)), ...Object.fromEntries(Object.keys(TRAVEL_PARTS).map((k) => [k, z.boolean()])) }).partial().strict().optional(),
       attacks: z.object({ on: z.boolean(), damage: z.enum(Object.keys(ATTACK_DAMAGE)), show_ac: z.boolean() }).partial().strict().optional(),
+      dying: z.object(Object.fromEntries(Object.keys(DYING_PARTS).map((k) => [k, z.boolean()]))).partial().strict().optional(),
       // The DM's own backgrounds, the whole list (shared/backgrounds.js cleans each one).
       backgrounds: z.array(z.record(z.string(), z.unknown())).max(MAX_CUSTOM_BACKGROUNDS).optional(),
       // The campaign's calendar, whole (shared/calendar.js cleans it), or null for "Day N".
@@ -94,6 +96,7 @@ export function registerAccounts(app, r) {
       body.next_session = { ...body.next_session, replies: same ? before.replies : {} };
     }
     if (body.attacks) body.attacks = { ...store.getSettings(a.cid).attacks, ...body.attacks };
+    if (body.dying) body.dying = { ...store.getSettings(a.cid).dying, ...body.dying };
     // Travel switches change one at a time.
     if (body.travel) body.travel = { ...store.getSettings(a.cid).travel, ...body.travel };
     if (body.wiki) body.wiki = { ...store.getSettings(a.cid).wiki, ...body.wiki };

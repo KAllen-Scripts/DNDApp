@@ -34,6 +34,26 @@ export function restHeard(rest) {
   restCalled(rest);
 }
 
+/** Downtime days for the ticked players (shared/downtime.js): they bank them on their sheets and spend them on projects. */
+function downtimeRow(ticks, players, result, nameOf) {
+  const days = h('input', { type: 'number', min: 1, max: 3650, step: 1, value: 7, class: 'rest-days', 'aria-label': 'Downtime days to give' });
+  const why = h('input', { type: 'text', maxLength: 200, placeholder: 'Why (a week in town)', 'aria-label': 'Why' });
+  const give = async () => {
+    const chosen = ticks.filter((t) => t.checked).map((t) => Number(t.value));
+    if (!chosen.length) return (result.textContent = 'Tick at least one player.');
+    try {
+      const res = await state.guarded(() => api('POST', `${base()}/downtime`, { days: Number(days.value) || 1, to: chosen.length === players.length ? 'everyone' : chosen, reason: why.value.trim() }));
+      if (!res) return;
+      result.textContent = `${res.days} downtime day${res.days === 1 ? '' : 's'} for ${res.given.map(nameOf).join(', ') || 'nobody'}.${res.skipped.length ? ` ${res.skipped.map(nameOf).join(', ')} ${res.skipped.length === 1 ? 'has' : 'have'} no sheet yet.` : ''}`;
+    } catch (err) {
+      result.textContent = `Couldn't do that: ${err.message}`;
+    }
+  };
+  return h('div', { class: 'rest-downtime small' },
+    h('strong', {}, 'Downtime: '), days, ' days ', why,
+    h('button', { type: 'button', class: 'ghost', onclick: give }, 'Give days'));
+}
+
 async function openDialog() {
   const dialog = $('#rest-dialog');
   const [members, { edition, rests }] = await Promise.all([
@@ -75,6 +95,7 @@ async function openDialog() {
       h('p', { class: 'muted small' }, h('strong', {}, 'Short rest: '), WHAT.short()),
       h('p', { class: 'muted small' }, h('strong', {}, 'Long rest: '), WHAT.long(edition), ` (${edition} rules)`),
       h('label', { class: 'map-check small', title: 'Anyone on a journey moves along too' }, clock, ' Move the in-game clock on (an hour for a short rest, 8 hours for a long one)'),
+      downtimeRow(ticks, players, result, nameOf),
       result,
       notes,
       rests.length ? h('details', {}, h('summary', { class: 'small' }, 'Recent rests'), list) : list,

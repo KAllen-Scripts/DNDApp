@@ -25,6 +25,7 @@ const VENDOR_FILES = {
 const MODULES = {
   'shared/sheet.js': '@dndapp/shared/sheet.js',
   'shared/conditions.js': '@dndapp/shared/conditions.js',
+  'shared/downtime.js': '@dndapp/shared/downtime.js',
   'shared/starting-gear.js': '@dndapp/shared/starting-gear.js',
   'shared/dice.js': '@dndapp/shared/dice.js',
   'shared/rolls.js': '@dndapp/shared/rolls.js',
@@ -74,6 +75,7 @@ const MODULES = {
   'shared/wiki-templates.js': '@dndapp/shared/wiki-templates.js',
   'shared/bestiary.js': '@dndapp/shared/bestiary.js',
   'shared/modules.js': '@dndapp/shared/modules.js',
+  'shared/dying.js': '@dndapp/shared/dying.js',
   'shared/turn-effects.js': '@dndapp/shared/turn-effects.js',
   'vendor/marked.js': 'marked',
   'vendor/purify.js': 'dompurify',
