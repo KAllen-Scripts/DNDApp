@@ -185,6 +185,11 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 ### 2026-12-01: Sheet gaps 7: level up picks
 - The Level up dialog asks for Expertise, fighting styles and other `combat.choices` picks the level adds, and a new class's multiclass skill; multiclass proficiencies written on the sheet (`expertiseAt`, `newChoicePicks`, `MULTICLASS_PROFICIENCIES`, `multiclassSkills` in shared/level-up.js; the route takes `skills`, `expertise`, `choices`). Tests: shared and web level-up.
 
+### 2026-12-01: Campaign module engine gaps (PRs #192, #197, #212)
+- From the gaps list (Campaign modules, engine): new moments `turn.end`, `fight.started`, `fight.ended`, `initiative.rolled`, `damage.taken`, `healed`, `condition.added/removed`, `level.up`, `death_save.made`, `concentration.ended`, `spell.ended`, `item.used`, `item.bought`, `item.sold`; new actions `set_initiative`, `start_fight`, `give_item`, `give_coins` (docs/spec/modules.md stage 9). The damage/condition/level/death-save/spell moments come from a watcher on every map and sheet change (`modules/watch.js`, `maps.watch`, `sheets.watch`), so the dying-rules thread's death saves are heard already when they tick the sheet's pips.
+- Still open: followers trailing a dragged leader, a companion's checks, nothing tried with the real AI.
+- Tests: server test/modules.test.js (fights, watched moments, items and coins).
+
 ### 2026-12-01: Sheer raised areas
 - Gaps list, Maps (DM tools) 5 (last part): a raised area ticked **Sheer** can only be walked on or off by stairs or a ladder (or by climbers and flyers): `sheerBlocked` in map-height.js, in `moveBlocked`. Tests: shared sheer-edges.test.js, server heights.test.js "sheer".
 

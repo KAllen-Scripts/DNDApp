@@ -443,6 +443,7 @@ export const GUIDE = [
       { name: 'Page code failed', what: 'The AI tries to fix it; the DM sees why on the card, with Fix with the AI. Add ?safe to the address to run none.' },
       { name: 'After an update', what: 'Every module is checked again; the AI fixes any that broke (a new version you can go back from), or pauses it and says why.' },
       { name: 'Moments they hear', what: 'Attacks, damage and healing, conditions on and off, turns and fights starting and ending, initiative, death saves, a level gained, rests, rolls, checks, spells cast or ending, moves, the clock.', example: 'A sorcerer\'s spell has a 5% chance to surge.' },
+      { name: 'Giving things', what: 'A module can give a character an item or coins, or take coins back, on their sheet. It also hears items used, bought and sold.', example: 'Reward button: a Lucky coin and 25 gp.' },
       { name: 'Fights', what: 'A module can start a fight on a map, or change a creature\'s place in the initiative order.', example: 'Ambush: bringing the players here starts a fight.' },
       { name: 'The AI in play', what: 'A module can ask the AI for a few words at the table, a few times an hour at most.', example: 'A crit, narrated in a sentence.' },
       { name: 'Sheet numbers', what: 'A module can add to a character\'s AC, speed, saves, hit point maximum or spell DC, shown on their sheet.', example: 'Hardy heroes: +5 to every hit point maximum.' },
