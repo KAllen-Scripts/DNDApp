@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: The players' compendium
+- From the gaps list (Table and DM): ⚙ → **Compendium** for everyone: the SRD 5.1's spells, monsters, magic items, equipment, conditions and rules, searched on the server, dice as inline rolls (`server/src/compendium/`, `routes/compendium.js`, `campaign/compendium.js`, `scripts/compendium/build.js`; docs/spec/table.md).
+- Tests: server test/compendium.test.js, web test/compendium.test.js.
 ### 2026-12-01: Sheet gaps 5: restore an earlier sheet version
 - ⋯ More → History (`sheet/history.js`), `GET /sheet/history`, `POST /sheet/restore` (`sheets.history`, `sheets.atVersion`). Tests: web sheet-history.
 
