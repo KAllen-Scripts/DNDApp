@@ -709,11 +709,14 @@ export function normalizeCombat(c, tokens = []) {
       moved: round(num(e.moved, { min: 0, max: 1_000_000, fallback: 0 }), 2),
       // Surprised at the start of the fight (until its first turn is over).
       ...(e.surprised === true && { surprised: true }),
+      // Holding its turn back (Delay) until it says it acts; what it readied (the Ready action), until its next turn.
+      ...(e.delayed === true && { delayed: true }),
+      ...(typeof e.ready === 'string' && e.ready.trim() && { ready: e.ready.trim().slice(0, 120) }),
     });
   }
   const sorted = sortCombat(entries, tokens);
   const turn = sorted.some((e) => e.id === c.turn && e.init != null) ? c.turn : null;
-  return { round: Math.round(num(c.round, { min: 1, max: 9999, fallback: 1 })), turn, entries: sorted };
+  return { round: Math.round(num(c.round, { min: 1, max: 9999, fallback: 1 })), turn, entries: sorted, ...(c.grouped === true && { grouped: true }) };
 }
 
 /**
@@ -734,18 +737,30 @@ export function sortCombat(entries, tokens = []) {
 }
 
 /**
- * The next (dir 1) or previous (dir -1) turn: { round, turn }. Only entries
- * with an initiative take turns. Going past the last one starts the next
- * round; going back past the first returns to the previous round (never
- * before round 1). Null when nobody has rolled yet.
- */
-/**
  * Surprise (the gaps list, 2026-11-30). 2014 PHB: a surprised creature can't move or act on its first turn, so in
  * round 1 its turn is passed over (and its surprise ends). 2024 PHB: it rolls initiative with disadvantage and
  * takes its turns as usual. Moving on from `combat` (next turn): returns { round, turn, skipped: [ids] }, the
  * turn after stepTurn with surprised entries passed over in round 1 under 2014 rules. The caller clears their
  * `surprised` (surpriseOver).
  */
+/** Creatures that share an initiative when grouped: the same name less a number ("Goblin 3" → "goblin"). */
+export const initiativeGroup = (name) => String(name ?? '').replace(/\s*#?\d+$/, '').trim().toLowerCase();
+
+/**
+ * Where a delayed entry goes when it acts (the gaps list, 2026-11-30: delay a turn): straight after the turn now
+ * (after all who share its number, such as a group of goblins; at the top when no turn has started). Returns { init, mod } for it: between the current one's
+ * initiative and the next one's (the current one's, a tenth lower, when they're level).
+ */
+export function actAfterTurn(combat, id) {
+  const order = combat.entries.filter((e) => e.init != null && !e.delayed && e.id !== id);
+  const at = order.findIndex((e) => e.id === combat.turn);
+  if (at < 0) return { init: order.length ? Math.round((order[0].init + 0.5) * 100) / 100 : 10, mod: order[0]?.mod ?? 0 };
+  const cur = order[at];
+  const next = order[at + 1];
+  const init = next && next.init < cur.init ? (cur.init + next.init) / 2 : cur.init - 0.1;
+  return { init: Math.round(init * 100) / 100, mod: cur.mod ?? 0 };
+}
+
 export function nextTurnPastSurprise(combat, edition = '2014') {
   const skipped = [];
   let at = stepTurn(combat, 1);
@@ -763,8 +778,14 @@ export function surpriseOver(combat, ids = []) {
   for (const e of combat.entries) if (combat.round > 1 || ids.includes(e.id)) delete e.surprised;
 }
 
+/**
+ * The next (dir 1) or previous (dir -1) turn: { round, turn }. Only entries
+ * with an initiative take turns, and not one holding its turn back (`delayed`). Going past the last one starts the next
+ * round; going back past the first returns to the previous round (never
+ * before round 1). Null when nobody has rolled yet.
+ */
 export function stepTurn(combat, dir = 1) {
-  const order = combat.entries.filter((e) => e.init != null).map((e) => e.id);
+  const order = combat.entries.filter((e) => e.init != null && !e.delayed).map((e) => e.id);
   if (!order.length) return null;
   const i = order.indexOf(combat.turn);
   if (i < 0) return { round: combat.round, turn: dir > 0 ? order[0] : combat.turn };

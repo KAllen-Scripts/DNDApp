@@ -1,13 +1,13 @@
 /**
  * On a map in play: the fight (initiative and turns) and spell templates (areas of effect anyone can place).
  */
-import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, nextTurnPastSurprise, stepTurn, surpriseOver } from '@dndapp/shared/map.js';
+import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, actAfterTurn, nextTurnPastSurprise, stepTurn, surpriseOver } from '@dndapp/shared/map.js';
 import { endMapSpell, expireMapSpells } from '@dndapp/shared/spell-effects.js';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
-import { applyInitiative, beginFight, combatFacts as fightFacts, fightModules, initiativeMod, rollEntry } from '../maps/fight.js';
+import { applyInitiative, beginFight, combatFacts as fightFacts, fightModules, initiativeMod, rollEntry, rollNpcs } from '../maps/fight.js';
 import { mapFacts, sheetsFor, tokenFacts } from '../modules/facts.js';
 import { applyToMap } from '../modules/apply.js';
 
@@ -67,7 +67,11 @@ export function registerCombat(app, r) {
     const { map, view } = viewableMap(request);
     const body = z
       .object({
-        action: z.enum(['start', 'end', 'next', 'prev', 'add', 'remove', 'roll', 'set', 'surprise']),
+        action: z.enum(['start', 'end', 'next', 'prev', 'add', 'remove', 'roll', 'set', 'surprise', 'delay', 'act', 'ready']),
+        // start: creatures of one kind share an initiative roll.
+        group: z.boolean().optional(),
+        // ready: what it's waiting for ("when the door opens, I shoot"); empty takes it off.
+        text: z.string().max(120).optional(),
         ids: z.array(z.string().max(20)).max(MAX_TOKENS).optional(),
         // start: who's caught by surprise; surprise (the DM): this token is (true) or isn't (false).
         surprised: z.union([z.array(z.string().max(20)).max(MAX_TOKENS), z.boolean()]).optional(),
@@ -83,14 +87,20 @@ export function registerCombat(app, r) {
     if (!dm) {
       const own = token && token.user_id === request.user.id;
       const ownTurn = body.action === 'next' && combat.turn != null && map.tokens.find((t) => t.id === combat.turn)?.user_id === request.user.id;
-      if (!((body.action === 'roll' || body.action === 'set') && own) && !ownTurn) {
+      // Delay and Ready on their own token's turn; Act for their own token that's holding its turn back.
+      const onTurn = own && combat.turn === token.id;
+      const ownMove = (['delay', 'ready'].includes(body.action) && onTurn) || (body.action === 'act' && own);
+      if (!((body.action === 'roll' || body.action === 'set') && own) && !ownTurn && !ownMove) {
         throw new AuthError(body.action === 'next' ? "It isn't your turn." : 'Only the DM can do that', 403);
       }
     }
-    if ((body.action === 'set' || body.action === 'remove' || body.action === 'surprise') && !token) throw new BadRequestError('Which token?');
+    if (['set', 'remove', 'surprise', 'delay', 'act', 'ready'].includes(body.action) && !token) throw new BadRequestError('Which token?');
+    const entryOf = (id) => combat?.entries.find((e) => e.id === id);
+    if (body.action === 'delay' && combat.turn !== token.id) throw new BadRequestError(`It isn't ${token.name}'s turn.`);
+    if (body.action === 'act' && !entryOf(token.id)?.delayed) throw new BadRequestError(`${token.name} isn't holding its turn back.`);
     if (body.action === 'surprise' && combat.round > 1) throw new BadRequestError('Surprise only counts in the first round.');
     if (body.action === 'set' && body.init === undefined) throw new BadRequestError('What did they roll?');
-    if (token && ['roll', 'set', 'remove', 'surprise'].includes(body.action) && !combat.entries.some((e) => e.id === token.id)) {
+    if (token && ['roll', 'set', 'remove', 'surprise', 'delay', 'act', 'ready'].includes(body.action) && !combat.entries.some((e) => e.id === token.id)) {
       throw new BadRequestError(`${token.name} isn't in the fight.`);
     }
     if ((body.action === 'next' || body.action === 'prev') && !stepTurn(combat, 1)) throw new BadRequestError('Roll initiative first.');
@@ -104,10 +114,10 @@ export function registerCombat(app, r) {
     const roll = (m, entry) => rolls.push(rollEntry(sheets, a.cid, m, entry, edition));
     let skipped = [];
     let setOne = null;
-    const reasons = { start: 'fight started', end: 'fight ended', next: 'next turn', prev: 'previous turn' };
+    const reasons = { start: 'fight started', end: 'fight ended', next: 'next turn', prev: 'previous turn', delay: 'turn held back', act: 'acts now', ready: 'readied' };
     const saved = maps.change(a.cid, map.id, (m) => {
       if (body.action === 'start') {
-        rolls.push(...beginFight(sheets, a.cid, m, body.ids ?? null, { surprised: Array.isArray(body.surprised) ? body.surprised : [], edition }));
+        rolls.push(...beginFight(sheets, a.cid, m, body.ids ?? null, { surprised: Array.isArray(body.surprised) ? body.surprised : [], edition, grouped: !!body.group }));
       } else if (body.action === 'end') {
         m.combat = null;
       } else if (body.action === 'next' || body.action === 'prev') {
@@ -119,6 +129,9 @@ export function registerCombat(app, r) {
           skipped = at.skipped;
           Object.assign(m.combat, { round: at.round, turn: at.turn });
           surpriseOver(m.combat, [...(ending ? [ending] : []), ...skipped]);
+          // A readied action lasts until the start of its next turn.
+          const now = m.combat.entries.find((e) => e.id === m.combat.turn);
+          if (now) delete now.ready;
         }
         // A new turn: its token hasn't moved yet.
         if (body.action === 'next') for (const e of m.combat.entries) if (e.id === m.combat.turn) e.moved = 0;
@@ -134,7 +147,32 @@ export function registerCombat(app, r) {
       } else if (body.action === 'roll') {
         const kindOf = (e) => m.tokens.find((t) => t.id === e.id)?.kind;
         const which = token ? m.combat.entries.filter((e) => e.id === token.id) : m.combat.entries.filter((e) => e.init == null && kindOf(e) !== 'pc');
-        for (const e of which) roll(m, e);
+        if (token) for (const e of which) roll(m, e);
+        else rolls.push(...rollNpcs(sheets, a.cid, m, which, edition));
+      } else if (body.action === 'delay') {
+        // Holds its turn back: out of the order until it acts; the turn goes on (passing over surprised ones as Next does).
+        const at = nextTurnPastSurprise(m.combat, edition);
+        const e = m.combat.entries.find((x) => x.id === token.id);
+        if (at.turn === token.id) {
+          Object.assign(m.combat, { turn: null }); // alone in the fight: nobody's turn until it acts
+        } else {
+          Object.assign(m.combat, { round: at.round, turn: at.turn });
+          surpriseOver(m.combat, [token.id, ...at.skipped]);
+          const now = m.combat.entries.find((x) => x.id === m.combat.turn);
+          if (now) delete now.ready;
+          for (const x of m.combat.entries) if (x.id === m.combat.turn) x.moved = 0;
+        }
+        e.delayed = true;
+      } else if (body.action === 'act') {
+        // Its turn comes straight after the one now; it keeps that place in later rounds.
+        const e = m.combat.entries.find((x) => x.id === token.id);
+        Object.assign(e, actAfterTurn(m.combat, token.id));
+        delete e.delayed;
+        if (m.combat.turn == null) m.combat.turn = token.id;
+      } else if (body.action === 'ready') {
+        const e = m.combat.entries.find((x) => x.id === token.id);
+        if (body.text?.trim()) e.ready = body.text.trim();
+        else delete e.ready;
       } else if (body.action === 'surprise') {
         const e = m.combat.entries.find((x) => x.id === token.id);
         if (body.surprised === true) e.surprised = true;

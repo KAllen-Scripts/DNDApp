@@ -134,6 +134,7 @@ For running a fight, the DM has:
 - **Stat block (AI)**: fills in an enemy's 5e stat block, hit points and size, copied from the DM's own creature of that name if there is one, else from the group's books (it says which book and page), else from the AI's memory. Only the DM sees it.
 - **Who is it?** in Add token: pick the Kind, then a player, one of your creatures or someone from the campaign's records, with a search box (put someone the archivist knows about on the map and read their record from there).
 - **Token pictures** for NPCs and enemies (optionally every token with the same name).
+- **Group, delay and ready**: tick **Group identical creatures** before starting and Goblin 1, Goblin 2… roll once and go together. On your turn, **Delay** takes you out of the order until you press **Act** (you go straight after the turn then), and **Ready…** notes what you're waiting for (shown as ⚑ until your next turn).
 - **Surprise**: **With surprise…** starts a fight and lets the DM tick who's caught off guard (or press ! on a row in round 1). Under 2014 rules their first turn is passed over; under 2024 they roll initiative with disadvantage.
 - **Initiative**: start a fight; NPCs roll with their stat block's Dex, players roll their own (or type it); turns and rounds, a ring on whose turn it is.
 - **Darkness and lights**: night or underground, torches and other lights (placed, carried, or suggested by the AI's wall draft), darkvision per token.

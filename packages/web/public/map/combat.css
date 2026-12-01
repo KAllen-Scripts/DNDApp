@@ -67,3 +67,5 @@
 .map-combat li .surprise-toggle { opacity: 0.45; font-weight: 700; }
 .map-combat li .surprise-toggle.on { opacity: 1; color: #e0a800; }
 .surprise-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.25rem 0.75rem; margin: 0.5rem 0; }
+.map-combat li .readied { flex: none; color: #e0a800; }
+.map-combat li .delayed { flex: none; font-style: italic; }

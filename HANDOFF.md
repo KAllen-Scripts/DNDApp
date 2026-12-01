@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Initiative extras: group, delay, ready (map combat gaps)
+- Group identical creatures (one roll per kind), Delay / Act, Ready… in the turn order (`initiativeGroup`, `actAfterTurn`, `stepTurn` skipping `delayed` in shared map.js; `rollNpcs` in maps/fight.js; routes/combat.js; map/combat.js). Tests: server and web combat.test.js.
+
 ### 2026-12-01: Surprise at the start of a fight (map combat gaps)
 - **With surprise…** in the turn order (and a ! per row in round 1): 2014 passes over a surprised creature's first turn, 2024 rolls its initiative with disadvantage (`nextTurnPastSurprise`/`surpriseOver` in shared map.js, `rollEntry` in maps/fight.js, routes/combat.js, table.js for a player's roll). Tests: server and web combat.test.js.
 
