@@ -21,6 +21,7 @@ import { attackRiders } from './attack-riders.js';
 import { offhandWeapon, planAttack, planSpell } from './attack-extras.js';
 import { COVER } from './cover.js';
 import { spellBeams, spellConditions, spellEffects } from './spell-effects.js';
+import { legendaryCost, perDayOf, rechargeOf, sectionLines } from './monster-actions.js';
 
 export { attackRiders };
 
@@ -209,9 +210,7 @@ function damageIn(text) {
  */
 export function creatureActions(text) {
   const out = [];
-  for (const raw of clean(text).split('\n')) {
-    const line = raw.trim();
-    if (!line) continue;
+  for (const { line, section } of sectionLines(text)) {
     const hit = line.match(/(?:attack(?: roll)?)[*_]*\s*:[*_\s]*([+-]\s*\d{1,2})|([+-]\s*\d{1,2})\s+to hit/i);
     const save = line.match(/DC\s*(\d{1,2})\s+(strength|dexterity|constitution|intelligence|wisdom|charisma)\s+saving throw/i)
       ?? line.match(/(strength|dexterity|constitution|intelligence|wisdom|charisma)\s+saving throw[*_]*\s*:[*_\s]*DC\s*(\d{1,2})/i);
@@ -219,12 +218,14 @@ export function creatureActions(text) {
     const name = nameOf(line);
     if (!name || /^(saving throws?|skills|senses)$/i.test(name)) continue;
     const id = `stat:${out.length}`;
+    // Monster turns (monster-actions.js): which part it's in, Recharge 5-6, N/Day, a legendary option's cost.
+    const uses = { section, recharge: rechargeOf(name), per_day: perDayOf(line), ...(section === 'legendary' && { legendary_cost: legendaryCost(line) }) };
     if (hit) {
       const after = line.slice(Math.max(0, line.search(/hit\s*:/i)));
       out.push({
         id, name, source: 'stat', kind: 'attack', bonus: Number((hit[1] ?? hit[2]).replace(/\s+/g, '')), dc: null, save: '',
         damage: damageIn(after), damage2: null, ranged: /ranged (?:weapon |spell )?attack/i.test(line) && !/melee or ranged/i.test(line), finesse: false, magical: /spell attack|magical/i.test(line),
-        area: null, half: false, level: null, upcast: false, ability: '', text: line.slice(0, 600),
+        area: null, half: false, level: null, upcast: false, ability: '', text: line.slice(0, 600), ...uses,
       });
     } else {
       const [dc, ability] = /^\d/.test(save[1]) ? [save[1], save[2]] : [save[2], save[1]];
@@ -233,7 +234,7 @@ export function creatureActions(text) {
         id, name, source: 'stat', kind: 'save', bonus: null, dc: Number(dc), save: ABILITY_BY_WORD[ability.toLowerCase()],
         damage: damageIn(fail >= 0 ? line.slice(fail) : line), damage2: null, ranged: false, finesse: false, magical: true,
         area: spellArea({ description: line }), half: halvesOnSave(line), level: null, upcast: false, ability: '', text: line.slice(0, 600),
-        conditions: spellConditions(line),
+        conditions: spellConditions(line), ...uses,
       });
     }
     if (out.length >= 16) break;

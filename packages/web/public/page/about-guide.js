@@ -222,6 +222,20 @@ export const GUIDE = [
     ],
   },
   {
+    id: 'monsters',
+    icon: '🐉',
+    title: 'Monster turns',
+    who: 'The DM',
+    intro: 'What a stat block lets a creature do on its turn, counted for you.',
+    spec: ['map-combat.md'],
+    items: [
+      { name: 'Multiattack', what: 'A creature\'s Multiattack in one tap: each attack it makes rolls in turn at one target, a card each.', example: 'Dragon: bite, claw, claw at the fighter.' },
+      { name: 'Recharge and uses a day', what: 'A used Recharge 5–6 ability is greyed out until a d6 at the start of its turn brings it back. 2/Day abilities and spell slots count down.', example: 'Fire Breath: not yet (rolled 3).' },
+      { name: 'Legendary actions', what: 'The DM spends them from the picker between turns; they come back on its turn. A failed save on a card has Legendary Resistance.', example: 'Wing Attack costs 2 of 3.' },
+      { name: 'Lair actions', what: 'A stat block with lair actions gives the fight a Lair turn on initiative 20 (losing ties). Tick Lair in the turn order to switch it.', example: 'On 20: magma erupts.' },
+    ],
+  },
+  {
     id: 'fog',
     icon: '◐',
     title: 'Fog, walls and sight',
