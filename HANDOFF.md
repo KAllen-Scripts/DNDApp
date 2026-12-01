@@ -185,6 +185,9 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 
 ### 2026-12-01: Start and end of turn (gap 4)
 Next turn now works the end of the last turn and the start of the new one: saves again (Hold Person, Hideous Laughter… read from the spell text, `spellTurns`), ongoing damage (Phantasmal Killer, burning, Acid Arrow's second hit), and **timed effects** (`timed` on the map: Dodge, Shield, Vex, Sap, Slow, Stunning Strike, your own) ending at the start or end of the right turn; Vex/Sap/Slow added by an attack's mastery. Turn order shows them with ✕ and a **+ Effect until a turn** form. Design: docs/spec/map-combat.md "Start and end of turn". Code: shared/turn-effects.js, routes/turns.js, web map/timed.js. Tests: server turns.test.js, shared turn-effects.test.js, web combat.test.js.
+### 2026-12-01: Weather, water and light spilling past walls
+- Gaps list, Maps (DM tools) 6: Fog & sight's **Weather** (`map.weather`: rain, snow, mist), Edit map's **Water** (terrain with `water`, ripples), and at night a faint unclipped lift round each light (`map/weather.js`, lighting.js). Looks only. Tests: server walls.test.js "weather", web map-weather.test.js. Needs a look on Kenny's phone (docs/vscode-checks.md).
+
 ### 2026-12-01: Sheet gaps 7: level up picks
 - The Level up dialog asks for Expertise, fighting styles and other `combat.choices` picks the level adds, and a new class's multiclass skill; multiclass proficiencies written on the sheet (`expertiseAt`, `newChoicePicks`, `MULTICLASS_PROFICIENCIES`, `multiclassSkills` in shared/level-up.js; the route takes `skills`, `expertise`, `choices`). Tests: shared and web level-up.
 

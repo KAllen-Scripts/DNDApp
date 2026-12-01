@@ -383,6 +383,7 @@ export function normalizeMap(input = {}) {
     // Roofs and ceilings (feet above the ground): flyers can't go over the walls under them (see moveBlocked).
     roofs: normalizeRoofs(m.roofs, image),
     // A ceiling over the whole map (a dungeon, a cave), in feet; null for open sky outside the roofs.
+    weather: WEATHER.includes(m.weather) ? m.weather : 'none',
     ceiling: m.ceiling == null ? null : round(num(m.ceiling, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1),
     // How tall its walls are (feet) for flyers going over them; null: WALL_HEIGHT_FT.
     wall_height: m.wall_height == null ? null : round(num(m.wall_height, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1),
@@ -1090,8 +1091,12 @@ export function normalizeTerrain(list, image = {}) {
       .map((p) => [round(num(p?.[0], { min: 0, max: width, fallback: 0 }), 1), round(num(p?.[1], { min: 0, max: height, fallback: 0 }), 1)]);
     if (points.length < 3) continue;
     seen.add(a.id);
-    out.push({ id: String(a.id), points, source: pick(a.source, WALL_SOURCES, 'dm') });
+    // Water (a river, a pond): difficult terrain that ripples in play.
+    out.push({ id: String(a.id), points, ...(a.water === true && { water: true }), source: pick(a.source, WALL_SOURCES, 'dm') });
   }
   return out;
 }
+
+/** Weather drawn over a map in play (the DM's Fog & sight): none, rain, snow or mist. Looks only. */
+export const WEATHER = ['none', 'rain', 'snow', 'mist'];
 
