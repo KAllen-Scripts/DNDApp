@@ -50,7 +50,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
    - *The world:* weather, getting lost, a mount's gallop, wagons' cargo, food and water, layers, AI help.
    - *Wiki:* as of an in-game day (needs the clock's history), the old map picture in the past, pictures in players' lore; a players' bestiary.
    - *Pop-out windows:* windows other than the sheet's telling each other about changes.
-   - *Later, planned:* sessions built from notes only ([docs/notes/notes-only-sessions.md](docs/notes/notes-only-sessions.md), SPEC §6.3); glossary and speaker-map editing on the page; a creature library from the books; the rest of the DM screen (on hold).
+   - *Later, planned:* sessions built from notes only ([docs/notes/notes-only-sessions.md](docs/notes/notes-only-sessions.md), SPEC §6.3); a creature library from the books; the rest of the DM screen (on hold).
 6. **Books folder (owner):** rename `Players Handbook 5th Edition DD.pdf` to `Player's Handbook (2014).pdf`. The 2014 DMG is an EPUB, which isn't read.
 7. **Hosting:** a short player guide; whether the server should start with Windows; whether Claude Code's WebFetch (Find online) can reach home-network addresses; Cloudflare's Browser Cache TTL to "Respect Existing Headers" (it keeps old .js for 4 hours).
 8. **Install workaround (owner's call):** keep typing `npm install --ignore-scripts`, or add `ignore-scripts=true` to a project `.npmrc`.
@@ -181,6 +181,10 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-12-01: Who's who and name spellings on the page
+- From the gaps list (Table and DM): the Sessions tab's **Who's who and name spellings** box edits the speaker map and the glossary (`campaign/speakers.js`, the existing PUT routes; SPEC §6.3).
+- Tests: web test/speakers.test.js.
 
 ### 2026-11-30: Next session date and who's coming
 - From the gaps list (Table and DM): the DM's 📅 **Next session** in the top bar sets a date, place and note; players see it there and answer Coming / Maybe / Can't make it (`campaign/next-session.js`; settings `next_session`; `GET …/next-session`, `PUT …/next-session/reply`; docs/spec/table.md).
