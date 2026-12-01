@@ -27,6 +27,7 @@ import { TIMED_PRESETS, addTimed, untilLeft } from '@dndapp/shared/turn-effects.
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
+import { ROLL_VISIBILITY } from '../table/rolls.js';
 import { markOnce, onceUsed } from '@dndapp/shared/attack-riders.js';
 import { flanking, mapFacts, spellFacts, tokenFacts } from '../modules/facts.js';
 
@@ -89,8 +90,26 @@ const CUSTOM = z.object({
 });
 
 export function registerAttacks(app, r) {
-  const { access, editions, maps, modules, sheets, spells, store, viewableMap } = r;
+  const { access, editions, maps, modules, rolls, sheets, spells, store, viewableMap } = r;
   const random = r.random;
+
+  /**
+   * The dice of an attack, a spell, a fall or a grapple go in the campaign's roll log too (the gaps list,
+   * 2026-11-30), as whoever made it, shared as their tray's "Who sees my rolls" says (`visibility` in the
+   * body, else everyone). A hidden attacker's, or on a map not every player is shown, go only to the DM (and
+   * whoever rolled). Rolls for someone else's token are named for it ("Goblin 2: Scimitar vs Thorin: to hit").
+   * Returns `out` unchanged.
+   */
+  const toRollLog = (request, a, map, actor, out) => {
+    const list = (out?.rolls ?? []).filter((x) => x?.result?.terms);
+    if (!rolls || !list.length) return out;
+    const asked = ROLL_VISIBILITY.includes(request.body?.visibility) ? request.body.visibility : 'party';
+    const unseen = !map.shown || (map.shown_to && map.shown_to.length) || actor?.hidden || actor?.hidden_from?.length;
+    const visibility = unseen && asked === 'party' ? 'dm' : asked;
+    const who = actor && actor.kind !== 'pc' ? `${actor.name}: ` : '';
+    for (const x of list) rolls.record(a.cid, a.userId, { label: `${who}${x.label ?? ''}`, result: x.result, visibility });
+    return out;
+  };
 
   const attackSettings = (cid) => store.getSettings(cid).attacks;
   const mustBeOn = (cid) => {
@@ -667,7 +686,7 @@ export function registerAttacks(app, r) {
     let action;
     let uses = null;
     let label = '';
-    if (body.multiattack && !body.custom) return multiattack({ request, a, map, view, dm, body, attacker, edition });
+    if (body.multiattack && !body.custom) return toRollLog(request, a, map, attacker, await multiattack({ request, a, map, view, dm, body, attacker, edition }));
     if (body.custom) {
       // The DM's own: anything, from any token or none; nothing spent, no riders.
       pre = { list: [], sheet: null };
@@ -721,7 +740,7 @@ export function registerAttacks(app, r) {
     } else {
       throw new BadRequestError(action.area ? `Place ${action.name}'s area on the map first.` : 'Pick who to attack.');
     }
-    return perform({ a, map, dm, body, attacker, pre, action, targets, template, edition, uses, label });
+    return toRollLog(request, a, map, attacker, perform({ a, map, dm, body, attacker, pre, action, targets, template, edition, uses, label }));
   });
 
   /**
@@ -795,7 +814,7 @@ export function registerAttacks(app, r) {
       const t = m.tokens.find((x) => x.id === token.id);
       if (t) t.elevation = 0;
     }, { by: a.userId, reason: `${token.name} fell ${feet} ft` });
-    return { ...out, map: maps.view(after, a), feet };
+    return toRollLog(request, a, map, null, { ...out, map: maps.view(after, a), feet });
   });
 
   /**
@@ -858,7 +877,7 @@ export function registerAttacks(app, r) {
       m.attacks = [...(m.attacks ?? []), entry];
     }, { by: a.userId, reason: `${body.kind}: ${attacker.name} → ${target.name}` });
     const out = maps.view(saved, a);
-    return { map: out, attack: out.attacks.find((e) => e.id === id) ?? null, rolls: res.rolls };
+    return toRollLog(request, a, map, attacker, { map: out, attack: out.attacks.find((e) => e.id === id) ?? null, rolls: res.rolls });
   });
 
   /**
@@ -904,7 +923,7 @@ export function registerAttacks(app, r) {
         .filter((t) => !holds || !sp.affected.some((x) => x.id === t.id))
         .map((t) => ({ ...t, cover: coverFrom(map, { id: null, x: template.x, y: template.y }, t) }));
       const noRiders = { mode: 'normal', use_slot: false, riders: [], rider_options: {}, two_hands: false, slot: sp.slot ?? undefined, ...(custom && { custom: custom.data }) };
-      return perform({ a, map, dm, body: noRiders, attacker: caster ?? null, pre, action, targets, template, edition, again: sp });
+      return toRollLog(request, a, map, caster, perform({ a, map, dm, body: noRiders, attacker: caster ?? null, pre, action, targets, template, edition, again: sp }));
     }
     // break
     const under = sp.affected.find((x) => x.id === body.target);
@@ -940,7 +959,7 @@ export function registerAttacks(app, r) {
       }];
     }, { by: a.userId, reason: `${full.name} rolls against ${sp.name}` });
     const out = maps.view(saved, a);
-    return { map: out, attack: out.attacks.find((e) => e.id === id) ?? null, rolls: [{ label: `${full.name}: ${ABILITY_NAMES[roll.ability]} ${roll.kind}`, result: roll.result }], ended };
+    return toRollLog(request, a, map, null, { map: out, attack: out.attacks.find((e) => e.id === id) ?? null, rolls: [{ label: `${full.name}: ${ABILITY_NAMES[roll.ability]} ${roll.kind}`, result: roll.result }], ended });
   });
 
   /**

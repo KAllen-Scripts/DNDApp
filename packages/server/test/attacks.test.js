@@ -617,3 +617,34 @@ test('regression: Sneak Attack (once a turn) can land only once in a turn; a new
     await t.cleanup();
   }
 });
+
+test('attacks from the map go in the roll log: the player\'s shared as their tray says, a hidden attacker\'s only with the DM', async () => {
+  const { t, dice, base, add, sheet, attack } = await table();
+  try {
+    const rolls = async (as) => (await t.request('GET', `/campaigns/${t.campaign.id}/rolls`, { as })).json().rolls;
+    await sheet(t.sam, { classes: [{ name: 'Fighter', subclass: '', level: 1 }], abilities: { str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 10 }, inventory: [RAPIER] });
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5, hp: { current: 12, max: 12 }, stats: { text: GOBLIN } });
+    const lurker = await add({ kind: 'enemy', name: 'Lurker', x: 52.5, y: 87.5, hidden: true, hp: { current: 9, max: 9 }, stats: { text: GOBLIN } });
+    const rapier = (await t.request('GET', `${base}/tokens/${thorin.id}/actions?target=${goblin.id}`, { as: t.sam.token })).json().actions.find((x) => x.name === 'Rapier');
+    dice.next(15, 4);
+    let res = await attack({ attacker: thorin.id, action: rapier.id, target: goblin.id, visibility: 'party' }, t.sam.token);
+    assert.equal(res.statusCode, 200, res.body);
+    const seen = await rolls(t.alex.token);
+    const hit = seen.find((r) => /^Rapier vs Goblin: to hit/.test(r.label));
+    assert.ok(hit && hit.result.natural === 15 && hit.name === 'Thorin' && hit.visibility === 'party', JSON.stringify(seen));
+    assert.ok(seen.some((r) => /^Rapier.*damage/.test(r.label)), JSON.stringify(seen.map((r) => r.label)));
+    // Kept to himself: the others don't get it.
+    await attack({ attacker: thorin.id, action: rapier.id, target: goblin.id, visibility: 'self' }, t.sam.token);
+    assert.equal((await rolls(t.alex.token)).length, seen.length);
+    assert.ok((await rolls(t.sam.token)).length > seen.length);
+    // The hidden lurker's attack: the DM's roll, named for it, not for the players.
+    const scimitar = (await t.request('GET', `${base}/tokens/${lurker.id}/actions?target=${thorin.id}`)).json().actions.find((x) => x.name === 'Scimitar');
+    res = await attack({ attacker: lurker.id, action: scimitar.id, target: thorin.id });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.equal((await rolls(t.alex.token)).length, seen.length);
+    assert.ok((await rolls()).some((r) => r.label.startsWith('Lurker: Scimitar vs Thorin') && r.visibility === 'dm'));
+  } finally {
+    await t.cleanup();
+  }
+});

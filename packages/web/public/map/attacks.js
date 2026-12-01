@@ -12,7 +12,7 @@ import { base, report, state, status } from './state.js';
 import { onMap, renderTokens, setTool } from './map.js';
 import { renderMeasureTools, renderRuler } from './ruler.js';
 import { renderPinTool } from './pins.js';
-import { hideRollResult, nextD20Mode, showRolls } from '../dice/dice.js';
+import { hideRollResult, nextD20Mode, share, showRolls } from '../dice/dice.js';
 import { $, h } from '../page/dom.js';
 
 const ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha', athletics: 'Athletics', acrobatics: 'Acrobatics' };
@@ -497,7 +497,8 @@ async function send(body, path = 'attack') {
   if (body.attacker == null) delete body.attacker;
   let res;
   try {
-    res = await state.guarded(() => api('POST', `${base()}/${map.id}/${path}`, body));
+    // The dice go in the roll log too, shared as the tray says.
+    res = await state.guarded(() => api('POST', `${base()}/${map.id}/${path}`, { ...body, visibility: share() }));
   } catch (err) {
     return report(err);
   }

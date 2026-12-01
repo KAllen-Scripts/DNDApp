@@ -98,6 +98,30 @@ const color = (v, fallback) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).to
 /** A token id: short and random enough for one map. */
 export const isTokenId = (id) => /^[a-z0-9]{6,16}$/.test(String(id));
 
+export const MAX_LOOT_LINES = 50;
+const LOOT_COINS = ['cp', 'sp', 'ep', 'gp', 'pp'];
+
+/**
+ * What a loot pile holds (a defeated creature's pockets, a chest): coins and item lines, or null for none.
+ * An item line is { id, item (the DM's item's id, or null), name (what players see), text, qty }.
+ */
+export function normalizeLoot(l) {
+  if (!l || typeof l !== 'object') return null;
+  const coins = Object.fromEntries(LOOT_COINS.map((c) => [c, Math.max(0, Math.min(1e9, Math.trunc(Number(l.coins?.[c]) || 0)))]));
+  const seen = new Set();
+  const items = (Array.isArray(l.items) ? l.items : []).map((x) => ({
+    id: isTokenId(x?.id) ? String(x.id) : '',
+    item: x?.item != null && /^[\w-]{1,64}$/.test(String(x.item)) ? String(x.item) : null,
+    name: str(x?.name, 120),
+    text: str(x?.text, 2000),
+    qty: Math.max(1, Math.min(999, Math.trunc(Number(x?.qty) || 1))),
+  })).filter((x) => x.id && x.name && !seen.has(x.id) && seen.add(x.id)).slice(0, MAX_LOOT_LINES);
+  return { coins, items };
+}
+
+/** Is there anything in it? */
+export const lootLeft = (l) => !!l && (l.items.length > 0 || LOOT_COINS.some((c) => l.coins[c] > 0));
+
 export function normalizeToken(t = {}, map) {
   const kind = pick(t.kind, TOKEN_KINDS, 'npc');
   const size = TOKEN_SIZES.includes(Number(t.size)) ? Number(t.size) : 1;
@@ -118,6 +142,8 @@ export function normalizeToken(t = {}, map) {
     // Hidden from only these players (the rest see it as usual): the one who didn't spot the pickpocket.
     hidden_from: [...new Set((Array.isArray(t.hidden_from) ? t.hidden_from : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50),
     stats: normalizeStats(t.stats),
+    // A loot pile: what players near it can take (null: none).
+    loot: normalizeLoot(t.loot),
     // The archivist's record this token stands for (the DM's; players only get the name).
     // The title is kept too: record ids can change when the knowledge base is rebuilt.
     record: normalizeRecordLink(t.record),
