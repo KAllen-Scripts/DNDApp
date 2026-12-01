@@ -2,9 +2,11 @@
  * On a map in play: the fight (initiative and turns) and spell templates (areas of effect anyone can place).
  */
 import crypto from 'node:crypto';
-import { MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, dexModifier, stepTurn } from '@dndapp/shared/map.js';
+import { LAIR_TURN, MAX_TEMPLATES, MAX_TOKENS, TEMPLATE_SHAPES, dexModifier, stepTurn } from '@dndapp/shared/map.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { endMapSpell, expireMapSpells } from '@dndapp/shared/spell-effects.js';
+import { creatureActions } from '@dndapp/shared/attacks.js';
+import { fightStartUses, monsterFeatures, turnStartUses } from '@dndapp/shared/monster-actions.js';
 import { z } from 'zod';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
@@ -73,7 +75,9 @@ export function registerCombat(app, r) {
     const { map, view } = viewableMap(request);
     const body = z
       .object({
-        action: z.enum(['start', 'end', 'next', 'prev', 'add', 'remove', 'roll', 'set']),
+        action: z.enum(['start', 'end', 'next', 'prev', 'add', 'remove', 'roll', 'set', 'lair']),
+        // lair: lair actions on initiative 20 on or off.
+        on: z.boolean().optional(),
         ids: z.array(z.string().max(20)).max(MAX_TOKENS).optional(),
         id: z.string().max(20).optional(),
         init: z.number().int().min(-20).max(99).optional(),
@@ -81,6 +85,7 @@ export function registerCombat(app, r) {
       .parse(request.body ?? {});
     const dm = a.role === 'dm';
     const combat = map.combat;
+    if (body.action === 'lair' && !dm) throw new AuthError('Only the DM can do that', 403);
     const token = body.id !== undefined ? (dm ? map.tokens : view.tokens).find((t) => t.id === body.id) : null;
     if (body.id !== undefined && !token) throw new NotFoundError('No such token');
     if (body.action !== 'start' && !combat) throw new BadRequestError("There's no fight on this map. Start one first.");
@@ -108,12 +113,19 @@ export function registerCombat(app, r) {
       Object.assign(entry, { init: die + mod, mod });
       rolls.push({ id: t.id, name: t.name, d20: die, mod, total: die + mod });
     };
-    const reasons = { start: 'fight started', end: 'fight ended', next: 'next turn', prev: 'previous turn' };
+    const reasons = { start: 'fight started', end: 'fight ended', next: 'next turn', prev: 'previous turn', lair: 'lair actions' };
+    // Recharge rolls at the start of a creature's turn (monster-actions.js), for the DM.
+    const recharge = [];
     const saved = maps.change(a.cid, map.id, (m) => {
       if (body.action === 'start') {
         const ids = new Set(body.ids ?? m.tokens.map((t) => t.id));
         m.combat = { round: 1, turn: null, entries: m.tokens.filter((t) => ids.has(t.id)).map((t) => ({ id: t.id, init: null, mod: null })) };
         for (const e of m.combat.entries) if (m.tokens.find((t) => t.id === e.id).kind !== 'pc') roll(m, e);
+        // Monsters start a fight with their Recharge abilities and legendary actions ready; one with lair actions
+        // in its stat block gives the fight a lair turn on initiative 20.
+        const fighting = m.tokens.filter((t) => ids.has(t.id));
+        for (const t of fighting) if (t.spent) t.spent = fightStartUses(t.spent);
+        m.combat.lair = fighting.some((t) => t.kind !== 'pc' && t.stats?.text && !!monsterFeatures(t.stats.text).lair);
       } else if (body.action === 'end') {
         m.combat = null;
       } else if (body.action === 'next' || body.action === 'prev') {
@@ -122,6 +134,17 @@ export function registerCombat(app, r) {
         if (body.action === 'next') for (const e of m.combat.entries) if (e.id === m.combat.turn) e.moved = 0;
         // Spells whose time is up end (Entangle's minute is 10 rounds), taking their areas and conditions with them.
         if (body.action === 'next') expireMapSpells(m);
+        // A creature's turn starts: its legendary actions come back, its spent Recharge abilities roll a d6.
+        const t = body.action === 'next' && m.tokens.find((x) => x.id === m.combat.turn);
+        if (t?.spent) {
+          const res = turnStartUses(t.spent, creatureActions(t.stats?.text), () => r.random(6));
+          t.spent = res.spent;
+          recharge.push(...res.rolls.map((r) => ({ ...r, token: t.name })));
+        }
+      } else if (body.action === 'lair') {
+        const on = body.on ?? !m.combat.lair;
+        if (!on && m.combat.turn === LAIR_TURN) Object.assign(m.combat, stepTurn(m.combat, 1));
+        m.combat.lair = on;
       } else if (body.action === 'add') {
         for (const id of body.ids ?? []) {
           if (m.tokens.some((t) => t.id === id) && !m.combat.entries.some((e) => e.id === id)) m.combat.entries.push({ id, init: null, mod: null });
@@ -140,7 +163,7 @@ export function registerCombat(app, r) {
     // Campaign modules: a new round, then the new turn's creature (regeneration, ongoing damage, morale…).
     const notes = body.action === 'next' && modules ? turnModules(a, saved, combat.round, request.user.id) : [];
     const latest = notes.length ? maps.get(a.cid, map.id) : saved;
-    return { map: maps.view(latest, a), rolls, ...(notes.length && { notes }) };
+    return { map: maps.view(latest, a), rolls, ...(notes.length && { notes }), ...(dm && recharge.length && { recharge }) };
   });
 
   // ---------- spell templates (areas of effect anyone can place) ----------

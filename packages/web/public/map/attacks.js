@@ -128,12 +128,18 @@ export async function pickAction({ attacker = null, target = null }) {
       startTargeting(attacker, x, opts);
     };
     const sit = x.situation && x.situation.mode !== 'normal' ? h('span', { class: `small attack-sit ${x.situation.mode}` }, `${MODES[x.situation.mode]}: ${x.situation.reasons.join(', ')}`) : null;
-    return h('div', { class: 'attack-row', 'data-action': x.id },
-      h('button', { type: 'button', class: 'attack-go', onclick: go },
+    // A creature's Recharge ability not back yet, a use a day or a slot used up (monster-actions.js): greyed, with why;
+    // the DM can bring a Recharge ability back by hand.
+    const blocked = x.blocked ? h('span', { class: 'small attack-blocked' }, x.blocked, ' ',
+      x.recharge && state.canEdit ? h('button', { type: 'button', class: 'ghost small', 'data-ready': x.id, onclick: () => setUses(attacker, { do: 'ready', name: x.name }, () => pickAction({ attacker, target })) }, 'Recharged') : null) : null;
+    const usesText = [x.recharge?.min ? `recharge ${x.recharge.min === 6 ? '6' : `${x.recharge.min}–6`}` : x.recharge ? 'recharges on a rest' : '', x.per_day ? `${x.per_day}/day` : ''].filter(Boolean).join(', ');
+    return h('div', { class: `attack-row${x.blocked ? ' blocked' : ''}`, 'data-action': x.id },
+      h('button', { type: 'button', class: 'attack-go', disabled: !!x.blocked, onclick: go },
         h('strong', {}, x.name),
-        h('span', { class: 'muted small' }, [actionText(x), x.uses].filter(Boolean).join(' · ')),
+        h('span', { class: 'muted small' }, [actionText(x), x.uses, usesText].filter(Boolean).join(' · ')),
       ),
       sit,
+      blocked,
       ...(riders.length || twoHands || slotPick || useSlot ? [h('div', { class: 'attack-opts' },
         ...riders,
         twoHands ? h('label', { class: 'map-check small' }, twoHands, ` Two hands (${x.damage2})`) : null,
@@ -143,8 +149,9 @@ export async function pickAction({ attacker = null, target = null }) {
       )] : []),
     );
   });
-  const attacks = rows.filter((_, i) => res.actions[i].source !== 'spell');
+  const attacks = rows.filter((_, i) => res.actions[i].source !== 'spell' && !res.actions[i].legendary_cost);
   const spells = rows.filter((_, i) => res.actions[i].source === 'spell');
+  const monster = res.monster ? monsterRows(res, { attacker, target, mode: () => mode, dialog }) : { top: [], legendary: [], uses: null };
   const unit = res.unit ?? 'ft';
   dialog.replaceChildren(
     h('form', { method: 'dialog', class: 'map-dialog-inner attack-picker', onsubmit: (e) => e.preventDefault() },
@@ -155,8 +162,11 @@ export async function pickAction({ attacker = null, target = null }) {
         target ? '' : ' · then tap who (an area spell: place it)',
       ),
       modeRow,
+      monster.uses,
+      ...monster.top,
       attacks.length ? h('h3', {}, 'Attacks') : null,
       ...attacks,
+      ...monster.legendary,
       spells.length ? h('h3', {}, 'Spells') : null,
       ...spells,
       !rows.length ? h('p', { class: 'muted' }, attacker.kind === 'pc' ? 'Nothing on the character sheet to use yet: equip a weapon in the Inventory, or add attacks and spells.' : `Its stat block has no attacks the app can read. Fill it in (Stat block) and try again${state.canEdit ? ', or make your own with Something else' : ''}.`) : null,
@@ -168,6 +178,86 @@ export async function pickAction({ attacker = null, target = null }) {
   );
   dialog.onclose = null;
   dialog.showModal();
+}
+
+// ---------- a creature's turn: Multiattack, legendary actions, what it has left ----------
+
+/** Change what a creature has used (the DM): a legendary action with nothing to roll, a Recharge back, a new day. */
+async function setUses(token, body, then) {
+  try {
+    const res = await state.guarded(() => api('POST', `${base()}/${state.current.id}/tokens/${token.id}/uses`, body));
+    if (!res) return;
+    onMap(res.map);
+    then?.();
+  } catch (err) {
+    report(err);
+  }
+}
+
+/**
+ * The picker's rows for a creature with a stat block (routes/attacks.js `monster`): what it has left, its
+ * Multiattack in one tap, and its legendary actions (an option that attacks rolls that attack and spends its
+ * cost; one with nothing to roll, such as Detect, is spent with Use).
+ */
+function monsterRows(res, { attacker, target, mode, dialog }) {
+  const { multiattack, legendary, left } = res.monster;
+  const send_ = (body) => {
+    dialog.close();
+    state.lastAttacker = attacker.id;
+    nextD20Mode({ used: true });
+    if (target) return send({ attacker: attacker.id, target: target.id, ...body });
+    startTargeting(attacker, { id: body.action ?? '', name: body.name, source: 'stat', kind: 'attack' }, body);
+  };
+  const bits = [
+    left.legendary ? `Legendary actions ${left.legendary.left} of ${left.legendary.of}` : '',
+    left.resistance ? `Legendary Resistance ${left.resistance.left} of ${left.resistance.of} today` : '',
+    ...left.daily.map((d) => `${d.name} ${d.left} of ${d.of} today`),
+    ...left.slots.map((x) => `${ORD[x.level]}-level slots ${x.left} of ${x.of}`),
+  ].filter(Boolean);
+  const anyUsed = left.daily.some((d) => d.left < d.of) || left.slots.some((x) => x.left < x.of) || (left.resistance && left.resistance.left < left.resistance.of) || left.recharge.some((r) => !r.ready);
+  const uses = bits.length || anyUsed ? h('p', { class: 'muted small attack-uses' }, bits.join(' · '),
+    state.canEdit && anyUsed ? h('button', { type: 'button', class: 'ghost small', title: 'A new day: uses a day, spell slots, Legendary Resistance and Recharge abilities all come back', onclick: () => setUses(attacker, { do: 'rest' }, () => pickAction({ attacker, target })) }, 'New day') : null) : null;
+  const top = [];
+  if (multiattack) {
+    const what = multiattack.steps.map((st) => `${st.name}${st.count > 1 ? ` ×${st.count}` : ''}`).join(', ');
+    top.push(h('div', { class: 'attack-row multiattack', 'data-action': 'multiattack' },
+      h('button', { type: 'button', class: 'attack-go', onclick: () => send_({ multiattack: true, name: 'Multiattack', mode: mode() }) },
+        h('strong', {}, 'Multiattack'),
+        h('span', { class: 'muted small' }, `${what}, one after another${multiattack.guess ? ' (the app\'s best guess from its wording)' : ''}`),
+      ),
+      multiattack.also.length ? h('span', { class: 'small muted' }, `It also uses ${multiattack.also.join(' and ')}: do that on its own.`) : null,
+    ));
+  }
+  const legendaryRows = [];
+  if (legendary) {
+    legendaryRows.push(h('h3', {}, `Legendary actions (${left.legendary?.left ?? 0} of ${left.legendary?.of ?? legendary.per_round} left)`));
+    for (const [i, o] of legendary.options.entries()) {
+      const action = o.action ? res.actions.find((x) => x.id === o.action) : null;
+      const short = (left.legendary?.left ?? 0) < o.cost;
+      const cost = o.cost > 1 ? ` · costs ${o.cost}` : '';
+      if (action) {
+        legendaryRows.push(h('div', { class: `attack-row legendary${short ? ' blocked' : ''}`, 'data-legendary': String(i) },
+          h('button', { type: 'button', class: 'attack-go', disabled: short, onclick: () => {
+            if (action.area && !target) {
+              dialog.close();
+              return placeArea(attacker, action, { mode: mode(), legendary: i });
+            }
+            send_({ action: action.id, name: o.name, legendary: i, mode: mode() });
+          } },
+            h('strong', {}, o.name),
+            h('span', { class: 'muted small' }, `${actionText(action)}${cost}`),
+          )));
+      } else {
+        legendaryRows.push(h('div', { class: `attack-row legendary${short ? ' blocked' : ''}`, 'data-legendary': String(i) },
+          h('span', { class: 'attack-text' }, h('strong', {}, o.name), ' ', h('span', { class: 'muted small' }, `${o.text}${cost}`)),
+          state.canEdit ? h('button', { type: 'button', class: 'ghost small', disabled: short, onclick: () => setUses(attacker, { do: 'legendary', cost: o.cost }, () => {
+            dialog.close();
+            status(`${attacker.name} used ${o.name} (a legendary action).`);
+          }) }, 'Use') : null));
+      }
+    }
+  }
+  return { top, legendary: legendaryRows, uses };
 }
 
 // ---------- the DM's own: anything, from anyone or nobody ----------
@@ -374,10 +464,14 @@ async function send(body, path = 'attack') {
   // The dice: to hit and damage; for an area, the damage (the saves are on the card).
   const rolls = res.rolls.filter((r) => !/: (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) save$/.test(r.label)).slice(0, 4);
   await showRolls(rolls);
+  // A Multiattack: a card per attack (the rest held back when the target dropped).
+  for (const e of res.attacks ?? []) seen(map.id).add(e.id);
+  if (res.skipped?.length) status(`${body.target ? 'The target is down: ' : ''}${res.skipped.length} more attack${res.skipped.length > 1 ? 's' : ''} left (${res.skipped.join(', ')}). Use them on someone else.`);
   if (!res.attack) return;
   // The card says it all (the dice stay in the tray's list).
   hideRollResult();
-  showCard(res.attack);
+  if (res.attacks?.length > 1) for (const e of res.attacks) showCard(e);
+  else showCard(res.attack);
 }
 
 const seenIds = new Map(); // map id -> attack ids already shown (or there when the map was first seen)
@@ -446,6 +540,8 @@ function targetLine(e, t) {
     h('strong', {}, t.name), ': ', bits.join(', '), state_,
     notes.length ? h('span', { class: 'muted small' }, ` (${notes.join('; ')})`) : null,
     conc ? h('span', { class: 'small' }, conc) : null,
+    // Legendary Resistance: a creature whose stat block has it turns a failed save into a success (the server counts its uses).
+    state.canEdit && e.status !== 'undone' && t.save && !t.save.success && t.kind !== 'pc' && hasResistance(t.id) ? h('button', { type: 'button', class: 'ghost small', 'data-resist': t.id, title: 'It chooses to succeed instead (one of its uses a day)', onclick: () => settle(e, 'resist', t.id) }, 'Legendary Resistance') : null,
     state.canEdit && t.status === 'pending' ? h('span', { class: 'attack-dm' },
       h('button', { type: 'button', class: 'primary', onclick: () => settle(e, 'apply', t.id) }, 'Apply'),
       h('button', { type: 'button', class: 'ghost', onclick: () => settle(e, 'half', t.id) }, 'Half'),
@@ -454,9 +550,12 @@ function targetLine(e, t) {
   );
 }
 
+/** Whether a token's stat block has Legendary Resistance (the DM has the stat blocks). */
+const hasResistance = (id) => /legendary resistance/i.test(state.current?.tokens.find((x) => x.id === id)?.stats?.text ?? '');
+
 /** A card: who did what to whom, a line per target; the DM's has Apply / Half / Skip and Undo. */
 export function card(e, { close = false } = {}) {
-  const what = [e.action.name, e.action.slot ? `${ORD[e.action.slot]} level` : '', e.action.riders?.length ? `+ ${e.action.riders.join(', ')}` : '', e.action.again ? 'again' : ''].filter(Boolean).join(' · ');
+  const what = [e.action.label, e.action.name, e.action.slot ? `${ORD[e.action.slot]} level` : '', e.action.riders?.length ? `+ ${e.action.riders.join(', ')}` : '', e.action.again ? 'again' : ''].filter(Boolean).join(' · ');
   const lasts = e.action.lasting && !e.action.again ? lastsText({ lasting: e.action.lasting, duration: e.action.lasting.duration }) : '';
   const el = h('article', { class: `attack-card ${e.status}`, 'data-attack': e.id, 'data-v': cardKey(e) },
     h('header', {},

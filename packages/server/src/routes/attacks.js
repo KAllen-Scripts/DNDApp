@@ -18,6 +18,7 @@ import {
 } from '@dndapp/shared/attacks.js';
 import { ABILITY_NAMES } from '@dndapp/shared/sheet.js';
 import { SPELL_CONDITIONS, endConcentration, endMapSpell } from '@dndapp/shared/spell-effects.js';
+import { baseName, monsterFeatures, refundUses, spendUses, useCheck, useKey, usesLeft } from '@dndapp/shared/monster-actions.js';
 import { AuthError } from '../auth.js';
 import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
@@ -37,6 +38,10 @@ const actionView = (x) => ({
   conditions: x.conditions ?? [], lasting: x.lasting ?? null, difficult: !!x.difficult, targets_max: x.targets_max ?? null, self: !!x.self, duration: x.duration ?? '',
   // A stat block's spell: how often it can cast it ("1/day each", "3rd level (3 slots)").
   ...(x.uses && { uses: x.uses }),
+  // Monster turns: Recharge 5-6, N/Day, a legendary option's cost (monster-actions.js).
+  ...(x.recharge && { recharge: x.recharge }),
+  ...(x.per_day && { per_day: x.per_day }),
+  ...(x.section === 'legendary' && { legendary_cost: x.legendary_cost ?? 1 }),
 });
 
 /**
@@ -143,6 +148,8 @@ export function registerAttacks(app, r) {
     const token = actorOf(request, a, map, view, request.params.tid);
     const edition = await editions.of(a.cid);
     const { list, sheet } = await actionsOf(a.cid, token, {}, edition);
+    // A creature's turn (monster-actions.js): its Multiattack, legendary actions and what it has left.
+    const features = sheet ? null : monsterFeatures(token.stats?.text, list);
     const tid = typeof request.query?.target === 'string' ? request.query.target : '';
     const seen = tid ? (a.role === 'dm' ? map.tokens : view.tokens).find((t) => t.id === tid) : null;
     const target = seen ? map.tokens.find((t) => t.id === seen.id) : null;
@@ -155,7 +162,9 @@ export function registerAttacks(app, r) {
         const rs = attackRiders(sheet.sheet, sheet.calc.values, x, { edition });
         if (rs.length) riders[x.id] = rs.map((rd) => ({ id: rd.id, name: rd.name, note: rd.note, dice: rd.dice, ...(rd.hit && { hit: rd.hit }), checked: rd.suggest(sit?.mode ?? 'normal', near), ...(rd.options && { options: rd.options, picked: rd.picked }) }));
       }
-      return { ...actionView(x), ...(sit && { situation: { mode: sit.mode, reasons: sit.reasons } }) };
+      // A creature's Recharge ability not back yet, a use a day or a slot used up: why it can't now.
+      const blocked = !sheet ? useCheck(x, token.spent, features).why : '';
+      return { ...actionView(x), ...(sit && { situation: { mode: sit.mode, reasons: sit.reasons } }), ...(blocked && { blocked }) };
     });
     return {
       attacker: { id: token.id, name: token.name },
@@ -165,6 +174,12 @@ export function registerAttacks(app, r) {
       actions,
       riders,
       slots: sheet ? slotsLeft(sheet.sheet, sheet.calc) : null,
+      monster: features && {
+        multiattack: features.multiattack,
+        legendary: features.legendary,
+        lair: features.lair,
+        left: usesLeft(token.spent, features, list),
+      },
     };
   });
 
@@ -364,6 +379,9 @@ export function registerAttacks(app, r) {
     // A rider's choice: { divine_smite: 3 } (the slot level, or 'free' for 2024 Paladin's Smite).
     rider_options: z.record(z.string().max(40), z.union([z.number().int().min(1).max(9), z.literal('free')])).default({}),
     two_hands: z.boolean().default(false),
+    // Monster turns: the whole Multiattack at one target; a legendary option (its index in the stat block's list).
+    multiattack: z.boolean().default(false),
+    legendary: z.number().int().min(0).max(7).optional(),
   });
 
   /**
@@ -372,7 +390,7 @@ export function registerAttacks(app, r) {
    * its area, who's under it, the caster's concentration). `again`: a spell in play rolled again for whoever
    * is in its area now (no slot; new ones join it). Returns { map, attack, rolls }.
    */
-  const perform = ({ a, map, dm, body, attacker, pre, action: picked, targets, template, edition, again = null }) => {
+  const perform = ({ a, map, dm, body, attacker, pre, action: picked, targets, template, edition, again = null, uses = null, label = '' }) => {
     // The DM's own effect may come from no token at all (a trap, the room): it's named, and has no conditions or place.
     const from = attacker ?? { id: null, name: body.custom?.from || again?.caster_name || 'The DM', kind: 'dm', conditions: [] };
     // Campaign modules (modules/store.js) can change it before it's rolled: advantage, a bonus, extra damage, a wider critical range, or stop it.
@@ -433,6 +451,9 @@ export function registerAttacks(app, r) {
           dice: action.damage.map((p) => p.dice).join(' + '), riders: riders.map((rd) => rd.name), two_hands: body.two_hands && !!action.damage2,
           ...(lasting && { lasting: { concentration: lasting.concentration, rounds: lasting.rounds, duration: action.duration ?? '' } }),
           ...(again && { again: true }),
+          // What it used of the creature's (a Recharge, a use a day, a slot, legendary actions): Undo gives it back.
+          ...(uses && Object.keys(uses).length && { uses }),
+          ...(label && { label }),
         },
         template: template?.id ?? null,
         targets: [],
@@ -499,6 +520,10 @@ export function registerAttacks(app, r) {
         if (area) Object.assign(area, { spell: spellId, ...(action.difficult && { difficult: true }) });
         entry.spell = spellId;
       }
+      if (uses && Object.keys(uses).length && attacker) {
+        const me = m.tokens.find((t) => t.id === attacker.id);
+        if (me) me.spent = spendUses(me.spent, uses);
+      }
       m.attacks = [...(m.attacks ?? []), entry];
     }, { by: a.userId, reason: `${action.source === 'spell' ? 'spell' : action.source === 'custom' ? 'the DM\'s own' : 'attack'}: ${from.name}, ${action.name}${again ? ' (again)' : ''}` });
     saveSheets(a.cid, later);
@@ -529,6 +554,9 @@ export function registerAttacks(app, r) {
     const edition = await editions.of(a.cid);
     let pre;
     let action;
+    let uses = null;
+    let label = '';
+    if (body.multiattack && !body.custom) return multiattack({ request, a, map, view, dm, body, attacker, edition });
     if (body.custom) {
       // The DM's own: anything, from any token or none; nothing spent, no riders.
       pre = { list: [], sheet: null };
@@ -540,6 +568,17 @@ export function registerAttacks(app, r) {
       if (!picked) throw new NotFoundError(`${attacker.name} has no such attack.`);
       // A spell cast higher: its damage (and how many it can target) at that slot.
       action = body.slot && picked.source === 'spell' ? (await actionsOf(a.cid, attacker, { [picked.id.slice(6)]: body.slot }, edition)).list.find((x) => x.id === body.action) : picked;
+      // A creature's Recharge ability, uses a day, spell slots and legendary actions (monster-actions.js).
+      if (!pre.sheet) {
+        const features = monsterFeatures(attacker.stats?.text, pre.list);
+        const option = body.legendary != null ? features.legendary?.options[body.legendary] : null;
+        if (body.legendary != null && !option) throw new BadRequestError(`${attacker.name} has no such legendary action.`);
+        if (option && option.action !== action.id) throw new BadRequestError(`${option.name} isn't ${action.name}.`);
+        const check = useCheck(action, attacker.spent, features, { legendary: option?.cost ?? null, slot: body.slot ?? null });
+        if (!check.ok) throw new BadRequestError(check.why);
+        uses = check.spend;
+        if (option || action.section === 'legendary') label = 'legendary action';
+      }
     }
 
     let targets;
@@ -563,8 +602,51 @@ export function registerAttacks(app, r) {
     } else {
       throw new BadRequestError(action.area ? `Place ${action.name}'s area on the map first.` : 'Pick who to attack.');
     }
-    return perform({ a, map, dm, body, attacker, pre, action, targets, template, edition });
+    return perform({ a, map, dm, body, attacker, pre, action, targets, template, edition, uses, label });
   });
+
+  /**
+   * A creature's Multiattack in one go (monster-actions.js multiattackOf): each attack it makes, in order, at
+   * one target, a card each. A target that drops to 0 isn't attacked again: the rest are listed as `skipped`
+   * for the DM to aim elsewhere. Returns { map, attack (the last card), attacks, rolls, skipped }.
+   */
+  const multiattack = async ({ request, a, map, view, dm, body, attacker, edition }) => {
+    if (attacker.kind === 'pc') throw new BadRequestError('Multiattack is for creatures with a stat block.');
+    const pre = await actionsOf(a.cid, attacker, {}, edition);
+    const multi = monsterFeatures(attacker.stats?.text, pre.list).multiattack;
+    if (!multi) throw new BadRequestError(`${attacker.name}'s stat block has no Multiattack the app can read. Attack one at a time.`);
+    const tid = body.target ?? body.targets?.[0];
+    if (!tid) throw new BadRequestError('Pick who to attack.');
+    const seen = (dm ? map.tokens : view.tokens).find((t) => t.id === tid);
+    if (!seen) throw new NotFoundError('No such target');
+    const steps = multi.steps.flatMap((st) => Array.from({ length: st.count }, () => pre.list.find((x) => x.id === st.id)).filter(Boolean));
+    const attacks = [];
+    const rolls = [];
+    const skipped = [];
+    let out = null;
+    let now = map;
+    for (const [i, action] of steps.entries()) {
+      const target = now.tokens.find((t) => t.id === seen.id);
+      const down = !target || (target.kind !== 'pc' && target.hp?.max != null && (target.hp.current ?? target.hp.max) <= 0);
+      if (down) {
+        skipped.push(...steps.slice(i).map((x) => baseName(x.name)));
+        break;
+      }
+      const me = now.tokens.find((t) => t.id === attacker.id);
+      if (!me) break;
+      const res = perform({ a, map: now, dm, body: { ...body, multiattack: false, riders: [], use_slot: false }, attacker: me, pre, action, targets: [target], template: null, edition, label: `Multiattack ${i + 1} of ${steps.length}` });
+      out = res;
+      if (res.attack) attacks.push(res.attack);
+      rolls.push(...res.rolls);
+      now = maps.get(a.cid, map.id);
+      // A player character at 0 on their sheet: no more at them either.
+      if (res.attack?.targets?.[0]?.after?.current === 0) {
+        skipped.push(...steps.slice(i + 1).map((x) => baseName(x.name)));
+        break;
+      }
+    }
+    return { map: out?.map ?? maps.view(now, a), attack: out?.attack ?? null, attacks, rolls, skipped, also: multi.also };
+  };
 
   /**
    * A spell in play: { do: end | again | break, target? }. end: it ends (its area goes, the conditions it
@@ -648,16 +730,90 @@ export function registerAttacks(app, r) {
   });
 
   /**
+   * Legendary Resistance (monster-actions.js): a creature that failed a save on this card succeeds instead. Its
+   * damage becomes half (a spell that halves) or none, the conditions it got come off, and one use a day is spent.
+   */
+  const resist = (a, m, e, id, later) => {
+    const t = e.targets.find((x) => x.id === id);
+    const token = m.tokens.find((x) => x.id === id);
+    const amount = e.action.half ? Math.floor(t.amount / 2) : 0;
+    if (t.status === 'applied') {
+      undoHp(a.cid, m, t, later, a.userId);
+      if (amount > 0) {
+        const res = applyHp(a.cid, m, token, amount, { heal: false, later, reason: `took ${amount} damage from ${e.attacker.name}'s ${e.action.name} on the map (Legendary Resistance)`, by: a.userId });
+        Object.assign(t, { change: res.change, before: res.before, after: res.after });
+      } else {
+        Object.assign(t, { change: null, after: t.before });
+      }
+    }
+    t.amount = amount;
+    if (t.status === 'pending' && amount === 0) t.status = 'skipped';
+    for (const c of [t.condition_added, ...(t.conditions_added ?? [])].filter(Boolean)) {
+      for (const sp of m.spells.filter((x) => x.id === e.spell)) sp.affected = sp.affected.filter((y) => y.id !== t.id);
+      const still = new Set(m.spells.flatMap((x) => x.affected.filter((y) => y.id === t.id).flatMap((y) => y.conditions)));
+      if (!still.has(c)) token.conditions = token.conditions.filter((x) => x !== c);
+    }
+    delete t.condition_added;
+    delete t.conditions_added;
+    t.conditions = [];
+    t.save = { ...t.save, success: true, legendary: true };
+    t.resisted = true;
+    t.notes = [...(t.notes ?? []), 'Legendary Resistance: succeeds instead'];
+    token.spent = spendUses(token.spent, { resistance: 1 });
+    if (!e.targets.some((x) => x.status === 'pending')) e.status = 'done';
+  };
+
+  /**
+   * What a creature has used, set by the DM: { do: legendary (cost: a legendary action with nothing to roll,
+   * Detect), ready (name: a Recharge ability back now), rest (a new day: everything back), fight (Recharge and
+   * legendary actions back) }. Returns { map }.
+   */
+  app.post('/campaigns/:cid/maps/:mid/tokens/:tid/uses', async (request) => {
+    const a = access(request, { dm: true });
+    const { map } = viewableMap(request);
+    const token = map.tokens.find((t) => t.id === request.params.tid);
+    if (!token) throw new NotFoundError('No such token');
+    if (token.kind === 'pc') throw new BadRequestError('A character keeps their uses on their sheet.');
+    const body = z.object({ do: z.enum(['legendary', 'ready', 'rest', 'fight']), cost: z.number().int().min(1).max(3).default(1), name: z.string().max(80).default('') }).parse(request.body ?? {});
+    const list = creatureActions(token.stats?.text);
+    const features = monsterFeatures(token.stats?.text, list);
+    if (body.do === 'legendary') {
+      const left = usesLeft(token.spent, features, list).legendary;
+      if (!left) throw new BadRequestError(`${token.name}'s stat block has no legendary actions.`);
+      if (left.left < body.cost) throw new BadRequestError(`${token.name} has ${left.left} of ${left.of} legendary actions left.`);
+    }
+    const saved = maps.change(a.cid, map.id, (m) => {
+      const t = m.tokens.find((x) => x.id === token.id);
+      if (!t) return;
+      const s = t.spent ?? { recharge: [], daily: {}, slots: {}, legendary: 0, resistance: 0, rolled: {} };
+      if (body.do === 'legendary') t.spent = spendUses(s, { legendary: body.cost });
+      else if (body.do === 'ready') t.spent = { ...s, recharge: s.recharge.filter((k) => k !== useKey(body.name)) };
+      else if (body.do === 'rest') t.spent = null;
+      else t.spent = { ...s, recharge: [], legendary: 0, rolled: {} };
+    }, { by: a.userId, reason: `${token.name}: ${body.do === 'legendary' ? 'legendary action' : body.do === 'ready' ? `${body.name} recharged` : body.do === 'rest' ? 'uses back (a new day)' : 'recharged'}` });
+    return { map: maps.view(saved, a) };
+  });
+
+  /**
    * The DM settles an attack: { do: apply | half | skip | undo, target? }. apply, half and skip are for
    * damage waiting for the DM (one target, or all of them); undo puts the hit points back (and the spell slot).
    */
   app.post('/campaigns/:cid/maps/:mid/attacks/:aid', async (request) => {
     const a = access(request, { dm: true });
     const { map } = viewableMap(request);
-    const body = z.object({ do: z.enum(['apply', 'half', 'skip', 'undo']), target: z.string().max(20).optional() }).parse(request.body ?? {});
+    const body = z.object({ do: z.enum(['apply', 'half', 'skip', 'undo', 'resist']), target: z.string().max(20).optional() }).parse(request.body ?? {});
     const entry = (map.attacks ?? []).find((e) => e.id === request.params.aid);
     if (!entry) throw new NotFoundError('No such attack');
     if (entry.status === 'undone') throw new BadRequestError('That attack was already undone.');
+    if (body.do === 'resist') {
+      const t = entry.targets.find((x) => x.id === body.target);
+      const token = t && map.tokens.find((x) => x.id === t.id);
+      if (!t || !token) throw new NotFoundError('Who uses Legendary Resistance?');
+      if (!t.save || t.save.success) throw new BadRequestError(`${t.name} didn't fail a saving throw there.`);
+      const of = monsterFeatures(token.stats?.text, []).resistance;
+      if (!of) throw new BadRequestError(`${token.name}'s stat block has no Legendary Resistance.`);
+      if ((token.spent?.resistance ?? 0) >= of) throw new BadRequestError(`${token.name} has no Legendary Resistance left today (${of}/day).`);
+    }
     if (entry.action.kind === 'break' && body.do === 'undo') throw new BadRequestError('A roll to break free can’t be undone: change the token’s conditions instead.');
     const later = [];
     const saved = maps.change(a.cid, map.id, (m) => {
@@ -691,9 +847,19 @@ export function registerAttacks(app, r) {
           const s = attacker && sheetOf(a.cid, attacker);
           if (s) later.push({ user_id: attacker.user_id, sheet: refundSlot(later.findLast((l) => l.user_id === attacker.user_id)?.sheet ?? s.sheet, e.action.slot, e.action.used), reason: `${e.action.name} on the map was undone: the spell slot is back (by the DM)`, by: a.userId });
         }
+        // A creature gets back what it used (a Recharge, a use a day, legendary actions) and any legendary resistance.
+        if (e.action.uses) {
+          const attacker = m.tokens.find((t) => t.id === e.attacker.id);
+          if (attacker) attacker.spent = refundUses(attacker.spent, e.action.uses);
+        }
+        for (const t of e.targets.filter((x) => x.resisted)) {
+          const token = m.tokens.find((x) => x.id === t.id);
+          if (token) token.spent = refundUses(token.spent, { resistance: 1 });
+        }
         e.status = 'undone';
         return;
       }
+      if (body.do === 'resist') return resist(a, m, e, body.target, later);
       for (const t of which) {
         if (t.status !== 'pending') continue;
         const token = m.tokens.find((x) => x.id === t.id);

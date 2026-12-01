@@ -13,7 +13,7 @@
  */
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { MAX_CLIMBS, MAX_RAISED, MAX_ROOFS, MAX_LIGHTS, MAX_LINKS, MAX_TERRAIN, MAX_WALLS, normalizeMap, normalizePins, blockingWalls, shownTo, placeRevealedTo, canSee, canSeeToken, doorKnown, parseHeight, healthOf, ownToken, speedFromText, hasClimbSpeed, flyFromText, flyMaxFromText, hoverFromText, stepTurn } from '@dndapp/shared/map.js';
+import { MAX_CLIMBS, MAX_RAISED, MAX_ROOFS, MAX_LIGHTS, MAX_LINKS, MAX_TERRAIN, MAX_WALLS, normalizeMap, normalizePins, blockingWalls, shownTo, placeRevealedTo, canSee, canSeeToken, doorKnown, parseHeight, healthOf, ownToken, speedFromText, hasClimbSpeed, flyFromText, flyMaxFromText, hoverFromText, stepTurn, LAIR_TURN } from '@dndapp/shared/map.js';
 import { DESIGN_CELL, designToMap } from '@dndapp/shared/map-design.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { activeForm, formHasHp, setFormHp } from '@dndapp/shared/wild-shape.js';
@@ -449,15 +449,17 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
         combat: map.combat && {
           ...map.combat,
           entries: map.combat.entries.filter((e) => visible.has(e.id)),
-          turn: visible.has(map.combat.turn) ? map.combat.turn : null,
-          turn_unseen: map.combat.turn != null && !visible.has(map.combat.turn),
+          // The lair's turn (initiative 20) is the table's: everyone sees it.
+          turn: visible.has(map.combat.turn) || map.combat.turn === LAIR_TURN ? map.combat.turn : null,
+          turn_unseen: map.combat.turn != null && map.combat.turn !== LAIR_TURN && !visible.has(map.combat.turn),
         },
         // The party's own (characters, companions and summons) show their hit points; a companion's stat block
         // goes to the player who controls it, so they can roll for it. Anyone else's hit points only as how hurt they look.
         tokens: tokens.map((t) => ({ ...t, follows: visible.has(t.follows) ? t.follows : null, journey: t.journey && !ownToken(t, userId) ? { ...t.journey, to_name: '' } : t.journey })).map((t) => {
           if (t.kind === 'pc') return { ...t, stats: null, record: null, page: null };
-          if (t.kind === 'companion') return { ...t, stats: t.user_id === userId ? t.stats : null, record: null, page: null };
-          return { ...t, hp: null, health: healthOf(t.hp), stats: null, record: null, page: null };
+          if (t.kind === 'companion') return { ...t, stats: t.user_id === userId ? t.stats : null, spent: t.user_id === userId ? t.spent : null, record: null, page: null };
+          // What a creature has used (legendary resistance left, its breath recharging) is the DM's.
+          return { ...t, hp: null, health: healthOf(t.hp), stats: null, spent: null, record: null, page: null };
         }),
         // Links to maps they're shown, where they can see the link; variants by name only.
         links: links

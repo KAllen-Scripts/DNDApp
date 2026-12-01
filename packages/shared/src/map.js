@@ -8,6 +8,7 @@
  *
  * Positions are in the map image's own pixels; a token's x/y is its centre.
  */
+import { normalizeSpent } from './monster-actions.js';
 import { normalizeDesign } from './map-design.js';
 import { MAX_HEIGHT_FT, WALL_HEIGHT_FT, normalizeClimbs, normalizeRaised, normalizeRoofs } from './map-height.js';
 import { normalizeWalls, pointInPolygon, wallBetween } from './map-sight.js';
@@ -148,6 +149,9 @@ export function normalizeToken(t = {}, map) {
     follows: isTokenId(t.follows) && String(t.follows) !== String(t.id) ? String(t.follows) : null,
     // On the road (the world's travel): where it set off from and is going, and when, by the campaign's clock; null when not.
     journey: normalizeJourney(t.journey, map?.image),
+    // What a creature has used (monster-actions.js): Recharge abilities waiting for a 5-6, uses a day, spell slots,
+    // legendary actions this round, legendary resistance today. The DM's only; null when nothing's used.
+    spent: kind !== 'pc' ? normalizeSpent(t.spent) : null,
   };
 }
 
@@ -710,8 +714,10 @@ export function normalizeCombat(c, tokens = []) {
     });
   }
   const sorted = sortCombat(entries, tokens);
-  const turn = sorted.some((e) => e.id === c.turn && e.init != null) ? c.turn : null;
-  return { round: Math.round(num(c.round, { min: 1, max: 9999, fallback: 1 })), turn, entries: sorted };
+  // Lair actions (monster-actions.js): a turn of its own on initiative 20, losing ties; `turn` is 'lair' on it.
+  const lair = c.lair === true;
+  const turn = sorted.some((e) => e.id === c.turn && e.init != null) || (lair && c.turn === LAIR_TURN) ? c.turn : null;
+  return { round: Math.round(num(c.round, { min: 1, max: 9999, fallback: 1 })), turn, entries: sorted, lair };
 }
 
 /**
@@ -731,6 +737,20 @@ export function sortCombat(entries, tokens = []) {
   });
 }
 
+/** The lair's turn in a fight's order (initiative 20, losing ties). */
+export const LAIR_TURN = 'lair';
+
+/** Who takes turns, in order: entries with an initiative, and the lair's turn after everyone on 20 or more. */
+export function turnOrder(combat) {
+  const rolled = combat.entries.filter((e) => e.init != null);
+  const order = rolled.map((e) => e.id);
+  if (combat.lair && rolled.length) {
+    const at = rolled.findIndex((e) => e.init < 20);
+    order.splice(at < 0 ? order.length : at, 0, LAIR_TURN);
+  }
+  return order;
+}
+
 /**
  * The next (dir 1) or previous (dir -1) turn: { round, turn }. Only entries
  * with an initiative take turns. Going past the last one starts the next
@@ -738,7 +758,7 @@ export function sortCombat(entries, tokens = []) {
  * before round 1). Null when nobody has rolled yet.
  */
 export function stepTurn(combat, dir = 1) {
-  const order = combat.entries.filter((e) => e.init != null).map((e) => e.id);
+  const order = turnOrder(combat);
   if (!order.length) return null;
   const i = order.indexOf(combat.turn);
   if (i < 0) return { round: combat.round, turn: dir > 0 ? order[0] : combat.turn };
