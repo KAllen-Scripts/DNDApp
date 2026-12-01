@@ -707,6 +707,8 @@ export function normalizeCombat(c, tokens = []) {
       mod: num(e.mod, { min: -99, max: 99, fallback: null }),
       // How far it has moved on its turn so far (in the map's unit).
       moved: round(num(e.moved, { min: 0, max: 1_000_000, fallback: 0 }), 2),
+      // Surprised at the start of the fight (until its first turn is over).
+      ...(e.surprised === true && { surprised: true }),
     });
   }
   const sorted = sortCombat(entries, tokens);
@@ -737,6 +739,30 @@ export function sortCombat(entries, tokens = []) {
  * round; going back past the first returns to the previous round (never
  * before round 1). Null when nobody has rolled yet.
  */
+/**
+ * Surprise (the gaps list, 2026-11-30). 2014 PHB: a surprised creature can't move or act on its first turn, so in
+ * round 1 its turn is passed over (and its surprise ends). 2024 PHB: it rolls initiative with disadvantage and
+ * takes its turns as usual. Moving on from `combat` (next turn): returns { round, turn, skipped: [ids] }, the
+ * turn after stepTurn with surprised entries passed over in round 1 under 2014 rules. The caller clears their
+ * `surprised` (surpriseOver).
+ */
+export function nextTurnPastSurprise(combat, edition = '2014') {
+  const skipped = [];
+  let at = stepTurn(combat, 1);
+  if (!at) return null;
+  const byId = new Map(combat.entries.map((e) => [e.id, e]));
+  for (let i = 0; i < combat.entries.length && edition !== '2024' && at.round === 1 && byId.get(at.turn)?.surprised; i++) {
+    skipped.push(at.turn);
+    at = stepTurn({ ...combat, ...at }, 1);
+  }
+  return { ...at, skipped };
+}
+
+/** Surprise is over for these entries (their first turn passed), and for everyone once round 2 starts. */
+export function surpriseOver(combat, ids = []) {
+  for (const e of combat.entries) if (combat.round > 1 || ids.includes(e.id)) delete e.surprised;
+}
+
 export function stepTurn(combat, dir = 1) {
   const order = combat.entries.filter((e) => e.init != null).map((e) => e.id);
   if (!order.length) return null;

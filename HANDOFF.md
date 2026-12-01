@@ -182,6 +182,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-01: Surprise at the start of a fight (map combat gaps)
+- **With surprise…** in the turn order (and a ! per row in round 1): 2014 passes over a surprised creature's first turn, 2024 rolls its initiative with disadvantage (`nextTurnPastSurprise`/`surpriseOver` in shared map.js, `rollEntry` in maps/fight.js, routes/combat.js, table.js for a player's roll). Tests: server and web combat.test.js.
+
 ### 2026-12-01: Falling damage (map combat gaps)
 - **Fall** on a token's bar drops it to the ground: 1d6 per 10 ft (max 20d6) from "The ground" as a card, prone if hurt (`POST …/tokens/:tid/fall` in routes/attacks.js, `fallDamage` in map-height.js). Tests: web map-flying.test.js.
 
