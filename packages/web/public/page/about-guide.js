@@ -23,7 +23,7 @@ export const GUIDE = [
     items: [
       { name: 'Logging in', what: 'The admin makes your account and tells you your name and password. A login lasts 30 days from when you last used it.', example: 'Log in as "Mags", then choose a new password if asked.' },
       { name: 'Campaigns', what: 'Each campaign is separate: its own records, notes, maps and chats. In more than one? Pick after logging in.', example: '⚙ → Switch campaign to go from "Saltreach" to your other game.' },
-      { name: 'The top bar', what: 'Your tabs, then Pop out, Chat, Dice and the ⚙ menu (settings, Look, password, log out, this guide).', example: '⚙ → About the app opens this page.' },
+      { name: 'The top bar', what: 'Your tabs, then Pop out, Chat, Dice (the DM: Rest and Call roll too) and the ⚙ menu (settings, Look, password, log out, this guide).', example: '⚙ → About the app opens this page.' },
       { name: 'Next session', what: 'The DM sets when and where the group plays next; it shows in everyone\'s top bar. Say Coming, Maybe or Can\'t make it, and see who else is.', example: '📅 Next: Fri 5 Dec, 19:00 → Coming.' },
       { name: 'Pop out', what: 'Opens the tab you are on in its own window, to keep beside another or on a second screen.', example: 'Pop out the Sheet and keep it next to the Map.' },
       { name: 'On a phone', what: 'The page fills the screen. ☰ (top right) opens the pages and settings; ⋯ on a toolbar opens the tools that didn\'t fit.', example: 'On the map, Fit, Measure, Ping and Draw float along the bottom.' },
@@ -155,6 +155,8 @@ export const GUIDE = [
     items: [
       { name: 'The dice tray', what: 'Click dice to build a roll, or type one. Choose advantage or disadvantage for the next d20.', example: 'Type 2d6+3, or d% for a percentile roll.' },
       { name: 'Who sees it', what: 'Everyone, only the DM, or only you. The DM\'s "only me" is a secret roll.' },
+      { name: 'Call for a roll', what: 'The DM\'s Call roll button asks chosen players or everyone for a check, save or skill, with a DC shown, hidden or none.', example: 'Dexterity save, DC 15 hidden: each total comes back with ✓ or ✗.' },
+      { name: 'A roll the DM calls for', what: 'A card in the corner says what to roll; Roll rolls it from your sheet with one tap.', example: 'The DM calls for Perception: tap Roll, your +5 is added for you.' },
       { name: 'Rolling from the sheet', what: 'Click a save, skill, initiative or attack to roll it. Shift-click for advantage, Alt-click for disadvantage.', example: 'Click Stealth; Shift-click it when you have advantage.' },
       { name: 'Inline rolls', what: 'Dice in double brackets in the wiki, a handout, a stat block or an item become a button that rolls them. Add | and a name to label it.', example: '[[2d6+3]] or [[1d20+4|Perception]].' },
       { name: 'Dice styles', what: 'The theme\'s colour, or one of 23 styles, each with its own trail.', example: 'Dragonfire leaves embers; Frost leaves snow.' },

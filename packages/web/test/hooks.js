@@ -75,6 +75,7 @@ const MODULES = {
   'shared/wiki-templates.js': '@dndapp/shared/wiki-templates.js',
   'shared/bestiary.js': '@dndapp/shared/bestiary.js',
   'shared/modules.js': '@dndapp/shared/modules.js',
+  'shared/roll-calls.js': '@dndapp/shared/roll-calls.js',
   'shared/attacks.js': '@dndapp/shared/attacks.js',
   'shared/monster-actions.js': '@dndapp/shared/monster-actions.js',
   'shared/dying.js': '@dndapp/shared/dying.js',

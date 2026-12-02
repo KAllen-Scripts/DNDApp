@@ -47,6 +47,10 @@ Every sheet has a **Class features** box (on the Actions tab, under Attacks) lis
 
 Under them, **Subclass features** shows the rows of the subclass typed on the sheet (the subclass box suggests the Player's Handbook's, 2014 and 2024): Superiority Dice, Warding Flare, Arcane Ward, domain and oath Channel Divinity options and the rest. A Circle of the Moon druid (2014) spends a spell slot to heal their Wild Shape form (rolled on the server); a diviner rolls Portent's d20s and keeps them on the sheet until used. A subclass from another book says to add its rows by hand.
 
+## Rolls the DM calls for
+
+The DM's **Call roll** button (in the header, beside Rest) asks for a roll: an ability check, a saving throw or a skill check, from every player or the ones ticked. A **DC** is optional, and **Hide the DC from the players** keeps it from them; the DM can give everyone advantage or disadvantage, and **Only I see the rolls** keeps the rolls secret. Each player asked gets a card in the bottom-left corner: **Roll** rolls it from their sheet with one tap (their bonus and anything on the sheet that changes it, worked out on the server; Shift-click for advantage, Alt-click for disadvantage). The DM's card fills in as they roll: each total, and ✓ or ✗ against the DC. **Put away** ends it. Campaign modules hear these rolls as checks and saves, like rolls from the sheet.
+
 ## Rests and hit dice
 
 **Dying.** At 0 hit points a character is unconscious and prone, and the Death saves box shows. Damage at 0 ticks a failed death save (two for a critical hit), and massive damage (at least the hit point maximum left over) kills outright. **Roll a death save** has the server roll it and tick the boxes: 10 or more is a success, a 1 is two failures, a 20 brings the character back up with 1 hit point; three successes is stable, three failures dead. **Stabilise** is for a Medicine check or Spare the Dying. Monsters and NPCs at 0 are struck through in the turn order and their turns are skipped. The DM can switch each part off in Campaign settings, and the boxes can always be ticked by hand.
