@@ -198,6 +198,7 @@ export const GUIDE = [
       { name: 'Surprise', what: 'With surprise… starts a fight with some caught off guard: no first turn (2014) or initiative at disadvantage (2024).', example: 'Tick the sleeping goblins; their turns are passed over in round 1.' },
       { name: 'Your turn', what: 'The turn order and token bar show Action, Bonus and Reaction left, and the feet you can still move. Tap one to tick it; attacks tick their own.', example: 'Shoot on your turn: Action crossed out, Reaction still there.' },
       { name: 'Once a turn', what: 'Sneak Attack and other once-a-turn extras land once a turn in a fight; the picker unticks one already used.', example: 'Second rapier hit this turn: Sneak Attack shows "used this turn".' },
+      { name: 'Mounted combat', what: 'More → Ride… gets on a bigger creature next to you; it carries you and goes on your initiative. Get off, or move on your own.', example: 'Thorin rides the warhorse: it moves him and acts right after him.' },
       { name: 'Opportunity attacks', what: 'Leave an enemy\'s reach in a fight and whoever controls it is asked: Opportunity attack (its reaction) or Let it go. Disengage stops it.', example: 'The goblin backs off from Thorin: Sam gets Opportunity attack.' },
       { name: 'Grapple and shove', what: 'In the attack picker: Grapple, Shove to knock prone or push 5 ft. The server rolls the contest (2014) or save (2024).', example: 'Thorin grapples the goblin: Athletics 17 beats its Acrobatics 12.' },
     ],

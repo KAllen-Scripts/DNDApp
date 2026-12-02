@@ -183,8 +183,17 @@ export function normalizeToken(t = {}, map) {
     spent: kind !== 'pc' ? normalizeSpent(t.spent) : null,
     // Blindsight, tremorsense and truesight set by hand (senses.js; a stat block's count too), in the map's unit.
     ...(normalizeSenses(t.senses) && { senses: normalizeSenses(t.senses) }),
+    // Riding another token (mounted combat): { on: the mount's id, free: an independent mount, with its own turn
+    // and initiative, rather than a controlled one that goes on the rider's }. Absent when not riding.
+    ...(t.riding?.on != null && isTokenId(t.riding.on) && String(t.riding.on) !== String(t.id) && { riding: { on: String(t.riding.on), free: t.riding.free === true } }),
   };
 }
+
+/** The token this one is riding, if it's on the map. */
+export const mountOf = (map, t) => (t?.riding ? map.tokens.find((x) => x.id === t.riding.on) ?? null : null);
+
+/** Who rides this token (its rider), or null. */
+export const riderOf = (map, t) => map.tokens.find((x) => x.riding?.on === t?.id) ?? null;
 
 /** A token picture's file in the map's archive folder (tokens/<file>): { file, type }, or null. */
 export function normalizeTokenArt(a) {
@@ -466,6 +475,14 @@ export function normalizeMap(input = {}) {
   }
   // Following someone who isn't on this map is following nobody.
   for (const t of out.tokens) if (t.follows && !seen.has(t.follows)) t.follows = null;
+  // Riding: a mount on this map that rides nobody itself, and one rider on each.
+  const ridden = new Set();
+  for (const t of out.tokens) {
+    if (!t.riding) continue;
+    const mount = out.tokens.find((x) => x.id === t.riding.on);
+    if (!mount || mount.riding || ridden.has(mount.id)) delete t.riding;
+    else ridden.add(mount.id);
+  }
   out.templates = normalizeTemplates(m.templates, image);
   out.combat = normalizeCombat(m.combat, out.tokens);
   out.attacks = normalizeAttackLog(m.attacks);
@@ -818,6 +835,13 @@ export function normalizeCombat(c, tokens = []) {
       ...(typeof e.ready === 'string' && e.ready.trim() && { ready: e.ready.trim().slice(0, 120) }),
     });
   }
+  // A controlled mount goes on its rider's initiative (mounted combat), straight after them.
+  for (const t of tokens) {
+    if (!t.riding || t.riding.free) continue;
+    const rider = entries.find((e) => e.id === t.id);
+    const mount = entries.find((e) => e.id === t.riding.on);
+    if (rider && mount && rider.init != null) Object.assign(mount, { init: rider.init, mod: rider.mod });
+  }
   const sorted = sortCombat(entries, tokens);
   // Lair actions (monster-actions.js): a turn of its own on initiative 20, losing ties; `turn` is 'lair' on it.
   const lair = c.lair === true;
@@ -845,6 +869,9 @@ export function sortCombat(entries, tokens = []) {
     if ((a.mod ?? 0) !== (b.mod ?? 0)) return (b.mod ?? 0) - (a.mod ?? 0);
     const ta = byId.get(a.id);
     const tb = byId.get(b.id);
+    // A rider goes just before the mount it controls.
+    if (tb?.riding?.on === a.id && !tb.riding.free) return 1;
+    if (ta?.riding?.on === b.id && !ta.riding.free) return -1;
     if ((ta?.kind === 'pc') !== (tb?.kind === 'pc')) return ta?.kind === 'pc' ? -1 : 1;
     return String(ta?.name ?? '').localeCompare(String(tb?.name ?? ''));
   });

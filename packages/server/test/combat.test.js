@@ -411,3 +411,37 @@ test('senses: an invisible enemy is hidden from players unless their token perce
     await t.cleanup();
   }
 });
+
+test('mounted combat: a player gets on a horse next to them, the horse carries them, it goes on their initiative, and moving off gets off', async () => {
+  const t = await setup({ llm: createFakeLLM({ structured: async () => readOut }) });
+  try {
+    const { base, add } = await shownMap(t);
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    const horse = await add({ kind: 'npc', name: 'Warhorse', size: 2, x: 105, y: 70 });
+    const pony = await add({ kind: 'npc', name: 'Pony', size: 1, x: 17.5, y: 17.5 });
+    const ride = (body) => t.request('PATCH', `${base}/tokens/${thorin.id}`, { as: t.sam.token, body });
+    assert.match((await ride({ riding: { on: pony.id } })).json().error, /too small/);
+    let res = await ride({ riding: { on: horse.id } });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.deepEqual([res.json().token.x, res.json().token.y, res.json().token.riding], [105, 70, { on: horse.id, free: false }]);
+    // The DM moves the horse: Thorin goes with it.
+    await t.request('PATCH', `${base}/tokens/${horse.id}`, { body: { x: 245, y: 140 } });
+    let now = t.maps.get(t.campaign.id, (await t.request('GET', base)).json().id).tokens;
+    const h = now.find((x) => x.id === horse.id);
+    assert.deepEqual([now.find((x) => x.id === thorin.id).x, now.find((x) => x.id === thorin.id).y], [h.x, h.y]);
+    // In a fight the horse goes on Thorin's initiative, straight after him.
+    const fight = (body, as) => t.request('POST', `${base}/combat`, { body, as });
+    await fight({ action: 'start' });
+    await fight({ action: 'set', id: thorin.id, init: 14 }, t.sam.token);
+    const entries = t.maps.get(t.campaign.id, (await t.request('GET', base)).json().id).combat.entries;
+    const at = (id) => entries.findIndex((e) => e.id === id);
+    assert.equal(entries[at(horse.id)].init, 14);
+    assert.equal(at(horse.id), at(thorin.id) + 1);
+    // Thorin walks off on his own: he's off the horse.
+    res = await ride({ x: 297.5, y: 157.5 });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.equal(res.json().token.riding, undefined);
+  } finally {
+    await t.cleanup();
+  }
+});

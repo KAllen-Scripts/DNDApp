@@ -18,6 +18,7 @@ import { mapFacts, tokenFacts } from '../modules/facts.js';
 import { applyToMap } from '../modules/apply.js';
 import { moduleStartFight } from '../maps/fight.js';
 import { creatureReach, provokedBy } from '@dndapp/shared/opportunity.js';
+import { tokenGap } from '@dndapp/shared/attacks.js';
 
 /** A move's length on the map (in its unit) in feet. */
 const feetOf = (map, value) => {
@@ -46,6 +47,8 @@ export function registerMapTokens(app, r) {
     stats: z.object({ text: z.string().max(8000), ac: z.number().int().nullable().optional(), hp_formula: z.string().max(40).optional(), speed: z.string().max(120).optional(), challenge: z.string().max(40).optional() }).nullable(),
     light: z.object(RADII).nullable(),
     darkvision: z.number().min(0).max(10_000),
+    // Riding another token (mounted combat): { on, free? }; null gets off.
+    riding: z.object({ on: z.string().max(20), free: z.boolean().optional() }).nullable(),
     // Blindsight, tremorsense and truesight in the map's unit (senses.js); null for none.
     senses: z.object({ blindsight: z.number().min(0).max(10_000).optional(), tremorsense: z.number().min(0).max(10_000).optional(), truesight: z.number().min(0).max(10_000).optional() }).nullable(),
     speed: z.number().min(0).max(10_000).nullable(),
@@ -62,7 +65,7 @@ export function registerMapTokens(app, r) {
     follows: z.string().nullable(),
   });
   // What a player may change on their own token; everything else is the DM's.
-  const OWNER_FIELDS = new Set(['x', 'y', 'hp', 'conditions', 'light', 'darkvision', 'senses', 'height', 'elevation', 'fly', 'under', 'follows']);
+  const OWNER_FIELDS = new Set(['x', 'y', 'hp', 'conditions', 'light', 'darkvision', 'senses', 'riding', 'height', 'elevation', 'fly', 'under', 'follows']);
   // On their companions and summons, a player may also rename it, resize it, recolour it and write its stat block.
   const COMPANION_FIELDS = new Set([...OWNER_FIELDS, 'name', 'size', 'color', 'stats', 'speed', 'fly_max']);
   // What a player sends to add a companion or summon of their own.
@@ -193,6 +196,22 @@ export function registerMapTokens(app, r) {
       if (!view.tokens.some((t) => t.id === body.follows) || body.follows === token.id) throw new NotFoundError('No such token');
       if (followLoop(map.tokens, token.id, body.follows)) throw new BadRequestError(`${map.tokens.find((t) => t.id === body.follows).name} is following ${token.name} already.`);
     }
+    // Getting on a mount (mounted combat): one this viewer can see, at least one size bigger, nobody else on it, not
+    // riding anything itself; a player's within 5 ft and not an enemy.
+    let mountTo = null;
+    if (body.riding) {
+      const mount = view.tokens.find((t) => t.id === body.riding.on);
+      if (!mount || mount.id === token.id) throw new NotFoundError('No such mount');
+      const full = map.tokens.find((t) => t.id === mount.id);
+      if (full.size <= token.size) throw new BadRequestError(`${full.name} is too small to ride: a mount has to be bigger than its rider.`);
+      if (full.riding) throw new BadRequestError(`${full.name} is riding ${map.tokens.find((t) => t.id === full.riding.on)?.name ?? 'something'} itself.`);
+      const other = map.tokens.find((t) => t.riding?.on === full.id && t.id !== token.id);
+      if (other) throw new BadRequestError(`${other.name} is riding ${full.name} already.`);
+      if (map.tokens.some((t) => t.riding?.on === token.id)) throw new BadRequestError(`Someone is riding ${token.name}.`);
+      if (a.role !== 'dm' && full.kind === 'enemy') throw new AuthError('Only the DM can put you on an enemy.', 403);
+      if (a.role !== 'dm' && tokenGap(map, token, full) > 5) throw new BadRequestError(`${full.name} is too far away: get next to it first.`);
+      mountTo = full;
+    }
     // A player character is on one map at a time (the party panel's Bring here moves them).
     const becomes = { ...token, ...body };
     if (becomes.kind === 'pc' && becomes.user_id != null && (token.kind !== 'pc' || token.user_id !== becomes.user_id)) {
@@ -238,10 +257,15 @@ export function registerMapTokens(app, r) {
         if (!t) return;
         const wasConcentrating = t.conditions.includes('concentrating');
         Object.assign(t, body);
+        // Mounted combat: the rider sits on its mount; moving off on its own gets off; a mount carries its rider.
+        if (body.riding === null) delete t.riding;
+        if (moves && t.riding && body.riding === undefined) delete t.riding;
         // Taking off Concentrating ends the spell it held (its area and the conditions it gave go too).
         if (wasConcentrating && body.conditions && !t.conditions.includes('concentrating')) endConcentration(m, t.id);
         if (!PLAYER_KINDS.includes(t.kind)) t.user_id = null;
-        Object.assign(t, snapToken(m, t, t.x, t.y));
+        if (!t.riding) Object.assign(t, snapToken(m, t, t.x, t.y));
+        // On its mount: in the middle of it (not snapped to a square of its own), at its height.
+        if (mountTo) Object.assign(t, { x: mountTo.x, y: mountTo.y, elevation: mountTo.elevation ?? 0, under: mountTo.under });
         // Walking in under a bridge or up onto it (owner, 2026-10-18), unless it's set by hand.
         if (moves && body.under === undefined) t.under = walkLevels(map, [...route.slice(0, -1), { x: t.x, y: t.y }], token).under;
         // A flyer keeps its height above the map's ground as it goes (lower over a roof, higher past a cliff), unless it was set too.
@@ -255,6 +279,8 @@ export function registerMapTokens(app, r) {
           if (by.length) m.combat.provoked = [...(m.combat.provoked ?? []), ...by.map((id) => ({ by: id, target: t.id, at: `${m.combat.round}:${m.combat.turn}` }))];
         }
         if (entry && !moves && body.elevation !== undefined && mover.fly_speed) entry.moved = (entry.moved ?? 0) + feetToUnit(map, Math.abs(t.elevation - (token.elevation ?? 0)));
+        // A mount carries its rider (where it goes, how high it flies).
+        if (moves || body.elevation !== undefined) for (const r of m.tokens) if (r.riding?.on === t.id) Object.assign(r, { x: t.x, y: t.y, elevation: t.elevation, under: t.under });
         if (moves) {
           // Moved on its own, it stops following; whoever follows it walks behind it (not in a fight, where everyone has their turn).
           if (body.follows === undefined) t.follows = null;

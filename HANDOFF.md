@@ -193,6 +193,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-02: Mounted combat (map combat gaps)
+- Ride… / Get off on a token: the rider sits on a bigger mount and moves with it; a controlled mount goes on its rider's initiative, straight after them (`riding` on tokens, map.js, routes/map-tokens.js, map/map.js). Tests: shared mounted.test.js, server and web combat.test.js.
+
 ### 2026-12-02: Senses on the map (map combat gaps)
 - Blindsight, tremorsense, truesight per token (or from the stat block) and See Invisibility: dark sight, invisible enemies hidden from players who don't perceive them, tremorsense through walls, no invisible disadvantage when perceived (`shared/src/senses.js`). Tests: shared senses.test.js, server combat.test.js.
 

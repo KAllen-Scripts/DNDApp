@@ -450,3 +450,28 @@ test('opportunity attacks: the goblin backs off from Thorin, so Sam\'s turn orde
     await page.waitFor(() => !page.$('#map-combat .opportunity'), { what: 'the prompt gone' });
   });
 });
+
+test('mounted combat: Sam picks Ride… under More to get on the warhorse next to him, and Get off', async () => {
+  await withPage({
+    setup: { llm: mapLLM() },
+    before: async (t) => {
+      const map = await importMap(t, { patch: SHOWN });
+      const thorin = await addToken(t, map, { kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+      const horse = await addToken(t, map, { kind: 'npc', name: 'Warhorse', size: 2, x: 105, y: 70 });
+      return { map, thorin, horse };
+    },
+    page: (t) => ({ as: t.sam }),
+  }, async (page, t, { map, thorin, horse }) => {
+    await openMapTab(page);
+    page.pointer(tokenEl(page, 'Thorin'), 'pointerdown', { clientX: 52, clientY: 52 });
+    page.pointer('#map-view', 'pointerup', { clientX: 52, clientY: 52 });
+    await page.waitFor(() => page.$('#map-selection [aria-label="Thorin rides…"]'), { what: 'Ride…' });
+    page.type('#map-selection [aria-label="Thorin rides…"]', horse.id);
+    await page.waitFor(() => t.maps.get(t.campaign.id, map.id).tokens.find((x) => x.id === thorin.id).riding, { what: 'on the horse' });
+    await page.waitFor(() => selectionButton(page, 'Get off'), { what: 'Get off' });
+    assert.match(page.text('#map-selection'), /Riding Warhorse/);
+    assert.ok(tokenEl(page, 'Thorin').classList.contains('riding'));
+    page.click(selectionButton(page, 'Get off'));
+    await page.waitFor(() => !t.maps.get(t.campaign.id, map.id).tokens.find((x) => x.id === thorin.id).riding, { what: 'off' });
+  });
+});

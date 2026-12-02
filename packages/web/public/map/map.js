@@ -9,7 +9,8 @@
  * the server decides where a token really ends up.
  */
 import { api, listen, fileUrl, storage, LoggedOut } from '../page/api.js';
-import { TOKEN_KIND_NAMES, TOKEN_SIZE_NAMES, CONDITIONS, playersMap, snapToken, tokenPx, formatDistance, fogRect, healthOf, snapWallPoint, LIGHT_PRESETS, pathCost, pointInPolygon, inTemplate, snapTemplatePoint, groundAt, tokenTall, bridgeAt, isUnder, isPinMap, snapRoadPoint, parentOf, moveBlocked, isFlying, highestElevation, fallsNow, pxPerUnit, roofAt, squarePx } from '/shared/map.js';
+import { TOKEN_KIND_NAMES, TOKEN_SIZE_NAMES, CONDITIONS, playersMap, snapToken, tokenPx, formatDistance, fogRect, healthOf, snapWallPoint, LIGHT_PRESETS, pathCost, pointInPolygon, inTemplate, snapTemplatePoint, groundAt, tokenTall, bridgeAt, isUnder, isPinMap, snapRoadPoint, parentOf, moveBlocked, isFlying, highestElevation, fallsNow, pxPerUnit, roofAt, squarePx, mountOf, riderOf } from '/shared/map.js';
+import { tokenGap } from '/shared/attacks.js';
 import { nav as wikiNav } from '../wiki/data.js';
 import { renderWikiLayers, initWikiLayers } from './wiki-layers.js';
 import { PICK_KEY, SHOW_GRID_KEY, base, downloadUvtt, report, state, status } from './state.js';
@@ -450,7 +451,7 @@ export function renderTokens() {
       const health = t.hp ? healthOf(t.hp) : t.health;
       const picture = tokenPicture(t);
       const el = h('div', {
-        class: `token token-${t.kind}${picture ? ' has-picture' : ''}${canMove(t) ? ' movable' : ''}${t.user_id === viewer() ? ' mine' : ''}${state.selected === t.id ? ' selected' : ''}${dragging ? ' dragging' : ''}${t.hidden ? ' hidden-token' : ''}${!t.hidden && t.hidden_from?.length ? ' hidden-some' : ''}${t.loot ? ' has-loot' : ''}${health === 'down' ? ' down' : ''}${state.caught.has(t.id) || state.targeting?.picked?.includes(t.id) ? ' caught' : ''}${state.targeting && state.targeting.attacker !== t.id ? ' targetable' : ''}${map.combat?.turn === t.id ? ' turn' : ''}${isUnder(map, t) ? ' under' : ''}${pins ? ' token-pin' : ''}${t.follows ? ' following' : ''}`,
+        class: `token token-${t.kind}${picture ? ' has-picture' : ''}${canMove(t) ? ' movable' : ''}${t.user_id === viewer() ? ' mine' : ''}${state.selected === t.id ? ' selected' : ''}${dragging ? ' dragging' : ''}${t.hidden ? ' hidden-token' : ''}${!t.hidden && t.hidden_from?.length ? ' hidden-some' : ''}${t.loot ? ' has-loot' : ''}${health === 'down' ? ' down' : ''}${state.caught.has(t.id) || state.targeting?.picked?.includes(t.id) ? ' caught' : ''}${state.targeting && state.targeting.attacker !== t.id ? ' targetable' : ''}${map.combat?.turn === t.id ? ' turn' : ''}${isUnder(map, t) ? ' under' : ''}${pins ? ' token-pin' : ''}${t.follows ? ' following' : ''}${t.riding ? ' riding' : ''}`,
         title: [t.name, t.merchant ? 'Merchant: pick to shop' : TOKEN_KIND_NAMES[t.kind], hpText(t), ...t.conditions, ...badgeWords(t), t.journey ? journeyText(t.journey) : ''].filter(Boolean).join(' · '),
         role: 'button',
         tabindex: '0',
@@ -559,6 +560,29 @@ function hpText(t) {
 function hpFraction(t, health) {
   if (t.hp?.max && t.hp.current != null) return Math.max(0, Math.min(1, t.hp.current / t.hp.max));
   return HEALTH_FRACTION[health] ?? 1;
+}
+
+/**
+ * Mounted combat: Ride… on a token next to something bigger that nobody rides (the DM: anything bigger), and Get
+ * off when riding. The DM also picks whether the mount is controlled (on the rider's turn) or independent.
+ */
+function rideControls(token) {
+  const map = state.current;
+  const mount = mountOf(map, token);
+  if (mount) {
+    return [
+      h('span', { class: 'muted small' }, `Riding ${mount.name}`),
+      h('button', { type: 'button', class: 'ghost', title: 'Get off (it takes half your speed)', onclick: () => patchToken(token, { riding: null }) }, 'Get off'),
+      state.canEdit ? h('label', { class: 'map-check small', title: 'An independent mount keeps its own turn; a controlled one goes on its rider\'s initiative' }, h('input', { type: 'checkbox', checked: token.riding.free, onchange: (e) => patchToken(token, { riding: { on: mount.id, free: e.target.checked } }) }), ' Independent mount') : null,
+    ].filter(Boolean);
+  }
+  if (riderOf(map, token)) return [];
+  const mounts = map.tokens.filter((t) => t.id !== token.id && t.size > token.size && !t.riding && !riderOf(map, t)
+    && (state.canEdit || (t.kind !== 'enemy' && tokenGap(map, token, t) <= 5)));
+  if (!mounts.length) return [];
+  const pick = h('select', { 'aria-label': `${token.name} rides…`, title: 'Get on a mount next to you (it takes half your speed)' }, new Option('Ride…', ''), ...mounts.map((t) => new Option(t.name, t.id)));
+  pick.addEventListener('change', () => pick.value && patchToken(token, { riding: { on: pick.value } }));
+  return [pick];
 }
 
 export async function patchToken(token, body) {
@@ -710,6 +734,7 @@ export function renderSelection() {
   // The less used ones (light, height, picture, keeping, removing) wait under More, so the bar stays one short row.
   const editable = canMove(token);
   const more = [
+    ...(editable ? rideControls(token) : []),
     editable ? h('label', { class: 'map-check small' }, 'Light ', lightSelect(token)) : null,
     ...(editable ? heightInputs(token) : []),
     editable && token.elevation > 0 && !fallsNow(token) ? h('button', { class: 'ghost', title: 'It falls to the ground: 1d6 bludgeoning for every 10 ft, and lands prone if hurt', onclick: () => fallToken(token) }, 'Fall') : null,
