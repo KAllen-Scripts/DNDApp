@@ -387,3 +387,27 @@ test('opportunity attacks: leaving an enemy\'s reach asks whoever controls it; a
     await t.cleanup();
   }
 });
+
+test('senses: an invisible enemy is hidden from players unless their token perceives it (blindsight, See Invisibility); the party still see an invisible friend', async () => {
+  const t = await setup({ llm: createFakeLLM({ structured: async () => readOut }) });
+  try {
+    const { base, add } = await shownMap(t);
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    const lyra = await add({ kind: 'pc', name: 'Lyra', user_id: t.alex.id, x: 87.5, y: 87.5, conditions: ['invisible'] });
+    const ghost = await add({ kind: 'enemy', name: 'Ghost', x: 87.5, y: 52.5, conditions: ['invisible'] });
+    const sees = async (who, id) => (await t.request('GET', base, { as: who.token })).json().tokens.some((x) => x.id === id);
+    assert.equal(await sees(t.sam, ghost.id), false, 'invisible');
+    assert.equal(await sees(t.sam, lyra.id), true, 'a friend');
+    // Blindsight 10 ft on Thorin's token: the ghost next to him shows.
+    let res = await t.request('PATCH', `${base}/tokens/${thorin.id}`, { as: t.sam.token, body: { senses: { blindsight: 10 } } });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.equal(await sees(t.sam, ghost.id), true);
+    assert.equal(await sees(t.alex, ghost.id), false, 'only to whoever perceives it');
+    // See Invisibility as a timed effect on Lyra.
+    res = await t.request('POST', `${base}/timed`, { body: { on: lyra.id, name: 'See Invisibility', until: { at: 'end', of: lyra.id, turns: 10 } } });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.equal(await sees(t.alex, ghost.id), true);
+  } finally {
+    await t.cleanup();
+  }
+});

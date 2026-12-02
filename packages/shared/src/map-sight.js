@@ -5,6 +5,7 @@
  */
 import { distanceToWall, isFogged, isTokenId, MAX_WALLS, num, ownToken, pick, pxPerUnit, round, WALL_KINDS, WALL_SOURCES } from './map.js';
 import { heightShadows } from './map-height.js';
+import { tokenSenses } from './senses.js';
 
 // ---------- walls and line of sight ----------
 
@@ -283,7 +284,10 @@ export function sightOf(map, userId) {
   const lit = litAreas(map).map((points) => ({ points, box: boundsOf(points) }));
   const out = [];
   for (const t of own) {
-    if (t.darkvision > 0) out.push(sightPolygon(map, t, t.darkvision * k));
+    // Darkvision, blindsight or truesight (senses.js): whichever reaches furthest.
+    const { blindsight, truesight } = tokenSenses(t);
+    const dark = Math.max(t.darkvision ?? 0, blindsight, truesight);
+    if (dark > 0) out.push(sightPolygon(map, t, dark * k));
     const full = sightPolygon(map, t);
     const box = boundsOf(full);
     // Lights nowhere near what the token can see can't light anything it sees.
