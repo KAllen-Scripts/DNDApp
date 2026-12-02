@@ -462,6 +462,8 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
           entries: map.combat.entries.filter((e) => visible.has(e.id)),
           turn: visible.has(map.combat.turn) ? map.combat.turn : null,
           turn_unseen: map.combat.turn != null && !visible.has(map.combat.turn),
+          // Opportunity attacks: only their own tokens', at someone they can see.
+          provoked: (map.combat.provoked ?? []).filter((p) => visible.has(p.target) && map.tokens.some((t) => t.id === p.by && ownToken(t, userId))),
         },
         // The party's own (characters, companions and summons) show their hit points; a companion's stat block
         // goes to the player who controls it, so they can roll for it. Anyone else's hit points only as how hurt they look.

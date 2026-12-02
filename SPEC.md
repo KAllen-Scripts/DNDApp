@@ -64,7 +64,7 @@ DNDApp/
                   transcript.js (transcript parser), citations.js (the [S12 01:23:45] citation format),
                   modules.js (campaign modules: the format, its checker, the rules engine), module-sheet.js (their sheet rules, worked out with
                   the sheet) and module-catalogue.js (the ready-made ones),
-                  sheet.js (character sheet rules), dice.js (dice notation and rolling), manoeuvres.js (grapple and shove on the map),
+                  sheet.js (character sheet rules), dice.js (dice notation and rolling), manoeuvres.js (grapple and shove on the map), opportunity.js (who a move gives an opportunity attack),
                   map.js (map documents: tokens, pins, fog, initiative, templates, snapping and distances) re-exporting map-world.js
                            (places, maps inside maps, journeys, travel times, roads, random encounters), map-sight.js (walls and doors,
                            line of sight, lights, the players' fog mask) and map-height.js (raised areas, stairs, bridges, seeing over

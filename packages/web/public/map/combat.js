@@ -9,6 +9,7 @@ import { roll, rollModeFromEvent } from '../dice/dice.js';
 import { $, h } from '../page/dom.js';
 import { TURN_USES, ownToken } from '/shared/map.js';
 import { timedChips, timedForm } from './timed.js';
+import { pickAction } from './attacks.js';
 
 // ---------- initiative (the turn order in a fight) ----------
 
@@ -287,8 +288,19 @@ function drawCombat() {
     footer.push(h('button', { class: 'ghost', title: `${turnToken.name} waits and acts later (press Act on its row)`, onclick: () => combat({ action: 'delay', id: turnToken.id }) }, 'Delay'));
     footer.push(h('button', { class: 'ghost', title: 'Ready an action for a trigger, until its next turn', onclick: () => readyDialog(turnToken, turnEntry) }, turnEntry.ready ? 'Readied ⚑' : 'Ready…'));
   }
+  // Opportunity attacks a move gave (the DM's creatures, or this player's own): take it (its reaction) or let it go.
+  const asks = (c.provoked ?? []).map((p) => {
+    const by = byId.get(p.by);
+    const target = byId.get(p.target);
+    if (!by || !target) return null;
+    return h('li', { 'data-provoked': `${p.by}>${p.target}` },
+      h('span', {}, `${target.name} left ${by.name}'s reach.`),
+      h('button', { class: 'primary', title: `${by.name} attacks ${target.name} with its reaction`, onclick: () => pickAction({ attacker: by, target }) }, 'Opportunity attack'),
+      h('button', { class: 'ghost', title: 'No attack', onclick: () => combat({ action: 'let-go', id: by.id, target: target.id }) }, 'Let it go'));
+  }).filter(Boolean);
   panel.replaceChildren(
     h('header', { title: MOVE_HINT }, h('strong', {}, `Round ${c.round}`), h('span', { class: 'muted small whose' }, whose), close),
+    asks.length ? h('ul', { class: 'opportunity', 'aria-label': 'Opportunity attacks' }, ...asks) : '',
     h('ol', { 'aria-label': 'Turn order' }, ...rows.flat().filter(Boolean)),
     h('footer', {}, ...footer, timedForm(map)),
   );

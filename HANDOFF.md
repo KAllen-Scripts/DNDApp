@@ -183,6 +183,9 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-02: Opportunity attack prompt (map combat gaps)
+- Leaving an enemy's reach in a fight asks whoever controls it: Opportunity attack or Let it go in the turn order panel (`shared/src/opportunity.js`, `combat.provoked`, combat `let-go`). Tests: shared opportunity.test.js, server and web combat.test.js.
+
 ### 2026-12-01: Map attacks in the roll log and the archivist's map events (map combat gaps)
 - The dice of attacks, spells, falls and grapples go in the roll log (`rolls.record`, `toRollLog` in routes/attacks.js; the tray's visibility, a hidden attacker's only to the DM), and what they did is in the map events (`attackEvents` in maps/events.js). `PIPELINE_VERSION` 44. Tests: server attacks.test.js, creator-tools.test.js.
 

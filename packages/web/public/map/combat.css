@@ -93,3 +93,8 @@
 .turn-strip button.turn-use { cursor: pointer; }
 .turn-strip .turn-feet { font-variant-numeric: tabular-nums; }
 .map-combat li .turn-reacted { flex: none; }
+
+/* Opportunity attacks a move gave: above the turn order until taken or let go. */
+.map-combat ul.opportunity { list-style: none; margin: 0 0 6px; padding: 6px 8px; border: 1px solid #e0a800; border-radius: 6px; background: color-mix(in srgb, #e0a800 12%, transparent); }
+.map-combat ul.opportunity li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0; }
+.map-combat ul.opportunity li span { flex: 1 1 100%; }
