@@ -68,6 +68,7 @@ export const state = {
   calc: null,
   settings: { weight: 'capacity' }, // the campaign's (campaign/settings.js)
   edition: '2014', // the rules edition the campaign plays by, from the server (when the DM hasn't chosen one in settings)
+  inPlay: { list: [], effects: [] }, // spells in play and auras on the character on the map (the server's in_play: Bless, Shield of Faith)
   renders: [], // functions that refresh automatic values
   gearDraws: [], // functions that redraw what shows the inventory (the Inventory tab, equipped weapons in Attacks)
   attackDraws: [], // the Attacks boxes (equipped weapons show there)
@@ -97,9 +98,10 @@ export async function loadSheet({ campaignId, userId, guarded }) {
   forgetHelpTab();
   const review = $('#sheet-review-result');
   if (review) review.hidden = true;
-  const [{ sheet, version, edition, number }, pictures] = await Promise.all([api('GET', `${base()}/sheet`), api('GET', `${base()}/character/pictures`)]);
+  const [{ sheet, version, edition, number, in_play: inPlay }, pictures] = await Promise.all([api('GET', `${base()}/sheet`), api('GET', `${base()}/character/pictures`)]);
   state.pictures = pictures;
   state.edition = edition ?? '2014';
+  state.inPlay = inPlay ?? { list: [], effects: [] };
   useSheet(sheet, version, number);
   await loadCharacters({ campaignId, guarded, onSheet: showCharacter, beforeSwitch: flush });
 }
@@ -114,6 +116,7 @@ async function showCharacter(res) {
   state.pictures = (await state.guarded(() => api('GET', `${base()}/character/pictures`)).catch(() => null)) ?? { token: null, picture: null };
   useSheet(res.sheet, res.version, res.number);
   announce();
+  refreshInPlay();
 }
 
 // The same sheet can be open in two windows (the map page and a popped-out sheet): each tells the others
@@ -248,9 +251,26 @@ window.addEventListener('beforeunload', (e) => {
 const editionNow = () => state.settings?.edition || state.edition || '2014';
 
 export function refresh() {
-  state.calc = computeSheet(state.sheet, { ...state.settings, edition: editionNow() });
+  state.calc = computeSheet(state.sheet, { ...state.settings, edition: editionNow(), in_play: state.inPlay?.effects });
   for (const r of state.renders) r();
 }
+
+/**
+ * A map changed (map/map.js tells the page): ask again what spells in play and auras do to the character (Bless
+ * on them, Shield of Faith's AC, a paladin's aura they stepped into), a moment later so a drag sends one request.
+ */
+let inPlayTimer = null;
+export function refreshInPlay() {
+  if (!state.campaignId || !state.sheet) return;
+  clearTimeout(inPlayTimer);
+  inPlayTimer = setTimeout(async () => {
+    const res = await state.guarded(() => api('GET', `${base()}/sheet/in-play`)).catch(() => null);
+    if (!res || JSON.stringify(res) === JSON.stringify(state.inPlay)) return;
+    state.inPlay = res;
+    refresh();
+  }, 400);
+}
+document.addEventListener('dndapp:map-changed', refreshInPlay);
 
 const show = (key, kind) => {
   const v = state.calc.values[key];
@@ -1401,7 +1421,7 @@ function render() {
   state.renders = [];
   state.gearDraws = [];
   state.attackDraws = [];
-  state.calc = computeSheet(state.sheet, { ...state.settings, edition: editionNow() });
+  state.calc = computeSheet(state.sheet, { ...state.settings, edition: editionNow(), in_play: state.inPlay?.effects });
   // The Inventory pane is kept (it isn't redrawn with the sheet): take it out before the sheet is replaced.
   const pane = $('#inventory-pane');
   if (pane && $('#sheet')?.contains(pane)) $('#tab-inventory').append(pane);

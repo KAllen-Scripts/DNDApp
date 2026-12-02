@@ -10,7 +10,7 @@
  * the conditions it gave, so ending it (by hand, losing concentration, or its time running out in a
  * fight) takes all of that off again.
  */
-import { CONDITIONS } from './map.js';
+import { CONDITIONS, PLAYER_KINDS, tokensInTemplate } from './map.js';
 
 /** Conditions a spell can give (not exhaustion, which comes in levels, nor the caster's own concentrating). */
 export const SPELL_CONDITIONS = CONDITIONS.filter((c) => c !== 'exhaustion' && c !== 'concentrating');
@@ -210,6 +210,57 @@ export function endConcentration(m, casterId) {
   return (m.spells ?? []).filter((x) => x.caster === casterId && x.concentration).map((x) => endMapSpell(m, x.id)).filter(Boolean);
 }
 
+// ---------- auras and walking into an area ----------
+
+const sideOf = (t) => (PLAYER_KINDS.includes(t?.kind) ? 'party' : t?.kind === 'enemy' ? 'enemy' : null);
+
+/**
+ * Who stands in each spell in play's area that has something to roll (a save or a DC: Spirit Guardians, Moonbeam,
+ * Cloud of Daggers): Map(spell id → Set of token ids). Not its caster; an aura (its area follows the caster) not
+ * the caster's own side either.
+ */
+export function spellAreaOccupants(m) {
+  const out = new Map();
+  for (const sp of m.spells ?? []) {
+    if (!sp.template || !(sp.save || sp.dc != null)) continue;
+    const area = (m.templates ?? []).find((t) => t.id === sp.template);
+    if (!area) continue;
+    const caster = m.tokens.find((t) => t.id === sp.caster);
+    const ids = tokensInTemplate(m, area, m.tokens)
+      .filter((t) => t.id !== sp.caster && !(area.follows && caster && sideOf(caster) && sideOf(t) === sideOf(caster)))
+      .map((t) => t.id);
+    out.set(sp.id, new Set(ids));
+  }
+  return out;
+}
+
+/**
+ * After tokens moved (changed in place): auras go where their caster is now (a template's `follows`), and in a
+ * fight, anyone now in a spell's area who wasn't before (`before`: spellAreaOccupants from before the move) is
+ * noted on the spell as `entered`, so its caster or the DM can roll it for them. Returns [{ spell, name, tokens }]
+ * of who came in.
+ */
+export function afterTokensMoved(m, before) {
+  for (const tpl of m.templates ?? []) {
+    if (!tpl.follows) continue;
+    const t = m.tokens.find((x) => x.id === tpl.follows);
+    if (t) Object.assign(tpl, { x: t.x, y: t.y });
+  }
+  if (!m.combat || !before) return [];
+  const now = spellAreaOccupants(m);
+  const came = [];
+  for (const sp of m.spells ?? []) {
+    const was = before.get(sp.id);
+    const is = now.get(sp.id);
+    if (!was || !is) continue;
+    const fresh = [...is].filter((id) => !was.has(id));
+    if (!fresh.length) continue;
+    sp.entered = [...new Set([...(sp.entered ?? []), ...fresh])];
+    came.push({ spell: sp.id, name: sp.name, tokens: fresh });
+  }
+  return came;
+}
+
 /**
  * A turn passed in a fight: spells whose time is up end. A spell cast in round R lasting N rounds ends at
  * the start of its caster's turn in round R + N (or as that round starts, when the caster isn't in the
@@ -247,6 +298,7 @@ export function mapSpellsFor(list, { dm, visible, own, templates }) {
       dc: mine ? sp.dc : null,
       affected,
       template: areas.has(sp.template) ? sp.template : null,
+      ...(sp.entered && { entered: sp.entered.filter((x) => visible.has(x) || own.has(x)) }),
     });
   }
   return out;

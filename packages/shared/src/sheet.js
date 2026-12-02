@@ -551,7 +551,7 @@ const POWERFUL_BUILD = /goliath|firbolg|bugbear|loxodon|centaur|\borc\b/i;
  * Trades, Remarkable Athlete, Diamond Soul, Primal Champion, the Defense
  * fighting style... (docs/notes/class-features-audit.md has the list).
  */
-export function computeSheet(sheet, { weight = 'capacity', edition = '2014', sheet_rules: sheetRules = null } = {}) {
+export function computeSheet(sheet, { weight = 'capacity', edition = '2014', sheet_rules: sheetRules = null, in_play: inPlay = null } = {}) {
   const ed = edition === '2024' ? '2024' : '2014';
   const overrides = sheet.overrides ?? {};
   const auto = {};
@@ -571,7 +571,8 @@ export function computeSheet(sheet, { weight = 'capacity', edition = '2014', she
   const pb = set('proficiency_bonus', 2 + Math.floor((level - 1) / 4));
   // Magic items equipped (and attuned) change the sheet: a score set (Gauntlets of Ogre Power) or raised, AC, saves...
   // …and the campaign's modules (shared/module-sheet.js: a house rule's +1 AC, say).
-  const effects = [...activeEffects(sheet.inventory), ...moduleSheetEffects(sheetRules, sheet, classes)];
+  // …and spells in play on the map (shared/buffs.js: Shield of Faith's +2 AC), which the server sends with the sheet.
+  const effects = [...activeEffects(sheet.inventory), ...moduleSheetEffects(sheetRules, sheet, classes), ...(Array.isArray(inPlay) ? inPlay.filter((e) => e && typeof e.value === 'number') : [])];
   const sum = (target) => effects.filter((e) => e.target === target).reduce((n, e) => n + e.value, 0);
   const scores = {};
   // Capstones that raise scores past 20: Primal Champion (barbarian 20: Str and Con +4, to 24, 2024: 25), Body and Mind (2024 monk 20: Dex and Wis +4, to 25).

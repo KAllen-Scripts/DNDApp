@@ -193,7 +193,8 @@ export const rollModeFromEvent = (e) => (e?.shiftKey ? 'advantage' : e?.altKey ?
  * disadvantage: why the sheet says this d20 has disadvantage (heavy armour on
  * Stealth): it's rolled with disadvantage, or normally if it also had advantage.
  * advantage: why a class feature gives it advantage (Feral Instinct on
- * initiative), the same way round.
+ * initiative), the same way round. attack: an attack roll from the sheet (the
+ * server adds Bless's d4 and the like from spells in play on the character).
  *
  * then can also carry (from shared/attack-extras.js planAttack): crit (the
  * damage on a critical hit, instead of doubling then.notation's dice),
@@ -202,7 +203,7 @@ export const rollModeFromEvent = (e) => (e?.shiftKey ? 'advantage' : e?.altKey ?
  * Attack: once a turn") and onRoll() (called when its damage is rolled: spends
  * the slot of a smite, unticks Sneak Attack).
  */
-export async function roll(notation, { label = '', mode = null, then = null, initiative = false, path = null, body = {}, onServer = null, disadvantage = '', advantage = '', test = null } = {}) {
+export async function roll(notation, { label = '', mode = null, then = null, initiative = false, path = null, body = {}, onServer = null, disadvantage = '', advantage = '', test = null, attack = false } = {}) {
   if (!state.campaignId) return;
   if (disadvantage && advantage) {
     mode = 'normal';
@@ -219,7 +220,7 @@ export async function roll(notation, { label = '', mode = null, then = null, ini
   try {
     result = path
       ? await state.guarded(() => api('POST', path, { ...body, visibility: share() }))
-      : await state.guarded(() => api('POST', `/campaigns/${state.campaignId}/roll`, { ...(notation != null && { notation }), mode: mode ?? state.nextMode, label, visibility: share(), ...(initiative && { initiative: true }), ...(test && { test }) }));
+      : await state.guarded(() => api('POST', `/campaigns/${state.campaignId}/roll`, { ...(notation != null && { notation }), mode: mode ?? state.nextMode, label, visibility: share(), ...(initiative && { initiative: true }), ...(test && { test }), ...(attack && { attack: true }) }));
   } catch (err) {
     return showError(err.message);
   }

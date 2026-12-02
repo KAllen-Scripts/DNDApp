@@ -16,6 +16,8 @@ import { PICTURE_KINDS } from '../sheets/pictures.js';
 import { pictureKey } from '../library.js';
 import { RateLimitError } from '../qa/agent.js';
 import { SheetConflictError } from '../sheets/store.js';
+import { characterBuffs } from '../maps/buffs.js';
+import { sheetInPlay } from '@dndapp/shared/buffs.js';
 import { SpendingCapError } from '../llm/index.js';
 
 export function registerCharacters(app, r) {
@@ -48,11 +50,24 @@ export function registerCharacters(app, r) {
     return a;
   }
 
-  /** Your sheet in this campaign (a blank one, version 0, if you haven't saved one). */
+  /** What spells in play and auras on the map do to your character now (shared/buffs.js sheetInPlay). */
+  const inPlay = (cid, userId, edition) => sheetInPlay(characterBuffs({ maps, sheets, store }, cid, userId, edition)?.buffs ?? null);
+
+  /**
+   * Your sheet in this campaign (a blank one, version 0, if you haven't saved one), with `in_play`: the spells
+   * and auras working on your character on the map ({ list: [{ name, text }], effects }).
+   */
   app.get('/campaigns/:cid/sheet', async (request) => {
     const { cid } = sheetOwner(request);
     // The rules edition the campaign plays by, for Wild Shape.
-    return { ...sheets.get(cid, request.user.id), edition: await editions.of(cid) };
+    const edition = await editions.of(cid);
+    return { ...sheets.get(cid, request.user.id), edition, in_play: inPlay(cid, request.user.id, edition) };
+  });
+
+  /** Only `in_play` (the page asks again when a map changes). */
+  app.get('/campaigns/:cid/sheet/in-play', async (request) => {
+    const { cid } = sheetOwner(request);
+    return inPlay(cid, request.user.id, await editions.of(cid));
   });
 
   /**

@@ -178,7 +178,7 @@ export function sheetHeader(ctx) {
     h('span', {}, text), h('button', { type: 'button', class: 'chip-x', 'aria-label': label, title: label, onclick: onRemove }, '×'));
   let drawnConditions = '';
   state.renders.push(() => {
-    const key = JSON.stringify([state.sheet.conditions, state.sheet.exhaustion, state.sheet.concentration, state.sheet.timers, state.settings?.calendar, ctx.edition()]);
+    const key = JSON.stringify([state.sheet.conditions, state.sheet.exhaustion, state.sheet.concentration, state.sheet.timers, state.settings?.calendar, ctx.edition(), state.inPlay?.list]);
     if (key === drawnConditions) return;
     drawnConditions = key;
     const ex = state.sheet.exhaustion ?? 0;
@@ -198,6 +198,8 @@ export function sheetHeader(ctx) {
       }, `End ${CONDITION_NAMES[c]}`)),
       ...(ex ? [chip(`Exhaustion ${ex}`, exText, 'cond exhaustion', () => { state.sheet.exhaustion = ex - 1; changed(); }, 'One less level of exhaustion')] : []),
       ...timers.filter((t) => t.kind !== 'concentration').map((t) => h('span', { class: 'chip timer', title: 'Ends when the DM moves the clock past this time.' }, `${t.name} (${until(t)})`)),
+      // Spells in play and auras on the character on the map (they end there, so no ×): their numbers are in the rolls.
+      ...(state.inPlay?.list ?? []).map((x) => h('span', { class: 'chip buff', 'data-buff': '', title: `${x.name}: ${x.text}. Added to your rolls and AC by itself while it lasts on the map.` }, h('span', {}, `${x.name}: ${x.text}`))),
       add,
     );
   });

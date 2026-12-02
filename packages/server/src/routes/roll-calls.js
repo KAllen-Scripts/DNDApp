@@ -68,14 +68,15 @@ export function registerRollCalls(app, r) {
     const call = rollCalls.get(a.cid, request.params.id);
     rollCalls.canAnswer(call, a.userId);
     const { sheet, version } = sheets.get(a.cid, a.userId);
-    const calc = computeSheet(sheet, { ...store.getSettings(a.cid), edition: await editions.of(a.cid) });
+    const edition = await editions.of(a.cid);
+    const calc = computeSheet(sheet, { ...store.getSettings(a.cid), edition });
     const t = callTest(calc, sheet, call);
     const combined = combineModes({
       advantage: [t.advantage, call.mode === 'advantage' && 'the DM', mode === 'advantage' && 'you'],
       disadvantage: [t.disadvantage, call.mode === 'disadvantage' && 'the DM', mode === 'disadvantage' && 'you'],
     });
     const label = [t.label, combined.note && `(${combined.note})`, !version && '(no character sheet yet)'].filter(Boolean).join(' ');
-    const { result, notes } = rollTest(r, a, { notation: t.notation, mode: combined.mode, label, visibility: call.visibility, test: t.test });
+    const { result, notes } = rollTest(r, a, { notation: t.notation, mode: combined.mode, label, visibility: call.visibility, test: t.test, edition });
     const answered = rollCalls.answer(a.cid, call.id, a.userId, result);
     return { ...result, call: rollCalls.view(answered, a), ...(notes.length && { modules: notes }) };
   });
