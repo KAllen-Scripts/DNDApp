@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="wiki/asof.css">
   <link rel="stylesheet" href="map/map.css">
   <link rel="stylesheet" href="campaign/rests.css">
+  <link rel="stylesheet" href="campaign/roll-calls.css">
   <link rel="stylesheet" href="campaign/gifts.css">
   <link rel="stylesheet" href="campaign/next-session.css">
   <link rel="stylesheet" href="campaign/compendium.css">
@@ -208,6 +209,7 @@
       <button id="dice-open" class="ghost dice-open bar-tool" title="Roll dice">Dice</button>
       <button id="next-open" class="ghost next-open bar-tool" title="When the group plays next" hidden><span class="bar-icon" aria-hidden="true">📅</span><span class="bar-label">Next session</span></button>
       <button id="rest-open" class="ghost rest-open bar-tool" title="Call a short or long rest for the party" hidden><span class="bar-icon" aria-hidden="true">☾</span><span class="bar-label">Rest</span></button>
+      <button id="roll-call-open" class="ghost roll-call-open bar-tool" title="Call for a roll: a check, save or skill from chosen players or everyone, with a DC shown or hidden" hidden><span class="bar-icon" aria-hidden="true">⚄</span><span class="bar-label">Call roll</span></button>
       <button id="give-open" class="ghost give-open bar-tool" title="Give coins, XP or items" hidden><span class="bar-icon" aria-hidden="true">⛁</span><span class="bar-label">Give</span></button>
       <div class="account-menu">
         <button type="button" id="account-menu-open" class="ghost bar-tool" title="Settings, look, password, log out" aria-haspopup="true" aria-expanded="false" aria-controls="account-menu"><span class="bar-icon" aria-hidden="true">⚙</span><span id="account-name" class="bar-label">Account</span><span class="bar-caret" aria-hidden="true">▾</span></button>
@@ -225,6 +227,9 @@
       </div>
     </header>
     <dialog id="rest-dialog" class="map-dialog"></dialog>
+    <!-- Rolls the DM calls for (campaign/roll-calls.js): the DM's dialog, and the cards in the corner. -->
+    <dialog id="roll-call-dialog" class="map-dialog" aria-label="Call for a roll"></dialog>
+    <div id="roll-calls" class="roll-calls" aria-live="polite" hidden></div>
     <dialog id="give-dialog" class="map-dialog"></dialog>
     <dialog id="next-dialog" class="map-dialog" aria-label="Next session"></dialog>
     <dialog id="settings-dialog" class="map-dialog"></dialog>

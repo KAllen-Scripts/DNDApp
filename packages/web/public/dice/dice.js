@@ -174,6 +174,9 @@ function visibilityNote(e) {
   return '';
 }
 
+/** What the tray's Next d20 buttons say for the next d20 roll: normal, advantage or disadvantage. */
+export const nextRollMode = () => state.nextMode;
+
 /** Shift-click rolls with advantage, Alt-click with disadvantage. */
 export const rollModeFromEvent = (e) => (e?.shiftKey ? 'advantage' : e?.altKey ? 'disadvantage' : null);
 

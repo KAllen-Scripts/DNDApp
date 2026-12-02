@@ -6,6 +6,7 @@
  *     The Handouts tab lists the ones given to you; the DM gives, changes who
  *     gets them, and takes them back. A new one marks the tab until it's opened.
  *   - Rests: a short or long rest the DM called that includes you (rests.js).
+ *   - Roll calls: a roll the DM calls for (roll-calls.js).
  *   - Gifts: coins, XP or items the DM or another player gave you (gifts.js).
  *   - Campaign modules: what a module says (a toast) and changes to its fields (modules.js).
  */
@@ -16,6 +17,7 @@ import { markdownBox } from '../page/markdown.js';
 import { merchantChanged } from '../items/merchants.js';
 import { stashChanged } from '../items/stash.js';
 import { restHeard } from './rests.js';
+import { rollCallHeard, loadRollCalls } from './roll-calls.js';
 import { giftHeard } from './gifts.js';
 import { settingsHeard } from './settings.js';
 import { sheetHeard } from '../sheet/sheet.js';
@@ -75,6 +77,7 @@ function startLive() {
           else if (event === 'merchant') merchantChanged(data.id);
           else if (event === 'stash') stashChanged();
           else if (event === 'rest') restHeard(data);
+          else if (event === 'roll-call') rollCallHeard(data);
           else if (event === 'settings') settingsHeard(data);
           else if (event === 'sheet') sheetHeard(data);
           else if (event === 'gift') giftHeard(data);
@@ -89,6 +92,7 @@ function startLive() {
       await new Promise((r) => setTimeout(r, wait));
       wait = Math.min(wait * 2, 30_000);
       if (!controller.signal.aborted) {
+        loadRollCalls();
         try {
           const res = await api('GET', `${base()}/handouts`);
           for (const handout of res.handouts) if (!state.handouts.some((x) => x.id === handout.id)) markUnseen(state.unseen + 1);

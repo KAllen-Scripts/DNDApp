@@ -9,6 +9,7 @@ import { MAX_HANDOUT_TEXT, canSeeHandout } from '../table/handouts.js';
 import { MAX_PICTURE_BYTES } from '../images.js';
 import { ROLL_VISIBILITY, canSeeRoll } from '../table/rolls.js';
 import { canHearRest } from '../sheets/rests.js';
+import { canHearCall } from '../table/roll-calls.js';
 import { MAX_CHAT_TEXT, canSeeChat } from '../table/chat.js';
 import { sheetInitiative } from './combat.js';
 import { characterFacts } from '../modules/facts.js';
@@ -37,8 +38,34 @@ export function checkBefore(res, mode) {
   return { mode: sum && chosen !== sum ? (chosen ? 'normal' : sum > 0 ? 'advantage' : 'disadvantage') : mode, add, notes };
 }
 
+/**
+ * Roll for someone in the campaign (`a`, from access()) and let campaign modules hear it: a roll the party
+ * sees is roll.made, and a check, skill check or save (`test`: { kind, ability, skill }) is check.before
+ * (advantage, disadvantage, a bonus) and check.made too. A secret or private roll stays out of their reach.
+ * Returns { result (what rolls.roll returns), notes (what modules did, for the result card) }.
+ */
+export function rollTest({ modules, rolls, sheets, store }, a, { notation, mode = 'normal', label = '', visibility = 'party', test = null }) {
+  const heard = modules && visibility === 'party';
+  const creature = heard ? (a.role === 'player' ? characterFacts({ sheets, store }, a.cid, a.userId) : { key: null, user_id: a.userId, name: 'The DM', kind: 'dm', side: null, is_pc: false, conditions: [] }) : null;
+  const check = test ? { kind: test.kind, ability: test.ability ?? null, skill: test.skill ?? null, label } : null;
+  const notes = [];
+  if (heard && check) {
+    const before = checkBefore(modules.emit(a.cid, 'check.before', { creature, check }, { by: a.userId }), mode);
+    mode = before.mode;
+    for (const x of before.add) notation = `${notation}${String(x).startsWith('-') ? '' : '+'}${x}`;
+    notes.push(...before.notes);
+  }
+  const result = rolls.roll(a.cid, a.userId, { notation, mode, label, visibility });
+  if (heard) {
+    // A natural 1 on the tray, a sanity check; a check from the sheet is check.made too.
+    modules.emit(a.cid, 'roll.made', { creature, roll: { label: result.roll.label, notation: result.notation, total: result.total, natural: result.natural, d20: result.natural != null } }, { by: a.userId });
+    if (check) modules.emit(a.cid, 'check.made', { creature, check: { ...check, total: result.total, natural: result.natural } }, { by: a.userId });
+  }
+  return { result, notes };
+}
+
 export function registerTable(app, r) {
-  const { access, auth, chat, db, editions, handouts, maps, merchants, modules, stashes, sheets, openLiveStream, rolls, rests, store } = r;
+  const { access, auth, chat, db, editions, handouts, maps, merchants, modules, stashes, sheets, openLiveStream, rolls, rollCalls, rests, store } = r;
 
   // ---------- dice ----------
 
@@ -94,32 +121,16 @@ export function registerTable(app, r) {
         test: z.object({ kind: z.enum(['check', 'save', 'skill']), ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(), skill: z.string().max(40).optional() }).optional(),
       })
       .parse(request.body);
-    const { initiative, visibility, test } = body;
-    let { notation, mode } = body;
+    const { initiative, visibility, test, notation: typed } = body;
+    let { mode } = body;
     const label = body.label.trim() || (initiative ? 'Initiative' : '');
-    if (notation === undefined && !initiative) throw new BadRequestError('Type some dice, like 1d20+5 or 2d6.');
-    notation ??= d20Plus(sheetInitiative(sheets, a.cid, a.userId));
+    if (typed === undefined && !initiative) throw new BadRequestError('Type some dice, like 1d20+5 or 2d6.');
+    const notation = typed ?? d20Plus(sheetInitiative(sheets, a.cid, a.userId));
     // Surprised at the start of a fight, under 2024 rules: initiative with disadvantage.
     if (initiative && waitingSurprised(a.cid, a) && (await editions.of(a.cid)) === '2024') mode = mode === 'advantage' ? 'normal' : 'disadvantage';
-    // Campaign modules hear rolls the party sees (a secret or private roll stays out of their reach).
-    const heard = modules && visibility === 'party';
-    const creature = heard ? (a.role === 'player' ? characterFacts({ sheets, store }, a.cid, request.user.id) : { key: null, user_id: request.user.id, name: 'The DM', kind: 'dm', side: null, is_pc: false, conditions: [] }) : null;
-    const check = test ? { kind: test.kind, ability: test.ability ?? null, skill: test.skill ?? null, label } : null;
-    const notes = [];
-    if (heard && check) {
-      const before = checkBefore(modules.emit(a.cid, 'check.before', { creature, check }, { by: request.user.id }), mode);
-      mode = before.mode;
-      for (const x of before.add) notation = `${notation}${String(x).startsWith('-') ? '' : '+'}${x}`;
-      notes.push(...before.notes);
-    }
-    const result = rolls.roll(a.cid, request.user.id, { notation, mode, label, visibility });
+    const { result, notes } = rollTest(r, a, { notation, mode, label, visibility, test });
     // Only a plain d20 roll counts as initiative (the modifier is what's added to the die).
     const joined = initiative && result.natural != null && result.terms.length <= 2 ? joinFights(a.cid, a, result.total, result.total - result.natural, request.user.id) : undefined;
-    if (heard) {
-      // A natural 1 on the tray, a sanity check; a check from the sheet is check.made too.
-      modules.emit(a.cid, 'roll.made', { creature, roll: { label: result.roll.label, notation: result.notation, total: result.total, natural: result.natural, d20: result.natural != null } }, { by: request.user.id });
-      if (check) modules.emit(a.cid, 'check.made', { creature, check: { ...check, total: result.total, natural: result.natural } }, { by: request.user.id });
-    }
     return { ...result, ...(joined && { initiative: joined }), ...(notes.length && { modules: notes }) };
   });
 
@@ -201,7 +212,9 @@ export function registerTable(app, r) {
    * Live news for the whole campaign (SSE): roll {roll} for rolls you may see;
    * handout {handout} when one is given to you or changed; handout-gone {id}
    * when one is taken back or no longer for you; rest {rest} when the DM calls
-   * a short or long rest that includes you (the DM hears every one); merchant
+   * a short or long rest that includes you (the DM hears every one); roll-call
+   * {call} when the DM calls for a roll you're asked for, someone rolls for it or
+   * the DM puts it away (the DM hears every one); merchant
    * {id} when a merchant's stock, prices or shop changed (the page looks again
    * if it has that shop open; the shop itself checks who may see it); stash
    * {} when the party stash changed;
@@ -248,6 +261,12 @@ export function registerTable(app, r) {
       const a = current();
       if (!a) return sse.end();
       if (canHearRest(rest, a)) sse.send('rest', rests.view(rest, a));
+    };
+    const onCall = (call) => {
+      if (call.campaign_id !== cid) return;
+      const a = current();
+      if (!a) return sse.end();
+      if (canHearCall(call, a)) sse.send('roll-call', rollCalls.view(call, a));
     };
     const onMerchant = ({ campaign_id, merchant }) => {
       if (campaign_id !== cid) return;
@@ -302,6 +321,7 @@ export function registerTable(app, r) {
     r.gifts?.events.on('gift', onGift);
     handouts.events.on('update', onHandout);
     rests.events.on('rest', onRest);
+    rollCalls?.events.on('call', onCall);
     merchants.events.on('update', onMerchant);
     stashes?.events.on('update', onStash);
     sse.onClose(() => {
@@ -313,6 +333,7 @@ export function registerTable(app, r) {
       merchants.events.off('update', onMerchant);
       stashes?.events.off('update', onStash);
       rests.events.off('rest', onRest);
+      rollCalls?.events.off('call', onCall);
       store.events.off('settings', onSettings);
       sheets.events?.off('save', onSheet);
       r.gifts?.events.off('gift', onGift);

@@ -16,6 +16,7 @@ import { loadMaps, initMapActions, stopMaps, openMapAt } from '../map/map.js';
 import { enemiesOnMap, placeCreature, placeCreatures, placeMerchant } from '../map/dm-tools.js';
 import { loadTable, stopTable, handoutsOpened } from '../campaign/table.js';
 import { setRestsCampaign, initRests } from '../campaign/rests.js';
+import { setRollCallsCampaign, initRollCalls } from '../campaign/roll-calls.js';
 import { setGiftsCampaign, initGifts } from '../campaign/gifts.js';
 import { setNextSessionCampaign, initNextSession } from '../campaign/next-session.js';
 import { setCompendiumCampaign, initCompendium } from '../campaign/compendium.js';
@@ -251,6 +252,7 @@ async function enterCampaign(campaign) {
   else showTab(here.hidden || here.classList.contains('user-hidden') ? firstTab() : currentTab);
   setSheetCampaign(campaign.id);
   setRestsCampaign({ campaignId: campaign.id, guarded, isDm, userId: state.me.user.id });
+  setRollCallsCampaign({ campaignId: campaign.id, guarded, isDm, userId: state.me.user.id });
   setGiftsCampaign({ campaignId: campaign.id, guarded, isDm });
   setSettingsCampaign({ campaignId: campaign.id, guarded, isDm, settings: campaign.settings });
   setNextSessionCampaign({ campaignId: campaign.id, guarded, isDm, userId: state.me.user.id });
@@ -928,6 +930,7 @@ phoneMenu($('#tab-creatures > .creatures-bar'), { label: 'More: find a creature 
 phoneMenu($('#tab-items > .creatures-bar'), { label: 'More: look up, find online', keep: 'input, .primary, [role=status]' });
 initDice();
 initRests();
+initRollCalls();
 initGifts();
 initNextSession();
 initCompendium();
