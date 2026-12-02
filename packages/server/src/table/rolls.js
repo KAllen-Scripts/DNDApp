@@ -31,6 +31,22 @@ export function createRolls({ db }) {
     },
 
     /**
+     * Log a roll the server already made for something else (an attack from the map: routes/attacks.js) and
+     * send it live, like any other. `result` is rollDice's. Returns the logged roll as the page gets it.
+     */
+    record(cid, userId, { label = '', result, visibility = 'party' }) {
+      const rolled_at = new Date().toISOString();
+      const text = String(label).trim().slice(0, 120);
+      const id = Number(
+        db.prepare('INSERT INTO rolls (campaign_id, user_id, visibility, label, result, rolled_at) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(cid, userId, visibility, text, JSON.stringify(result), rolled_at).lastInsertRowid,
+      );
+      const roll = { id, campaign_id: cid, user_id: userId, visibility, label: text, result, rolled_at };
+      events.emit('roll', roll);
+      return this.view(cid, roll);
+    },
+
+    /**
      * Roll, log and send it live. Returns what POST /roll returns: rollDice's
      * result plus `roll` (the logged roll as the page gets it).
      */

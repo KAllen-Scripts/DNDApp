@@ -3,6 +3,10 @@
  * starting and ending, tokens going down or getting up, doors opened, secret doors found,
  * characters taking stairs to another map, and so on.
  *
+ * Attacks, spells, falls and grapples made from the map are told too, once each is settled (the gaps list,
+ * 2026-11-30), with what they did: hit or missed, saved or not, damage, conditions; and when the DM undid one.
+ * Never the AC, the dice or hit points: the table hears those from the cards.
+ *
  * Worked out from the archived change lines (maps/<id>/changes.jsonl), so
  * a rebuild gives the same events. Only maps players could see at the time,
  * and never hidden tokens: the archivist only hears about what the table saw.
@@ -52,12 +56,62 @@ function eventsOf(before, after, reason, calendar = null) {
     const added = t.conditions.filter((c) => !b.conditions.includes(c));
     if (added.length) out.push(`${who(t)} became ${added.join(', ')} ${on}.`);
   }
+  out.push(...attackEvents(before, after));
   out.push(...travelEvents(before, after, reason, was, calendar));
   const doors = new Map(before.walls.filter((w) => w.door).map((w) => [w.id, w]));
   const opened = after.walls.filter((w) => w.door && w.open && doors.has(w.id) && !doors.get(w.id).open).length;
   if (opened) out.push(`${opened === 1 ? 'A door was' : `${opened} doors were`} opened ${on}.`);
   const found = after.walls.filter((w) => w.secret && w.revealed && doors.get(w.id)?.secret && !doors.get(w.id).revealed).length;
   if (found) out.push(`${found === 1 ? 'A secret door was' : `${found} secret doors were`} found ${on}.`);
+  return out;
+}
+
+const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
+
+/** What an attack did to one target, in words: "Goblin (enemy): critical hit, 14 slashing damage". */
+function attackLine(t) {
+  const bits = [];
+  if (t.crit) bits.push('critical hit');
+  else if (t.hit === true) bits.push('hit');
+  else if (t.hit === false) bits.push('missed');
+  if (t.save?.contest) bits.push(t.save.success ? 'resisted' : 'lost the contest');
+  else if (t.save) bits.push(t.save.check ? (t.save.success ? 'broke free' : 'failed the check') : t.save.success ? 'saved' : 'failed the save');
+  if (t.conditions?.length) bits.push(t.conditions.join(', '));
+  const types = [...new Set((t.rolled ?? []).map((p) => p.type).filter(Boolean))].join(', ');
+  if (t.amount > 0 && t.status !== 'skipped') bits.push(t.heal ? `healed ${t.amount}` : `${t.amount}${types ? ` ${types}` : ''} damage`);
+  if (t.status === 'skipped') bits.push('the DM didn\'t apply it');
+  bits.push(...(t.notes ?? []).filter(Boolean));
+  return `${who(t)}${bits.length ? `: ${bits.join(', ')}` : ''}`;
+}
+
+/**
+ * Attacks (and spells, falls, grapples) from the map, as the archivist hears them: one line each when it's
+ * settled (made, or the DM applied the damage it waited for), and when the DM undid one. Hidden creatures
+ * aren't named: a hidden attacker is "someone unseen", hidden targets are left out (and an attack only on
+ * them isn't told at all).
+ */
+function attackEvents(before, after) {
+  const out = [];
+  const on = `on "${after.name}"`;
+  const hidden = new Set(after.tokens.filter((t) => t.hidden).map((t) => t.id));
+  const was = new Map((before.attacks ?? []).map((e) => [e.id, e]));
+  for (const e of after.attacks ?? []) {
+    const b = was.get(e.id);
+    const settled = e.status === 'done' && (!b || b.status === 'pending');
+    const undone = e.status === 'undone' && !!b && b.status !== 'undone';
+    if (!settled && !undone) continue;
+    const free = e.attacker.id == null;
+    const unseen = !free && hidden.has(e.attacker.id);
+    const targets = e.targets.filter((t) => !hidden.has(t.id));
+    if (!targets.length && (free || unseen)) continue;
+    const what = [e.action.name, e.action.slot ? `at ${ORDINAL[e.action.slot] ?? e.action.slot} level` : '', e.action.riders?.length ? `with ${e.action.riders.join(' and ')}` : ''].filter(Boolean).join(' ');
+    const by = free ? `${what}${e.attacker.name ? ` (${e.attacker.name})` : ''}` : `${unseen ? 'Someone unseen' : who(e.attacker)} used ${what}`;
+    if (undone) {
+      out.push(`The DM undid ${free ? what : `${unseen ? 'someone unseen' : e.attacker.name}'s ${what}`}${targets.length ? ` on ${joinNames(targets.map((t) => t.name))}` : ''} ${on}.`);
+      continue;
+    }
+    out.push(`${by} ${on}.${targets.length ? ` ${targets.map(attackLine).join('; ')}.` : ''}`);
+  }
   return out;
 }
 

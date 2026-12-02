@@ -82,13 +82,14 @@ export function registerCampaign(app, r) {
     }
     const sessions = db
       .prepare(
-        `SELECT s.id, s.number, s.title, s.played_on, s.status, s.error, s.created_at,
+        `SELECT s.id, s.number, s.title, s.played_on, s.status, s.error, s.created_at, s.checksum,
            (SELECT COUNT(*) FROM attendance a WHERE a.session_id = s.id) AS attendees
          FROM sessions s WHERE s.campaign_id = ? ORDER BY s.number DESC`,
       )
       .all(cid)
-      .map(({ id, ...s }) => ({
+      .map(({ id, checksum, ...s }) => ({
         ...s,
+        from_notes: !checksum, // built from players' notes: no transcript (yet)
         notes: notesByDate.get(s.played_on)?.notes ?? 0,
         note_authors: notesByDate.get(s.played_on)?.authors ?? 0,
         job: ingests.get(s.number) ?? null,
@@ -177,11 +178,12 @@ export function registerCampaign(app, r) {
     // Validate links first: the archive is permanent, so nothing is saved if a link is wrong.
     const links = speakerEntries(cid, meta.speakers ?? []);
 
-    const { session, alreadyArchived } = store.addSession(cid, { ...meta, title: meta.title || null }, Buffer.from(transcript, 'utf8'));
+    const { session, alreadyArchived, hadNotesOnly } = store.addSession(cid, { ...meta, title: meta.title || null }, Buffer.from(transcript, 'utf8'));
     // Links go in before processing is queued, so attendance uses them.
     if (links.length) mergeSpeakers(cid, links);
     const busy = session.status === 'queued' || session.status === 'processing';
-    const job = session.status === 'ready' || busy ? null : jobs.enqueueIngest(cid, session.number);
+    // A session built from notes that now has its transcript is read again, with it.
+    const job = busy || (session.status === 'ready' && !hadNotesOnly) ? null : jobs.enqueueIngest(cid, session.number);
     reply.status(alreadyArchived ? 200 : 201);
     const speakers = [...new Set(utterances.map((u) => u.speaker))];
     const linked = new Set(store.getSpeakers(cid).filter((s) => s.user_id != null).map((s) => s.speaker));
@@ -195,6 +197,25 @@ export function registerCampaign(app, r) {
       unlinked_speakers: speakers.filter((s) => !linked.has(s)),
       player_notes: store.playerNotes(cid, { date: meta.played_on }).length,
     };
+  });
+
+  /**
+   * Build a session from the players' notes, for a game nobody recorded: the archivist reads the notes
+   * and map events of that date. Any member may ask; a player only for a date they wrote notes on.
+   * The same date again (or a recorded session that day) reuses its session and reads it again.
+   */
+  app.post('/campaigns/:cid/sessions/from-notes', async (request, reply) => {
+    const { cid, role } = access(request);
+    const body = z.object({ played_on: DATE, title: z.string().trim().max(200).nullish() }).parse(request.body ?? {});
+    const notes = store.playerNotes(cid, { date: body.played_on });
+    if (!notes.length) throw new BadRequestError(`No player notes from ${body.played_on} to build a session from.`);
+    if (role !== 'dm' && !notes.some((n) => n.user_id === request.user.id)) throw new AuthError('You have no notes from that day.', 403);
+    const { session, created } = store.addNotesSession(cid, { played_on: body.played_on, title: body.title || null });
+    if (session.checksum) throw new BadRequestError(`Session ${session.number} on ${body.played_on} has a transcript; it already reads the notes.`);
+    const busy = session.status === 'queued' || session.status === 'processing';
+    const job = busy ? null : jobs.enqueueIngest(cid, session.number);
+    reply.status(created ? 201 : 200);
+    return { session: forViewer(role, store.getSession(cid, session.number)), job, notes: notes.length };
   });
 
   app.get('/campaigns/:cid/sessions/:n', async (request) => {

@@ -105,3 +105,7 @@
 .map-clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .map-clock:disabled { opacity: 1; cursor: default; }
 .map-clock-now { font-size: 1.3rem; font-weight: 700; margin: 0.25rem 0 0.5rem; }
+/* Loot piles (map/loot.js): a small bag badge on a token with something to take. */
+.token-loot { position: absolute; left: -0.15em; bottom: -0.15em; font-size: 0.45em; line-height: 1; pointer-events: none; z-index: 1; }
+.loot-row { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.3rem 0; }
+.loot-line { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

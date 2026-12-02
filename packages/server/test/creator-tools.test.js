@@ -524,3 +524,41 @@ test('heights from the creator: a raised room and a round tower become raised ar
     await t.cleanup();
   }
 });
+
+test('mapEvents: attacks from the map are told to the archivist once settled, without hidden creatures, and the DM\'s Undo', () => {
+  const image = { file: 'image.png', type: 'image/png', width: 100, height: 100 };
+  const at = (m) => new Date(2026, 9, 8, 19, m).toISOString();
+  const tokens = [
+    { id: 'aaaaaaaaaaa1', kind: 'pc', name: 'Thorin', x: 10, y: 10 },
+    { id: 'aaaaaaaaaaa2', kind: 'enemy', name: 'Goblin', x: 20, y: 10 },
+    { id: 'aaaaaaaaaaa3', kind: 'enemy', name: 'Lurker', x: 30, y: 10, hidden: true },
+  ];
+  const hitIt = {
+    id: 'bbbbbbbbbbb1', at: at(2), by: 2, status: 'done',
+    attacker: { id: 'aaaaaaaaaaa1', name: 'Thorin', kind: 'pc' },
+    action: { name: 'Rapier', kind: 'attack', riders: ['Sneak Attack'] },
+    targets: [{ id: 'aaaaaaaaaaa2', name: 'Goblin', kind: 'enemy', hit: true, crit: false, amount: 9, rolled: [{ type: 'piercing', total: 9 }], conditions: [], notes: [], status: 'applied', ac: 15 }],
+  };
+  const lurks = {
+    id: 'bbbbbbbbbbb2', at: at(3), by: 1, status: 'pending',
+    attacker: { id: 'aaaaaaaaaaa3', name: 'Lurker', kind: 'enemy' },
+    action: { name: 'Scimitar', kind: 'attack', riders: [] },
+    targets: [{ id: 'aaaaaaaaaaa1', name: 'Thorin', kind: 'pc', hit: false, amount: 0, rolled: [], conditions: [], notes: [], status: 'none' }],
+  };
+  const histories = [{
+    id: 'aaaaaaaaaa',
+    entries: [
+      { saved_at: at(0), changes: [{ p: [], v: { name: 'Crypt', image, shown: true, tokens } }] },
+      { saved_at: at(2), changes: [{ p: ['attacks'], v: [hitIt] }] },
+      { saved_at: at(3), changes: [{ p: ['attacks', 1], v: lurks }] },
+      { saved_at: at(4), changes: [{ p: ['attacks', 1, 'status'], v: 'done' }] },
+      { saved_at: at(5), changes: [{ p: ['attacks', 0, 'status'], v: 'undone' }] },
+    ],
+  }];
+  assert.deepEqual(mapEvents(histories, { date: '2026-10-08', rolloverHour: 6 }), [
+    '[19:00] The DM showed the map "Crypt".',
+    '[19:02] Thorin used Rapier with Sneak Attack on "Crypt". Goblin (enemy): hit, 9 piercing damage.',
+    '[19:04] Someone unseen used Scimitar on "Crypt". Thorin: missed.',
+    '[19:05] The DM undid Thorin\'s Rapier with Sneak Attack on Goblin on "Crypt".',
+  ]);
+});
