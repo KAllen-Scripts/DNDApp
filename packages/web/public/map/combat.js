@@ -7,6 +7,8 @@ import { api, storage } from '../page/api.js';
 import { base, report, state, status } from './state.js';
 import { roll, rollModeFromEvent } from '../dice/dice.js';
 import { $, h } from '../page/dom.js';
+import { creatureActions } from '/shared/attacks.js';
+import { monsterFeatures, usesLeft } from '/shared/monster-actions.js';
 import { TURN_USES, ownToken } from '/shared/map.js';
 import { timedChips, timedForm } from './timed.js';
 
@@ -25,9 +27,37 @@ async function combat(body) {
       status(`Initiative: ${res.rolls.map((r) => `${r.name} ${r.total}`).join(', ')}.`);
     }
     if (res.notes?.length) status(`${res.notes.join('. ')}.`);
+    // A creature's turn started (the DM): its Recharge abilities rolled a d6.
+    if (res.recharge?.length) status(res.recharge.map((r) => `${r.token}: ${r.name.replace(/\b\w/g, (c) => c.toUpperCase())} ${r.back ? 'recharged' : 'not yet'} (d6 ${r.d6})`).join('; '));
   } catch (err) {
     report(err);
   }
+}
+
+/**
+ * What a creature has left, for the DM's turn order row (monster-actions.js, from its stat block and `spent`):
+ * "LA 2/3" (legendary actions), "LR 1/3" (Legendary Resistance), a Recharge ability ready or not.
+ */
+function monsterChips(t) {
+  if (!state.canEdit || t.kind === 'pc' || !t.stats?.text) return [];
+  const actions = creatureActions(t.stats.text);
+  const left = usesLeft(t.spent, monsterFeatures(t.stats.text, actions), actions);
+  const chips = [];
+  if (left.legendary) chips.push(h('span', { class: 'chip small', title: 'Legendary actions left this round (they come back at the start of its turn)' }, `LA ${left.legendary.left}/${left.legendary.of}`));
+  if (left.resistance) chips.push(h('span', { class: 'chip small', title: 'Legendary Resistance left today' }, `LR ${left.resistance.left}/${left.resistance.of}`));
+  for (const r of left.recharge) chips.push(h('span', { class: `chip small${r.ready ? '' : ' muted'}`, title: r.ready ? `${r.name} is ready` : `${r.name} hasn't recharged${r.rolled ? ` (rolled ${r.rolled})` : ''}` }, `${r.name} ${r.ready ? '✓' : '✗'}`));
+  return chips.length ? [h('span', { class: 'monster-uses' }, ...chips)] : [];
+}
+
+/** Lair actions on initiative 20 (the DM sees each creature's options from its stat block). */
+function lairRow(map, c) {
+  const options = state.canEdit ? map.tokens.filter((t) => c.entries.some((e) => e.id === t.id) && t.kind !== 'pc' && t.stats?.text)
+    .flatMap((t) => (monsterFeatures(t.stats.text).lair?.options ?? []).map((o) => ({ who: t.name, ...o }))) : [];
+  return h('li', { class: `lair-turn${c.turn === 'lair' ? ' current' : ''}`, 'data-id': 'lair' },
+    h('span', { class: 'swatch lair' }),
+    h('span', { class: 'who', title: 'Lair actions: on initiative 20, losing ties' }, 'Lair actions'),
+    h('span', { class: 'init' }, '20'),
+    c.turn === 'lair' && options.length ? h('ul', { class: 'lair-options small' }, options.map((o) => h('li', {}, h('strong', {}, `${o.who}: `), o.name ? `${o.name}. ` : '', o.text.slice(o.name ? o.name.length + 1 : 0).trim() || o.text))) : null);
 }
 
 // ---------- what a creature has left this turn ----------
@@ -247,6 +277,7 @@ function drawCombat() {
       h('span', { class: 'swatch', style: `background:${t.color}` }),
       h('button', { class: 'who', title: `${t.name}: show on the map`, onclick: () => select(t.id) }, t.name),
       down ? h('span', { class: 'down-tag small' }, 'Down') : hpShort(t) ? h('span', { class: 'hp muted small', title: 'Hit points' }, hpShort(t)) : null,
+      ...monsterChips(t),
       e.surprised && !(state.canEdit && c.round === 1) ? h('span', { class: 'surprised small', title: 'Surprised: under 2014 rules no turn this round; under 2024, initiative with disadvantage' }, '!') : null,
       state.canEdit && c.round === 1 ? h('button', { class: `ghost icon-btn surprise-toggle${e.surprised ? ' on' : ''}`, 'aria-pressed': String(!!e.surprised), 'aria-label': `${t.name} is surprised`, title: e.surprised ? 'Surprised (press to take it off)' : 'Mark as surprised', onclick: () => combat({ action: 'surprise', id: t.id, surprised: !e.surprised }) }, '!') : null,
       e.ready ? h('span', { class: 'readied small', title: `Readied: ${e.ready}` }, '⚑') : null,
@@ -264,7 +295,16 @@ function drawCombat() {
     // Timed effects on it (Dodge, Sap, burning): until when, and ✕ to end one.
     timedChips(map, t)];
   });
-  const whose = turnToken ? `${turnToken.name}'s turn` : c.turn_unseen ? "someone you can't see" : 'not started yet';
+  // The lair's turn sits after everyone on 20 or more.
+  if (c.lair && c.entries.some((e) => e.init != null)) {
+    const at = c.entries.findIndex((e) => e.init != null && e.init < 20);
+    const lair = lairRow(map, c);
+    if (at < 0) {
+      const last = c.entries.findLastIndex((e) => e.init != null);
+      rows.splice(last + 1, 0, lair);
+    } else rows.splice(at, 0, lair);
+  }
+  const whose = c.turn === 'lair' ? 'lair actions (initiative 20)' : turnToken ? `${turnToken.name}'s turn` : c.turn_unseen ? "someone you can't see" : 'not started yet';
   const footer = [];
   if (state.canEdit) {
     const rolled = c.entries.some((e) => e.init != null);
@@ -277,6 +317,8 @@ function drawCombat() {
       add.addEventListener('change', () => add.value && combat({ action: 'add', ids: [add.value] }));
       footer.push(add);
     }
+    footer.push(h('label', { class: 'map-check small', title: 'A turn on initiative 20 (losing ties) for lair actions' },
+      h('input', { type: 'checkbox', checked: !!c.lair, 'data-lair': '', onchange: (ev) => combat({ action: 'lair', on: ev.target.checked }) }), ' Lair'));
     footer.push(h('button', { class: 'ghost danger', onclick: () => confirm('End the fight? The turn order is cleared.') && combat({ action: 'end' }) }, 'End fight'));
   } else if (turnToken && turnToken.user_id === state.userId) {
     footer.push(h('button', { class: 'primary', onclick: () => combat({ action: 'next' }) }, 'End my turn'));

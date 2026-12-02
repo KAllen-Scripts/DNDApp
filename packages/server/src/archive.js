@@ -179,6 +179,16 @@ export function createArchive(root) {
       return { checksum, alreadyArchived: false };
     },
 
+    /**
+     * A session built from players' notes, with no transcript (yet): only its meta.json, sha256 null.
+     * A transcript uploaded later is archived as usual and its meta.json replaces this one.
+     */
+    saveNotesSession(slug, meta) {
+      const dir = sessionDir(slug, meta.number);
+      if (fs.existsSync(path.join(dir, 'transcript.txt')) || fs.existsSync(path.join(dir, 'meta.json'))) return;
+      writeJson(path.join(dir, 'meta.json'), { number: meta.number, title: meta.title ?? null, played_on: meta.played_on, sha256: null, source: 'notes', created_at: new Date().toISOString() });
+    },
+
     readTranscript(slug, number) {
       return fs.readFileSync(path.join(sessionDir(slug, number), 'transcript.txt'), 'utf8');
     },

@@ -93,3 +93,10 @@
 .turn-strip button.turn-use { cursor: pointer; }
 .turn-strip .turn-feet { font-variant-numeric: tabular-nums; }
 .map-combat li .turn-reacted { flex: none; }
+
+/* What a creature has left (the DM's), and the lair's turn on initiative 20. */
+.map-combat .monster-uses { display: inline-flex; gap: 0.2rem; flex-wrap: nowrap; overflow: hidden; }
+.map-combat .monster-uses .chip { padding: 0 0.3rem; border-radius: 0.6rem; border: 1px solid currentColor; font-size: 0.7rem; white-space: nowrap; }
+.map-combat li .swatch.lair { background: repeating-linear-gradient(45deg, #6b4f2a, #6b4f2a 3px, #3c2c18 3px, #3c2c18 6px); }
+.map-combat li.lair-turn { flex-wrap: wrap; }
+.map-combat .lair-options { flex-basis: 100%; font-weight: 400; margin: 0.2rem 0 0; padding-left: 1rem; }

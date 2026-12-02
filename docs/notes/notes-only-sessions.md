@@ -1,6 +1,6 @@
 # Sessions built from notes (no transcript)
 
-Design notes from Kenny, 2026-10-07. Not built yet.
+Design notes from Kenny, 2026-10-07. **Built 2026-12-01** (SPEC §5.2), except the private flag, which waits on HANDOFF open question 2. Button on the Notes tab is per day (notes are matched to sessions by date), and the DM also has one on the Sessions tab.
 
 ## Why
 

@@ -23,7 +23,7 @@ test('normalizeMap keeps known fields only and drops a per-square scale without 
   assert.equal(m.evil, undefined);
   assert.equal(m.scale, null);
   assert.equal(m.shown, false);
-  assert.deepEqual(m.tokens, [{ id: 'abc123', kind: 'pc', name: 'Player character', user_id: 4, color: '#2f6fb3', size: 1, x: 100, y: 0, hp: null, conditions: [], hidden: false, hidden_from: [], stats: null, record: null, page: null, light: null, darkvision: 0, speed: null, height: null, elevation: 0, fly: null, fly_max: null, under: false, art: null, merchant: null, follows: null, journey: null, companion: null }]);
+  assert.deepEqual(m.tokens, [{ id: 'abc123', kind: 'pc', name: 'Player character', user_id: 4, color: '#2f6fb3', size: 1, x: 100, y: 0, hp: null, conditions: [], hidden: false, hidden_from: [], loot: null, stats: null, record: null, page: null, light: null, darkvision: 0, speed: null, height: null, elevation: 0, fly: null, fly_max: null, under: false, art: null, merchant: null, follows: null, journey: null, companion: null, spent: null }]);
 });
 
 test('snapToken: Medium in the middle of a square, Large on a corner, always on the map', () => {
@@ -304,7 +304,7 @@ test('normalizeCombat keeps the turn order sorted, drops tokens that are gone, a
   assert.equal(c.turn, null, "Hal hasn't rolled, so it can't be his turn");
   assert.equal(c.round, 2);
   assert.equal(normalizeCombat(null, tokens), null);
-  assert.deepEqual(normalizeMap({ tokens: [{ id: 'aaaaaa' }], combat: { entries: [{ id: 'aaaaaa', init: 5, used: ['reaction', 'nonsense'] }], turn: 'aaaaaa' } }).combat, { round: 1, turn: 'aaaaaa', entries: [{ id: 'aaaaaa', init: 5, mod: null, moved: 0, used: ['reaction'] }] });
+  assert.deepEqual(normalizeMap({ tokens: [{ id: 'aaaaaa' }], combat: { entries: [{ id: 'aaaaaa', init: 5, used: ['reaction', 'nonsense'] }], turn: 'aaaaaa' } }).combat, { round: 1, turn: 'aaaaaa', entries: [{ id: 'aaaaaa', init: 5, mod: null, moved: 0, used: ['reaction'] }], lair: false });
 });
 
 test('stepTurn goes round the rolled entries, into the next round and back', () => {
@@ -315,6 +315,11 @@ test('stepTurn goes round the rolled entries, into the next round and back', () 
   assert.deepEqual(stepTurn({ ...c, round: 2, turn: 'a' }, -1), { round: 1, turn: 'b' });
   assert.deepEqual(stepTurn({ ...c, turn: 'a' }, -1), { round: 1, turn: 'a' }); // never before round 1
   assert.equal(stepTurn({ round: 1, turn: null, entries: [{ id: 'a', init: null }] }, 1), null);
+  // Lair actions: a turn on 20 that loses ties (after a, on 20; before b, on 10).
+  const lair = { ...c, entries: [{ id: 'a', init: 20 }, { id: 'b', init: 10 }], lair: true };
+  assert.deepEqual(stepTurn({ ...lair, turn: 'a' }, 1), { round: 1, turn: 'lair' });
+  assert.deepEqual(stepTurn({ ...lair, turn: 'lair' }, 1), { round: 1, turn: 'b' });
+  assert.deepEqual(stepTurn({ ...lair, turn: 'b' }, -1), { round: 1, turn: 'lair' });
 });
 
 test('dexModifier reads a stat block: inline, Markdown tables, a bare score, or nothing', () => {

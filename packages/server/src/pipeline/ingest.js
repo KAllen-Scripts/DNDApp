@@ -21,6 +21,12 @@ export function createPipeline({ db, store, archive, search, kb, archivist, upda
    */
   function computeAttendance(cid, session, utterances) {
     const roster = store.roster(cid);
+    // No transcript (built from notes): whoever took notes that day, and the DM.
+    if (!session.checksum) {
+      const ids = new Set(roster.filter((m) => m.role === 'dm').map((m) => m.user_id));
+      for (const n of store.playerNotes(cid, { date: session.played_on })) ids.add(n.user_id);
+      return { userIds: [...ids].sort((a, b) => a - b), assumed: false };
+    }
     const linked = store.getSpeakers(cid).filter((s) => s.user_id != null);
     if (!linked.length) return { userIds: roster.map((m) => m.user_id), assumed: true };
     const spoke = new Set(utterances.map((u) => u.rawSpeaker.toLowerCase()));
@@ -66,9 +72,11 @@ export function createPipeline({ db, store, archive, search, kb, archivist, upda
       db.prepare("UPDATE sessions SET status = 'processing', error = NULL WHERE id = ?").run(session.id);
 
       try {
-        onProgress(0.02, 'Reading transcript');
-        const raw = preparedTranscript(store, cid, sessionNum);
-        if (!raw.length) throw new Error('Transcript has no lines in the expected "[HH:MM:SS] Speaker: text" format.');
+        const fromNotes = !session.checksum;
+        onProgress(0.02, fromNotes ? 'Reading the players\' notes' : 'Reading transcript');
+        const raw = fromNotes ? [] : preparedTranscript(store, cid, sessionNum);
+        if (!fromNotes && !raw.length) throw new Error('Transcript has no lines in the expected "[HH:MM:SS] Speaker: text" format.');
+        if (fromNotes && !store.playerNotes(cid, { date: session.played_on }).length) throw new Error(`No player notes from ${session.played_on} to build the session from.`);
 
         const attendance = computeAttendance(cid, session, raw);
         db.transaction(() => {
@@ -77,7 +85,7 @@ export function createPipeline({ db, store, archive, search, kb, archivist, upda
           for (const id of attendance.userIds) ins.run(session.id, id);
         })();
 
-        onProgress(0.05, 'Indexing transcript');
+        onProgress(0.05, fromNotes ? 'No transcript to index' : 'Indexing transcript');
         const chunks = chunkUtterances(raw, { targetTokens: P.chunkTargetTokens, overlap: P.chunkOverlapUtterances });
         const visibleTo = attendance.assumed ? null : attendance.userIds;
         await search.replaceDocs(
@@ -94,7 +102,7 @@ export function createPipeline({ db, store, archive, search, kb, archivist, upda
         snapshot(cid, `session ${sessionNum}`, report);
         db.prepare("UPDATE sessions SET status = 'ready', pipeline_version = ?, processed_at = ? WHERE id = ?").run(PIPELINE_VERSION, new Date().toISOString(), session.id);
         onProgress(1, 'Done');
-        return { report, attendance, duration: formatTimestamp(raw.at(-1).time) };
+        return { report, attendance, duration: raw.length ? formatTimestamp(raw.at(-1).time) : null };
       } catch (err) {
         db.prepare("UPDATE sessions SET status = 'failed', error = ? WHERE id = ?").run(String(err.message ?? err), session.id);
         throw err;
