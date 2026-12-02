@@ -822,7 +822,15 @@ export function normalizeCombat(c, tokens = []) {
   // Lair actions (monster-actions.js): a turn of its own on initiative 20, losing ties; `turn` is 'lair' on it.
   const lair = c.lair === true;
   const turn = sorted.some((e) => e.id === c.turn && e.init != null) || (lair && c.turn === LAIR_TURN) ? c.turn : null;
-  return { round: Math.round(num(c.round, { min: 1, max: 9999, fallback: 1 })), turn, entries: sorted, lair, ...(c.grouped === true && { grouped: true }) };
+  const roundNo = Math.round(num(c.round, { min: 1, max: 9999, fallback: 1 }));
+  // Opportunity attacks someone's move gave this turn (shared/opportunity.js), while the attacker still has its reaction.
+  const key = turn ? `${roundNo}:${turn}` : null;
+  const canReact = new Set(sorted.filter((e) => !e.used.includes('reaction')).map((e) => e.id));
+  const pairs = new Set();
+  const provoked = (key && Array.isArray(c.provoked) ? c.provoked : [])
+    .filter((p) => p && p.at === key && canReact.has(p.by) && seen.has(p.target) && p.by !== p.target && !pairs.has(`${p.by}>${p.target}`) && pairs.add(`${p.by}>${p.target}`))
+    .slice(-20).map((p) => ({ by: p.by, target: p.target, at: p.at }));
+  return { round: roundNo, turn, entries: sorted, lair, ...(c.grouped === true && { grouped: true }), ...(provoked.length && { provoked }) };
 }
 
 /**

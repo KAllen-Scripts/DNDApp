@@ -347,3 +347,43 @@ test('initiative extras: grouped creatures share a roll; delay holds a turn back
     await t.cleanup();
   }
 });
+
+test('opportunity attacks: leaving an enemy\'s reach asks whoever controls it; a reaction attack or Let it go clears it', async () => {
+  const t = await setup({ llm: createFakeLLM({ structured: async () => readOut }) });
+  try {
+    const { base, add } = await shownMap(t);
+    const thorin = await add({ kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+    const goblin = await add({ kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5, stats: { text: `${GOBLIN}\n***Scimitar.*** *Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 5 (1d6 + 2) slashing damage.` } });
+    const fight = (body, as) => t.request('POST', `${base}/combat`, { body, as });
+    await fight({ action: 'start' });
+    await fight({ action: 'set', id: thorin.id, init: 20 });
+    await fight({ action: 'set', id: goblin.id, init: 5 });
+    await fight({ action: 'next' });
+    // Thorin walks away from the goblin on his turn: the DM is asked, Sam isn't (it's not his creature).
+    let res = await t.request('PATCH', `${base}/tokens/${thorin.id}`, { as: t.sam.token, body: { x: 17.5, y: 87.5 } });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.deepEqual(res.json().map.combat.provoked, []);
+    let dm = (await t.request('GET', base)).json();
+    assert.deepEqual(dm.combat.provoked.map((p) => [p.by, p.target]), [[goblin.id, thorin.id]]);
+    // The goblin takes it: an attack off its turn uses its reaction, and the prompt goes.
+    const scimitar = (await t.request('GET', `${base}/tokens/${goblin.id}/actions?target=${thorin.id}`)).json().actions.find((x) => x.name === 'Scimitar');
+    res = await t.request('POST', `${base}/attack`, { body: { attacker: goblin.id, action: scimitar.id, target: thorin.id } });
+    assert.equal(res.statusCode, 200, res.body);
+    dm = (await t.request('GET', base)).json();
+    assert.equal(dm.combat.provoked, undefined);
+    assert.deepEqual(dm.combat.entries.find((e) => e.id === goblin.id).used, ['reaction']);
+    // The goblin's turn: it backs off from Thorin, so Sam is asked and lets it go.
+    await fight({ action: 'next' });
+    await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { x: 17.5, y: 52.5 } });
+    await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { x: 157.5, y: 157.5 } });
+    let sam = (await t.request('GET', base, { as: t.sam.token })).json();
+    assert.deepEqual(sam.combat.provoked.map((p) => [p.by, p.target]), [[thorin.id, goblin.id]]);
+    assert.equal((await fight({ action: 'let-go', id: goblin.id }, t.sam.token)).statusCode, 403, 'not his to let go');
+    res = await fight({ action: 'let-go', id: thorin.id, target: goblin.id }, t.sam.token);
+    assert.equal(res.statusCode, 200, res.body);
+    sam = (await t.request('GET', base, { as: t.sam.token })).json();
+    assert.deepEqual(sam.combat.provoked, []);
+  } finally {
+    await t.cleanup();
+  }
+});
