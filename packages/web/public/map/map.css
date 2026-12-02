@@ -116,6 +116,8 @@
 .token.dragging { transition: none; cursor: grabbing; opacity: 0.85; z-index: 2; }
 .token.mine { border-color: #ffd54a; }
 .token.selected { outline: 0.1em solid var(--accent); outline-offset: 0.08em; z-index: 1; }
+/* Riding a mount (mounted combat): drawn on top of it, with a saddle-brown ring. */
+.token.riding { z-index: 2; box-shadow: 0 0 0 0.12em #8b5a2b, 0 0.06em 0.25em rgb(0 0 0 / 0.55); }
 .token:focus-visible { outline: 0.1em solid var(--accent); outline-offset: 0.08em; }
 .token-enemy { border-radius: 18%; }
 .token-picture { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; pointer-events: none; }
