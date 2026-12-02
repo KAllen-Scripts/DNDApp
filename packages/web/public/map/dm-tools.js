@@ -285,6 +285,8 @@ export async function tokenDialog(token = null) {
   hidden.addEventListener('change', showSome);
   showSome();
   const darkvision = h('input', { type: 'number', min: '0', step: '5', value: token?.darkvision || '', placeholder: 'none' });
+  // Blindsight, tremorsense and truesight (shared/senses.js): a stat block's "Senses" line counts by itself.
+  const senses = Object.fromEntries(['blindsight', 'tremorsense', 'truesight'].map((k) => [k, h('input', { type: 'number', min: '0', step: '5', value: token?.senses?.[k] || '', placeholder: 'none', 'data-sense': k })]));
 
   // "Who is it?": one list for everyone a token can stand for, so the dialog
   // asks it once. A player ("p:id"), one of the DM's saved creatures ("c:id",
@@ -400,6 +402,7 @@ export async function tokenDialog(token = null) {
       hidden: hidden.checked,
       hidden_from: hidden.checked ? [] : hiddenFrom.filter((x) => x.box.checked).map((x) => x.id),
       darkvision: Math.max(0, Number(darkvision.value) || 0),
+      senses: Object.values(senses).some((i) => Number(i.value) > 0) ? Object.fromEntries(Object.entries(senses).map(([k, i]) => [k, Math.max(0, Number(i.value) || 0)])) : null,
     };
     // Picking a player keeps whatever record the token was already linked to.
     const recordId = type === 'r' ? id : type === 'p' ? token?.record?.id ?? null : null;
@@ -433,6 +436,7 @@ export async function tokenDialog(token = null) {
       companionField,
       field('Name', name),
       h('div', { class: 'map-row' }, field('Size', size), field('Colour', color), field('Max HP', hpMax), field(`Darkvision (${map.scale?.unit ?? 'ft'})`, darkvision)),
+      h('div', { class: 'map-row', title: 'A stat block\'s Senses line counts by itself' }, field('Blindsight', senses.blindsight), field('Tremorsense', senses.tremorsense), field('Truesight', senses.truesight)),
       h('label', { class: 'map-check' }, hidden, ' Hidden from players (an ambush, someone lurking)'),
       someField,
       lookUpField,

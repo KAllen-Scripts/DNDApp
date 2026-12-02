@@ -195,6 +195,9 @@ Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.
 
 ### 2026-12-01: Buffs and auras change the numbers
 - Gaps pick 6. Spells in play (Bless, Bane, Shield, Shield of Faith, Haste, Slow, Faerie Fire, Barkskin, Guidance…) add to rolls to hit, saves and AC by themselves, on map attacks and on rolls from the sheet (`attack: true` / `test` on `/roll`); the sheet header shows them and their AC. A paladin's Aura of Protection reaches friends' saves. Aura spells (Spirit Guardians) sit on the caster and follow them; who walks in during a fight is listed with Roll for them. `shared/src/buffs.js`, `server/src/maps/buffs.js`; docs/spec/map-combat.md "Buffs and auras". Tests: shared buffs.test.js, server attacks.test.js.
+### 2026-12-02: Senses on the map (map combat gaps)
+- Blindsight, tremorsense, truesight per token (or from the stat block) and See Invisibility: dark sight, invisible enemies hidden from players who don't perceive them, tremorsense through walls, no invisible disadvantage when perceived (`shared/src/senses.js`). Tests: shared senses.test.js, server combat.test.js.
+
 ### 2026-12-02: Opportunity attack prompt (map combat gaps)
 - Leaving an enemy's reach in a fight asks whoever controls it: Opportunity attack or Let it go in the turn order panel (`shared/src/opportunity.js`, `combat.provoked`, combat `let-go`). Tests: shared opportunity.test.js, server and web combat.test.js.
 

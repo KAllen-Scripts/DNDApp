@@ -31,7 +31,17 @@ import { BadRequestError, NotFoundError } from '../store.js';
 import { newTokenId } from '../maps/store.js';
 import { ROLL_VISIBILITY } from '../table/rolls.js';
 import { markOnce, onceUsed } from '@dndapp/shared/attack-riders.js';
+import { perceives } from '@dndapp/shared/senses.js';
 import { flanking, mapFacts, spellFacts, tokenFacts } from '../modules/facts.js';
+
+/**
+ * Invisible on either side of an attack (senses.js): `perceived` when the attacker perceives an invisible target
+ * (no disadvantage for it), `sees_attacker` when the target perceives an invisible attacker (no advantage for it).
+ */
+const seeing = (map, attacker, target, gap) => ({
+  perceived: (target.conditions ?? []).includes('invisible') && perceives(map, attacker, target, gap).sees,
+  sees_attacker: (attacker.conditions ?? []).includes('invisible') && perceives(map, target, attacker, gap).sees,
+});
 
 /** Which side a token is on, for "an ally within 5 ft" (Sneak Attack): the party, the enemies, or nobody's. */
 const side = (t) => (PLAYER_KINDS.includes(t.kind) ? 'party' : t.kind === 'enemy' ? 'enemy' : null);
@@ -223,9 +233,10 @@ export function registerAttacks(app, r) {
     const seen = tid ? (a.role === 'dm' ? map.tokens : view.tokens).find((t) => t.id === tid) : null;
     const target = seen ? map.tokens.find((t) => t.id === seen.id) : null;
     const gap = target ? tokenGap(map, token, target) : null;
+    const sensed = target ? seeing(map, token, target, gap) : {};
     const riders = {};
     const actions = list.map((x) => {
-      const sit = target && x.kind === 'attack' ? attackSituation({ attacker: token, target, ranged: x.ranged, gap, more: buffsOf(a.cid, map, target, edition).attacked }) : null;
+      const sit = target && x.kind === 'attack' ? attackSituation({ attacker: token, target: { ...target, ...sensed }, ranged: x.ranged, gap, more: buffsOf(a.cid, map, target, edition).attacked }) : null;
       if (sheet) {
         const near = target ? allyNear(map, token, target) : false;
         const rs = attackRiders(sheet.sheet, sheet.calc.values, x, { edition });
@@ -545,7 +556,7 @@ export function registerAttacks(app, r) {
     const result = resolveAttack({
       action,
       attacker,
-      targets: targets.map((t) => ({ id: t.id, name: t.name, conditions: t.conditions, gap: gapTo(t), ...defenses.get(t.id), cover: t.cover ?? null, beam: t.beam ?? null })),
+      targets: targets.map((t) => ({ id: t.id, name: t.name, conditions: t.conditions, gap: gapTo(t), ...(attacker && seeing(map, attacker, t, gapTo(t) ?? 5)), ...defenses.get(t.id), cover: t.cover ?? null, beam: t.beam ?? null })),
       mode: mods.mode,
       riders,
       twoHands: body.two_hands,

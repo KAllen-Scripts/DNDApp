@@ -10,6 +10,7 @@
  */
 import { normalizeSpent } from './monster-actions.js';
 import { normalizeDesign } from './map-design.js';
+import { normalizeSenses } from './senses.js';
 import { MAX_HEIGHT_FT, WALL_HEIGHT_FT, normalizeClimbs, normalizeRaised, normalizeRoofs } from './map-height.js';
 import { normalizeWalls, pointInPolygon, wallBetween } from './map-sight.js';
 import { normalizeEncounters, normalizeJourney, normalizePlaces, normalizeRoads } from './map-world.js';
@@ -180,6 +181,8 @@ export function normalizeToken(t = {}, map) {
     // What a creature has used (monster-actions.js): Recharge abilities waiting for a 5-6, uses a day, spell slots,
     // legendary actions this round, legendary resistance today. The DM's only; null when nothing's used.
     spent: kind !== 'pc' ? normalizeSpent(t.spent) : null,
+    // Blindsight, tremorsense and truesight set by hand (senses.js; a stat block's count too), in the map's unit.
+    ...(normalizeSenses(t.senses) && { senses: normalizeSenses(t.senses) }),
   };
 }
 

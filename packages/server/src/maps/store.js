@@ -13,12 +13,13 @@
  */
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { MAX_CLIMBS, MAX_RAISED, MAX_ROOFS, MAX_LIGHTS, MAX_LINKS, MAX_TERRAIN, MAX_WALLS, normalizeMap, normalizePins, blockingWalls, shownTo, placeRevealedTo, canSee, canSeeToken, doorKnown, parseHeight, healthOf, ownToken, speedFromText, hasClimbSpeed, flyFromText, flyMaxFromText, hoverFromText, stepTurn, LAIR_TURN } from '@dndapp/shared/map.js';
+import { MAX_CLIMBS, MAX_RAISED, MAX_ROOFS, MAX_LIGHTS, MAX_LINKS, MAX_TERRAIN, MAX_WALLS, PLAYER_KINDS, normalizeMap, normalizePins, blockingWalls, shownTo, placeRevealedTo, canSee, canSeeToken, doorKnown, parseHeight, healthOf, ownToken, speedFromText, hasClimbSpeed, flyFromText, flyMaxFromText, hoverFromText, stepTurn, LAIR_TURN } from '@dndapp/shared/map.js';
 import { DESIGN_CELL, designToMap } from '@dndapp/shared/map-design.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { activeForm, formHasHp, setFormHp } from '@dndapp/shared/wild-shape.js';
 import { companionTokenStats, setCompanionHp } from '@dndapp/shared/companions.js';
-import { attackLogFor } from '@dndapp/shared/attacks.js';
+import { attackLogFor, tokenGap } from '@dndapp/shared/attacks.js';
+import { feels, perceives } from '@dndapp/shared/senses.js';
 import { endConcentration, mapSpellsFor } from '@dndapp/shared/spell-effects.js';
 import { timedFor } from '@dndapp/shared/turn-effects.js';
 import { sameConditions, sheetConditionsFromToken, tokenConditionsFromSheet } from '@dndapp/shared/conditions.js';
@@ -418,7 +419,13 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
       const seen = sight.forPlayer(map, userId);
       // In their tokens' sight, and with raised areas, over them to the top of its head (the tokens carry their heights).
       const withHeights = { ...map, tokens: out.tokens };
-      const tokens = out.tokens.filter((t) => ownToken(t, userId) || (!t.hidden && !t.hidden_from?.includes(userId) && canSeeToken(withHeights, userId, seen.polygons, t)));
+      // Senses (shared/senses.js): tremorsense finds a creature on the ground in range even out of sight; an invisible
+      // creature that isn't one of the party only shows to someone whose token perceives it (truesight, blindsight,
+      // tremorsense, See Invisibility).
+      const mine = out.tokens.filter((t) => ownToken(t, userId));
+      const felt = (t) => mine.some((o) => feels(o, t, tokenGap(map, o, t)));
+      const unseenInvisible = (t) => t.conditions.includes('invisible') && !PLAYER_KINDS.includes(t.kind) && !mine.some((o) => perceives(map, o, t, tokenGap(map, o, t)).sees);
+      const tokens = out.tokens.filter((t) => ownToken(t, userId) || (!t.hidden && !t.hidden_from?.includes(userId) && (canSeeToken(withHeights, userId, seen.polygons, t) || felt(t)) && !unseenInvisible(t)));
       const visible = new Set(tokens.map((t) => t.id));
       // Areas of effect: their own, and ones whose point of origin they can see.
       const areas = map.templates.filter((t) => t.user_id === userId || canSee(map, seen.polygons, t.x, t.y));

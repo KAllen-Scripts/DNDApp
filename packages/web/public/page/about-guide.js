@@ -265,6 +265,7 @@ export const GUIDE = [
       { name: 'Lock doors', what: 'Lock mode stops players opening a door. Secret doors look like wall until found.' },
       { name: 'Unseen parts', what: 'Outside their sight, players get dark, greyed out, or the map shown. Tokens there are hidden either way.' },
       { name: 'Darkness and lights', what: 'Night or underground, torches placed or carried, and darkvision per token.' },
+      { name: 'Senses', what: 'Blindsight, tremorsense and truesight per token (a stat block\'s Senses line counts). Invisible enemies only show to someone who perceives them.', example: 'Thorin with See Invisibility sees the invisible stalker.' },
       { name: 'Difficult terrain', what: 'Costs double movement in a fight.' },
       { name: 'View as a player', what: 'Pick a player in View as… to see the map exactly as they do: their fog, tokens and doors. Look only; Back to your view returns.', example: 'View as Pip to check the hidden assassin really is hidden.' },
     ],
