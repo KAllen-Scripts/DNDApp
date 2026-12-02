@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { dexModifier, initiativeGroup } from '@dndapp/shared/map.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { rollAmount } from '@dndapp/shared/modules.js';
+import { fightStartUses, monsterFeatures } from '@dndapp/shared/monster-actions.js';
 import { mapFacts, sheetsFor, tokenFacts } from '../modules/facts.js';
 
 /** A player character's initiative from their sheet (their own number if they typed one); 0 without a sheet. */
@@ -51,6 +52,11 @@ export function combatFacts(map, sheetOf) {
 export function beginFight(sheets, cid, m, ids = null, { surprised = [], edition = '2014', grouped = false } = {}) {
   const set = new Set(ids ?? m.tokens.map((t) => t.id));
   m.combat = { round: 1, turn: null, entries: m.tokens.filter((t) => set.has(t.id)).map((t) => ({ id: t.id, init: null, mod: null, ...(surprised.includes(t.id) && { surprised: true }) })), ...(grouped && { grouped: true }) };
+  // Monster turns (monster-actions.js): Recharge abilities and legendary actions ready; a stat block with lair
+  // actions gives the fight a lair turn on initiative 20.
+  const fighting = m.tokens.filter((t) => set.has(t.id));
+  for (const t of fighting) if (t.spent) t.spent = fightStartUses(t.spent);
+  m.combat.lair = fighting.some((t) => t.kind !== 'pc' && t.stats?.text && !!monsterFeatures(t.stats.text).lair);
   return rollNpcs(sheets, cid, m, m.combat.entries.filter((e) => m.tokens.find((t) => t.id === e.id).kind !== 'pc'), edition);
 }
 

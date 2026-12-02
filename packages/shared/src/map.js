@@ -8,6 +8,7 @@
  *
  * Positions are in the map image's own pixels; a token's x/y is its centre.
  */
+import { normalizeSpent } from './monster-actions.js';
 import { normalizeDesign } from './map-design.js';
 import { MAX_HEIGHT_FT, WALL_HEIGHT_FT, normalizeClimbs, normalizeRaised, normalizeRoofs } from './map-height.js';
 import { normalizeWalls, pointInPolygon, wallBetween } from './map-sight.js';
@@ -97,6 +98,30 @@ const color = (v, fallback) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).to
 /** A token id: short and random enough for one map. */
 export const isTokenId = (id) => /^[a-z0-9]{6,16}$/.test(String(id));
 
+export const MAX_LOOT_LINES = 50;
+const LOOT_COINS = ['cp', 'sp', 'ep', 'gp', 'pp'];
+
+/**
+ * What a loot pile holds (a defeated creature's pockets, a chest): coins and item lines, or null for none.
+ * An item line is { id, item (the DM's item's id, or null), name (what players see), text, qty }.
+ */
+export function normalizeLoot(l) {
+  if (!l || typeof l !== 'object') return null;
+  const coins = Object.fromEntries(LOOT_COINS.map((c) => [c, Math.max(0, Math.min(1e9, Math.trunc(Number(l.coins?.[c]) || 0)))]));
+  const seen = new Set();
+  const items = (Array.isArray(l.items) ? l.items : []).map((x) => ({
+    id: isTokenId(x?.id) ? String(x.id) : '',
+    item: x?.item != null && /^[\w-]{1,64}$/.test(String(x.item)) ? String(x.item) : null,
+    name: str(x?.name, 120),
+    text: str(x?.text, 2000),
+    qty: Math.max(1, Math.min(999, Math.trunc(Number(x?.qty) || 1))),
+  })).filter((x) => x.id && x.name && !seen.has(x.id) && seen.add(x.id)).slice(0, MAX_LOOT_LINES);
+  return { coins, items };
+}
+
+/** Is there anything in it? */
+export const lootLeft = (l) => !!l && (l.items.length > 0 || LOOT_COINS.some((c) => l.coins[c] > 0));
+
 export function normalizeToken(t = {}, map) {
   const kind = pick(t.kind, TOKEN_KINDS, 'npc');
   const size = TOKEN_SIZES.includes(Number(t.size)) ? Number(t.size) : 1;
@@ -117,6 +142,8 @@ export function normalizeToken(t = {}, map) {
     // Hidden from only these players (the rest see it as usual): the one who didn't spot the pickpocket.
     hidden_from: [...new Set((Array.isArray(t.hidden_from) ? t.hidden_from : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50),
     stats: normalizeStats(t.stats),
+    // A loot pile: what players near it can take (null: none).
+    loot: normalizeLoot(t.loot),
     // The archivist's record this token stands for (the DM's; players only get the name).
     // The title is kept too: record ids can change when the knowledge base is rebuilt.
     record: normalizeRecordLink(t.record),
@@ -150,6 +177,9 @@ export function normalizeToken(t = {}, map) {
     follows: isTokenId(t.follows) && String(t.follows) !== String(t.id) ? String(t.follows) : null,
     // On the road (the world's travel): where it set off from and is going, and when, by the campaign's clock; null when not.
     journey: normalizeJourney(t.journey, map?.image),
+    // What a creature has used (monster-actions.js): Recharge abilities waiting for a 5-6, uses a day, spell slots,
+    // legendary actions this round, legendary resistance today. The DM's only; null when nothing's used.
+    spent: kind !== 'pc' ? normalizeSpent(t.spent) : null,
   };
 }
 
@@ -786,7 +816,9 @@ export function normalizeCombat(c, tokens = []) {
     });
   }
   const sorted = sortCombat(entries, tokens);
-  const turn = sorted.some((e) => e.id === c.turn && e.init != null) ? c.turn : null;
+  // Lair actions (monster-actions.js): a turn of its own on initiative 20, losing ties; `turn` is 'lair' on it.
+  const lair = c.lair === true;
+  const turn = sorted.some((e) => e.id === c.turn && e.init != null) || (lair && c.turn === LAIR_TURN) ? c.turn : null;
   const roundNo = Math.round(num(c.round, { min: 1, max: 9999, fallback: 1 }));
   // Opportunity attacks someone's move gave this turn (shared/opportunity.js), while the attacker still has its reaction.
   const key = turn ? `${roundNo}:${turn}` : null;
@@ -795,7 +827,7 @@ export function normalizeCombat(c, tokens = []) {
   const provoked = (key && Array.isArray(c.provoked) ? c.provoked : [])
     .filter((p) => p && p.at === key && canReact.has(p.by) && seen.has(p.target) && p.by !== p.target && !pairs.has(`${p.by}>${p.target}`) && pairs.add(`${p.by}>${p.target}`))
     .slice(-20).map((p) => ({ by: p.by, target: p.target, at: p.at }));
-  return { round: roundNo, turn, entries: sorted, ...(c.grouped === true && { grouped: true }), ...(provoked.length && { provoked }) };
+  return { round: roundNo, turn, entries: sorted, lair, ...(c.grouped === true && { grouped: true }), ...(provoked.length && { provoked }) };
 }
 
 /**
@@ -813,6 +845,20 @@ export function sortCombat(entries, tokens = []) {
     if ((ta?.kind === 'pc') !== (tb?.kind === 'pc')) return ta?.kind === 'pc' ? -1 : 1;
     return String(ta?.name ?? '').localeCompare(String(tb?.name ?? ''));
   });
+}
+
+/** The lair's turn in a fight's order (initiative 20, losing ties). */
+export const LAIR_TURN = 'lair';
+
+/** Who takes turns, in order: entries with an initiative, and the lair's turn after everyone on 20 or more. */
+export function turnOrder(combat) {
+  const rolled = combat.entries.filter((e) => e.init != null && !e.delayed);
+  const order = rolled.map((e) => e.id);
+  if (combat.lair && rolled.length) {
+    const at = rolled.findIndex((e) => e.init < 20);
+    order.splice(at < 0 ? order.length : at, 0, LAIR_TURN);
+  }
+  return order;
 }
 
 /**
@@ -874,7 +920,7 @@ export function stepTurn(combat, dir = 1, out = null) {
 }
 
 function stepOnce(combat, dir) {
-  const order = combat.entries.filter((e) => e.init != null && !e.delayed).map((e) => e.id);
+  const order = turnOrder(combat);
   if (!order.length) return null;
   const i = order.indexOf(combat.turn);
   if (i < 0) return { round: combat.round, turn: dir > 0 ? order[0] : combat.turn };

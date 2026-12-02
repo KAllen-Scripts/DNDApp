@@ -21,6 +21,7 @@ import { createChat } from './table/chat.js';
 import { registerCampaign } from './routes/campaign.js';
 import { registerCharacters } from './routes/characters.js';
 import { registerTable } from './routes/table.js';
+import { registerRollCalls } from './routes/roll-calls.js';
 import { registerMaps } from './routes/maps.js';
 import { registerMapTokens } from './routes/map-tokens.js';
 import { registerCombat } from './routes/combat.js';
@@ -289,7 +290,7 @@ export function exposureWarnings({ host, publicUrl }) {
 
 const trustProxySetting = (v) => (v === 'true' ? true : v === 'false' || v === 'off' || v === '' ? false : v);
 
-export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, chat = null, modules = null, moduleBuilder = null, items, itemFinder, merchants, stashes = null, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm = null, random = (sides) => crypto.randomInt(1, sides + 1), logger = true }) {
+export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, chat = null, rollCalls = null, modules = null, moduleBuilder = null, items, itemFinder, merchants, stashes = null, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm = null, random = (sides) => crypto.randomInt(1, sides + 1), logger = true }) {
   const app = Fastify({
     logger,
     bodyLimit: SMALL_BODY,
@@ -403,7 +404,7 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
 
   // The routes, by part of the app (routes/). Each takes what it needs from r and adds what later ones use.
   if (!chat) chat = createChat({ db, archive, store });
-  const r = { chat, db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rests, modules, moduleBuilder, items, itemFinder, merchants, stashes, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm, random, upload, requireAdmin, access, openLiveStream, forViewer, attended, openSse, publicMessage, DATE };
+  const r = { chat, db, store, auth, jobs, pipeline, qa, kb, search, sheets, sheetImport, sheetReview, editions, spells, forms, maps, mapReader, statBlocks, creatureFinder, pictures, pictureDescriber, handouts, wiki, wikiAI, wikiPictures, wikiBoards, wikiAsOf, creatures, rolls, rollCalls, rests, modules, moduleBuilder, items, itemFinder, merchants, stashes, mapAssets, mapStamps, designDrafter, recordings, discordBots, archive, config, llm, random, upload, requireAdmin, access, openLiveStream, forViewer, attended, openSse, publicMessage, DATE };
   // Giving items, coins and XP: made here (from the sheets) so the live stream (registerTable) can tell players.
   r.gifts = createGifts({ db, sheets, items, editions });
   registerAccounts(app, r);
@@ -411,6 +412,7 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
   registerRecordings(app, r);
   registerCharacters(app, r);
   registerTable(app, r);
+  registerRollCalls(app, r);
   registerMaps(app, r);
   registerMapTokens(app, r);
   registerCombat(app, r);

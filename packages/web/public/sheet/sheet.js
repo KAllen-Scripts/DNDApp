@@ -13,9 +13,8 @@ import { api, fileUrl, storage } from '../page/api.js';
 import {
   ABILITIES, ABILITY_NAMES, SKILLS, CLASSES, RACES, ALIGNMENTS, SCHOOLS,
   WEAPONS, classKey, computeSheet, coerceDerived, formatBonus, newAttack, normalizeSheet, hitDice as hitDiceOf, rollDisadvantage,
-  rollAdvantage, checkNotation,
+  rollAdvantage,
 } from '/shared/sheet.js';
-import { d20Plus } from '/shared/dice.js';
 import { attackRolls, gearRolls } from '/shared/rolls.js';
 import { attackWeapon, itemStats, newUnownedWeaponAttacks, ownsWeapon } from '/shared/gear.js';
 import { markdownEditor } from '../page/markdown.js';
@@ -33,6 +32,7 @@ import { loadCharacters, refreshCharacters, nameTyped } from './characters.js';
 import { traitsList } from './traits.js';
 import { offhandWeapon } from '/shared/attack-extras.js';
 import { withD20Rule } from '/shared/feats.js';
+import { d20Test } from '/shared/roll-calls.js';
 import { dyingState } from '/shared/dying.js';
 import { attackPlan, combatBar, extrasLine, rollAttackPlan, rollDamagePlan } from './attacks.js';
 import { backgroundBox, backgroundNames, forgetApplied } from './background.js';
@@ -415,21 +415,7 @@ function rollButton(content, get, cls = '') {
  * the sheet (heavy armour, weight) and advantage from class features (Feral Instinct on initiative). A skill
  * the character is proficient in rolls 1d20min10 with Reliable Talent.
  */
-export const check = (key, label, why = {}) => () => {
-  // 2024 exhaustion: −2 a level on every d20 test (conditions.js). why.kind: check (the default), save.
-  const penalty = state.calc.conditions?.d20Penalty || 0;
-  const value = (Number(state.calc.values[key]) || 0) + penalty;
-  const fails = why.kind === 'save' && state.calc.conditions?.failSaves?.abilities.includes(why.ability) ? state.calc.conditions.failSaves.why : '';
-  const notes = [why.skill && state.calc.reliable && state.sheet.skills?.[why.skill] ? 'Reliable Talent' : '', penalty ? `exhaustion ${penalty}` : '', fails ? `fails automatically: ${fails}` : ''].filter(Boolean);
-  return {
-    notation: why.skill ? checkNotation(state.calc, state.sheet, why.skill, value) : d20Plus(value),
-    label: notes.length ? `${label} (${notes.join(', ')})` : label,
-    disadvantage: rollDisadvantage(state.calc, { kind: 'check', ...why }),
-    advantage: rollAdvantage(state.calc, why),
-    // Campaign modules hear it as a check (check.before, check.made).
-    ...(why.ability && { test: { kind: why.skill ? 'skill' : why.kind === 'save' ? 'save' : 'check', ability: why.ability, ...(why.skill && { skill: why.skill }) } }),
-  };
-};
+export const check = (key, label, why = {}) => () => d20Test(state.calc, state.sheet, key, label, why);
 
 function datalist(id, options) {
   return h('datalist', { id }, options.map((o) => h('option', { value: o })));

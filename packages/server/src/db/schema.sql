@@ -383,6 +383,18 @@ CREATE TABLE IF NOT EXISTS rests (
 );
 CREATE INDEX IF NOT EXISTS rests_campaign ON rests(campaign_id, kind, at);
 
+-- Rolls the DM calls for ("Everyone roll Perception", "Dex save, DC 15"): who was asked, and each one's
+-- result. Database only, like rolls (table/roll-calls.js). Added 2026-11-30 without a new schema version
+-- (a new table schema.sql creates).
+CREATE TABLE IF NOT EXISTS roll_calls (
+  id           TEXT PRIMARY KEY,  -- random
+  campaign_id  INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  at           TEXT NOT NULL,
+  closed_at    TEXT,              -- when the DM put it away (players' prompts go)
+  data         TEXT NOT NULL      -- JSON; see normalizeCall in src/table/roll-calls.js
+);
+CREATE INDEX IF NOT EXISTS roll_calls_campaign ON roll_calls(campaign_id, at);
+
 -- The DM's wiki: pages about the world, with who each part is available to.
 -- Archived as wiki/<id>/changes.jsonl (the whole page each save). Schema v18.
 CREATE TABLE IF NOT EXISTS wiki_pages (
