@@ -46,7 +46,6 @@
 .build-spell-group h5 { margin: 0.4rem 0 0.1rem; font-size: 0.95rem; }
 .build-other-spell { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; margin-top: 0.6rem; }
 .build-other-spell input { min-width: 12rem; }
-.builder .point-buy .pb-toggle { display: none; }
 .help-parts { display: grid; gap: 0.8rem; }
 .help-part { min-width: 0; }
 .help-part h4 { margin: 0 0 0.3rem; font-size: 1.05rem; }

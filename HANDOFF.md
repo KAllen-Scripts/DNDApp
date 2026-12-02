@@ -22,7 +22,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 **What's built:** SPEC §6.1 is the list and docs/spec/ has each design. In short: transcript upload (or recording from Discord) → attendance → the archivist (an AI that owns the knowledge base) → per-player Q&A with privacy; notes; character sheets (several characters, Inventory, class/subclass/race features, Wild Shape, companions, item actions, level up, Review sheet); server-rolled 3D dice; maps (fog, walls, line of sight, heights, lights, combat, attacks and spells from the map, the world and travel, the map creator with realistic CC0 art); the DM's Bestiary, items and merchants; handouts, rests, campaign settings; the DM's wiki as its own space (stages 0 to 11), with a filtered Wiki tab for players; the phone layout; example data (`DATA_SET=example`).
 
-**Sheet gaps** (2026-12-01, "Sheet gaps 1–10" in the change log, PRs #189–#227): spell counts against the class limit, rituals without a slot, spell scrolls, costly components, tools and languages, History and Restore, darts/rays/beams rolled one by one, level up picks (multiclass skills, expertise, choices), invocations/manoeuvres/Metamagic and subclass picks, and durations that run out on the campaign clock. Still open for the sheet: the duplicate point-buy/background UI (asked the owner).
+**Sheet gaps** (2026-12-01, "Sheet gaps 1–10" in the change log, PRs #189–#227): spell counts against the class limit, rituals without a slot, spell scrolls, costly components, tools and languages, History and Restore, darts/rays/beams rolled one by one, level up picks (multiclass skills, expertise, choices), invocations/manoeuvres/Metamagic and subclass picks, and durations that run out on the campaign clock.
 
 **Most recent work** (2026-10-28 to 2026-11-16, see the change log): the character sheet redesigned (one layout with a header and tabs, Play/Edit, conditions, a Spend list; a step-by-step builder where everything can be undone); a code review and tidy-up (dead code out, big files split, one list of shared modules); docs compacted and split; pick who to log in as on the example data; code in feature folders; Discord recording; the DM's own effects and NPC spells; spells that aren't attacks; casting from the sheet spends slots; the Bestiary; Items and Merchants moved into the wiki; level up; a shorter sheet; Ask's faster model (`MODEL_QA_FAST`).
 
@@ -191,6 +191,9 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-12-02: Sheet gaps 11: duplicate point buy and background box removed
+- The owner said "Remove the duplicates": the sheet's own Point buy button and calculator by the abilities, and the Background box's applied notice and "What X gives", are gone; the builder's Ability scores and Background steps are the one place (`sheet/sheet.js` `pointBuyBox` builder-only, `sheet/background.js` without `backgroundBox`). Typing a background on the sheet only names it. The old layout regression test retired (docs/regressions.md). Tests: web backgrounds, sheet point buy.
 
 ### 2026-12-02: Mounted combat (map combat gaps)
 - Ride… / Get off on a token: the rider sits on a bigger mount and moves with it; a controlled mount goes on its rider's initiative, straight after them (`riding` on tokens, map.js, routes/map-tokens.js, map/map.js). Tests: shared mounted.test.js, server and web combat.test.js.

@@ -35,7 +35,7 @@ import { withD20Rule } from '/shared/feats.js';
 import { d20Test } from '/shared/roll-calls.js';
 import { dyingState } from '/shared/dying.js';
 import { attackPlan, combatBar, extrasLine, rollAttackPlan, rollDamagePlan } from './attacks.js';
-import { backgroundBox, backgroundNames, forgetApplied } from './background.js';
+import { backgroundNames, forgetApplied } from './background.js';
 import { forgetHelpTab } from './creation-help.js';
 import { builderButton, builderPanel, openBuilder } from './builder.js';
 import { itemNames } from '/shared/item-names.js';
@@ -474,18 +474,16 @@ function infoBox() {
   drawClasses();
   const level = h('output', { class: 'readout', title: 'Worked out from your class levels' });
   state.renders.push(() => (level.textContent = state.calc.level));
-  const bg = backgroundBox({ state, input: field('background', { label: 'Background', list: 'dl-backgrounds' }), changed, redraw: render });
   return h('section', { class: 'sh-box info-box edit-only' },
     classes,
     h('div', { class: 'info-grid' },
-      labelled('Background', bg.box),
+      labelled('Background', field('background', { label: 'Background', list: 'dl-backgrounds' })),
       labelled('Race', field('race', { label: 'Race', list: 'dl-races' })),
       labelled('Alignment', field('alignment', { label: 'Alignment', list: 'dl-alignments' })),
       labelled('Player name', field('player_name', { label: 'Player name' })),
       labelled('Experience points', field('xp', { label: 'Experience points' })),
       labelled('Character level', level),
     ),
-    bg.more,
   );
 }
 
@@ -544,17 +542,12 @@ function scoreField(a) {
 const RULES_NAMES = { 2014: '2014: bonuses from your race', 2024: '2024: choose your bonuses' };
 
 /**
- * The point buy calculator, beside the ability scores: hidden until the
- * player turns it on. It reads the scores on the sheet (typing in them
- * updates it) and its − and + buttons change them.
+ * The point buy calculator, in the builder's Ability scores step (picking Point buy there turns it on;
+ * the sheet itself has no second copy, owner 2026-12-02). It reads the scores on the sheet (typing in
+ * them updates it) and its − and + buttons change them.
  */
-export function pointBuyBox({ id = 'point-buy' } = {}) {
+export function pointBuyBox({ id = 'point-buy-build' } = {}) {
   const panel = h('div', { class: 'pb-panel', id });
-  const toggle = h('button', { type: 'button', class: 'pb-toggle', 'aria-controls': id }, 'Point buy');
-  toggle.addEventListener('click', () => {
-    state.sheet.point_buy.on = !state.sheet.point_buy.on;
-    changed();
-  });
   const apply = (next) => {
     Object.assign(state.sheet.abilities, next.abilities);
     state.sheet.point_buy = next.point_buy ?? state.sheet.point_buy;
@@ -591,8 +584,6 @@ export function pointBuyBox({ id = 'point-buy' } = {}) {
   );
   const paint = () => {
     const on = state.sheet.point_buy.on;
-    toggle.setAttribute('aria-pressed', String(on));
-    toggle.title = on ? 'Hide the point buy calculator' : 'Show a point buy calculator for your ability scores';
     panel.hidden = !on;
     if (!on) return;
     const pb = pointBuy(state.sheet, state.settings);
@@ -626,7 +617,7 @@ export function pointBuyBox({ id = 'point-buy' } = {}) {
     ].filter(Boolean).join(' ');
   };
   state.renders.push(paint);
-  return h('section', { class: 'sh-box point-buy' }, toggle, panel);
+  return h('section', { class: 'sh-box point-buy' }, panel);
 }
 
 function skillRow(k, withAbility = true) {
@@ -1357,7 +1348,7 @@ const SHEET_TABS = [
  */
 function sheetBody() {
   const statsPane = h('div', { class: 'sh-stats', 'data-panel': 'stats', id: 'sheet-tab-stats', role: 'tabpanel', 'aria-labelledby': 'sheet-tab-stats-button' },
-    h('div', { class: 'sh-col' }, h('section', { class: 'sh-box abilities-box' }, h('h3', {}, 'Abilities'), abilityTiles()), pointBuyBox(), saves(), senses(), proficiencies()),
+    h('div', { class: 'sh-col' }, h('section', { class: 'sh-box abilities-box' }, h('h3', {}, 'Abilities'), abilityTiles()), saves(), senses(), proficiencies()),
     h('div', { class: 'sh-col' }, skills()),
   );
   const inventoryPanel = h('div', { class: 'sh-inventory' });

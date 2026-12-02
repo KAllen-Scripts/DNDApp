@@ -222,8 +222,6 @@ input.num, .sheet .num { text-align: center; }
 
 /* The point buy calculator: a button by the abilities, the table when it's on. */
 .point-buy { display: grid; gap: 0.5rem; }
-.point-buy .pb-toggle { justify-self: start; font-size: 0.8rem; padding: 0.2rem 0.7rem; }
-.point-buy .pb-toggle[aria-pressed="true"] { border-color: var(--accent, currentColor); font-weight: 600; }
 .pb-panel { display: grid; gap: 0.45rem; min-width: 0; }
 .pb-panel[hidden] { display: none; }
 .pb-rules { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; }
