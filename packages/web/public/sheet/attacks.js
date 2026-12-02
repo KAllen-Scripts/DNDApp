@@ -75,7 +75,7 @@ export function rollAttackPlan(ctx, { key, title, plan, mode, disadvantage = '' 
     notes: [...(plan.flat != null ? [`Damage: ${plan.flat}${plan.type ? ` ${plan.type}` : ''} (no dice).`] : []), ...plan.notes],
     onRoll: () => afterDamage(ctx, key, plan),
   } : null;
-  return roll(plan.hit, { label: `${title}: to hit`, mode, then, disadvantage });
+  return roll(plan.hit, { label: `${title}: to hit`, mode, then, disadvantage, attack: true });
 }
 
 /** Roll the damage straight away (the Dmg button). */

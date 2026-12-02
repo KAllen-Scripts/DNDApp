@@ -379,7 +379,7 @@ export function spellRollButtons(spell, { where = '' } = {}) {
         }
         paintLeft();
         const when = s?.at ?? at();
-        roll(r.hit, { label: `${spell.name}: to hit${when}${which}`, mode, then: r.damage && { label: `${spell.name}: damage${when}${which}${withExtras(r)}`, notation: r.damage, crit: r.crit, notes: r.notes } });
+        roll(r.hit, { label: `${spell.name}: to hit${when}${which}`, mode, attack: true, then: r.damage && { label: `${spell.name}: damage${when}${which}${withExtras(r)}`, notation: r.damage, crit: r.crit, notes: r.notes } });
       });
       paintLeft();
       wrap.append(hit, left);

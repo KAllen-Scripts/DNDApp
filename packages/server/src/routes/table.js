@@ -13,6 +13,9 @@ import { canHearCall } from '../table/roll-calls.js';
 import { MAX_CHAT_TEXT, canSeeChat } from '../table/chat.js';
 import { sheetInitiative } from './combat.js';
 import { characterFacts } from '../modules/facts.js';
+import { characterBuffs } from '../maps/buffs.js';
+import { buffRoll, combineModes } from '@dndapp/shared/buffs.js';
+import { endMapSpell } from '@dndapp/shared/spell-effects.js';
 
 /**
  * What modules said before a check: { mode, add: [amounts for the notation], notes }. Advantage and disadvantage
@@ -44,7 +47,7 @@ export function checkBefore(res, mode) {
  * (advantage, disadvantage, a bonus) and check.made too. A secret or private roll stays out of their reach.
  * Returns { result (what rolls.roll returns), notes (what modules did, for the result card) }.
  */
-export function rollTest({ modules, rolls, sheets, store }, a, { notation, mode = 'normal', label = '', visibility = 'party', test = null }) {
+export function rollTest({ maps, modules, rolls, sheets, store }, a, { notation, mode = 'normal', label = '', visibility = 'party', test = null, attack = false, edition = null }) {
   const heard = modules && visibility === 'party';
   const creature = heard ? (a.role === 'player' ? characterFacts({ sheets, store }, a.cid, a.userId) : { key: null, user_id: a.userId, name: 'The DM', kind: 'dm', side: null, is_pc: false, conditions: [] }) : null;
   const check = test ? { kind: test.kind, ability: test.ability ?? null, skill: test.skill ?? null, label } : null;
@@ -54,6 +57,22 @@ export function rollTest({ modules, rolls, sheets, store }, a, { notation, mode 
     mode = before.mode;
     for (const x of before.add) notation = `${notation}${String(x).startsWith('-') ? '' : '+'}${x}`;
     notes.push(...before.notes);
+  }
+  // Spells in play on the player's character (Bless, Bane, Guidance, a paladin's aura): their dice and advantage join a
+  // check, save (`test`) or attack roll (`attack`; shared/buffs.js).
+  const kind = attack ? 'attack' : test ? (test.kind === 'save' ? 'save' : 'check') : null;
+  const on = kind && a.role === 'player' && maps ? characterBuffs({ maps, sheets, store }, a.cid, a.userId, edition ?? store.getSettings(a.cid).edition ?? '2014') : null;
+  if (on?.buffs.list.length) {
+    const b = buffRoll(on.buffs, kind, test?.ability ?? null);
+    notation = `${notation}${b.add}`;
+    if (b.mode) mode = combineModes(mode, b.mode);
+    notes.push(...b.notes);
+    // A cantrip used up by the roll (2014 Guidance, Resistance) ends.
+    if (b.once.length) {
+      const used = on.buffs.list.filter((x) => b.once.includes(x.spell)).map((x) => x.name).join(' and ');
+      maps.change(a.cid, on.map.id, (m) => { for (const id of b.once) endMapSpell(m, id); }, { by: a.userId, reason: `${on.token.name} used ${used}` });
+      notes.push(`${used} used up`);
+    }
   }
   const result = rolls.roll(a.cid, a.userId, { notation, mode, label, visibility });
   if (heard) {
@@ -119,6 +138,8 @@ export function registerTable(app, r) {
         initiative: z.boolean().default(false),
         // A check, skill check or save from the sheet: campaign modules hear it (check.before, check.made).
         test: z.object({ kind: z.enum(['check', 'save', 'skill']), ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(), skill: z.string().max(40).optional() }).optional(),
+        // An attack roll from the sheet: spells in play on the character (Bless) add to it.
+        attack: z.boolean().default(false),
       })
       .parse(request.body);
     const { initiative, visibility, test, notation: typed } = body;
@@ -128,7 +149,7 @@ export function registerTable(app, r) {
     const notation = typed ?? d20Plus(sheetInitiative(sheets, a.cid, a.userId));
     // Surprised at the start of a fight, under 2024 rules: initiative with disadvantage.
     if (initiative && waitingSurprised(a.cid, a) && (await editions.of(a.cid)) === '2024') mode = mode === 'advantage' ? 'normal' : 'disadvantage';
-    const { result, notes } = rollTest(r, a, { notation, mode, label, visibility, test });
+    const { result, notes } = rollTest(r, a, { notation, mode, label, visibility, test, attack: body.attack, edition: await editions.of(a.cid) });
     // Only a plain d20 roll counts as initiative (the modifier is what's added to the die).
     const joined = initiative && result.natural != null && result.terms.length <= 2 ? joinFights(a.cid, a, result.total, result.total - result.natural, request.user.id) : undefined;
     return { ...result, ...(joined && { initiative: joined }), ...(notes.length && { modules: notes }) };

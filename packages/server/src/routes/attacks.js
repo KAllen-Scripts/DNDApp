@@ -22,6 +22,8 @@ import {
 } from '@dndapp/shared/attacks.js';
 import { ABILITY_NAMES } from '@dndapp/shared/sheet.js';
 import { SPELL_CONDITIONS, endConcentration, endMapSpell } from '@dndapp/shared/spell-effects.js';
+import { buffRoll, buffedAc } from '@dndapp/shared/buffs.js';
+import { mapBuffs } from '../maps/buffs.js';
 import { baseName, monsterFeatures, refundUses, spendUses, useCheck, useKey, usesLeft } from '@dndapp/shared/monster-actions.js';
 import { TIMED_PRESETS, addTimed, untilLeft } from '@dndapp/shared/turn-effects.js';
 import { AuthError } from '../auth.js';
@@ -53,6 +55,8 @@ const actionView = (x) => ({
   area: x.area, half: x.half, ranged: !!x.ranged, level: x.level, slot: x.slot ?? null, upcast: !!x.upcast, prepared: !!x.prepared,
   // What a spell does besides damage: the conditions it gives, how long it lasts, difficult terrain, how many it targets.
   conditions: x.conditions ?? [], lasting: x.lasting ?? null, difficult: !!x.difficult, targets_max: x.targets_max ?? null, self: !!x.self, duration: x.duration ?? '',
+  // An aura (Spirit Guardians): its area goes on the caster and follows them.
+  ...(x.aura && { aura: true }),
   // A stat block's spell: how often it can cast it ("1/day each", "3rd level (3 slots)").
   ...(x.uses && { uses: x.uses }),
   // Monster turns: Recharge 5-6, N/Day, a legendary option's cost (monster-actions.js).
@@ -170,15 +174,40 @@ export function registerAttacks(app, r) {
     return token;
   };
 
-  /** How a target defends: AC, saves, resistances (and the sheet's reasons for disadvantage on a save). */
-  const defensesOf = (cid, token, edition) => {
+  /** What spells in play and auras do to a token on this map (maps/buffs.js). */
+  const buffsOf = (cid, map, token, edition) => mapBuffs({ sheets, store }, cid, map, token, edition);
+
+  /**
+   * How a target defends: AC, saves, resistances (and the sheet's reasons for disadvantage on a save). With the map:
+   * what spells in play and auras do too (Shield of Faith's AC, Bless on its saves, Faerie Fire), and `once`: the
+   * spells a save uses up (2014 Resistance).
+   */
+  const defensesOf = (cid, token, edition, map = null) => {
     const s = sheetOf(cid, token);
-    if (s) {
-      const d = sheetDefenses(s.sheet, s.calc, edition);
-      return { ...d, sheetSave: d.disadvantage };
-    }
-    return creatureDefenses(token.stats);
+    const d = s ? (({ disadvantage, ...rest }) => ({ ...rest, disadvantage, sheetSave: disadvantage }))(sheetDefenses(s.sheet, s.calc, edition)) : creatureDefenses(token.stats);
+    if (!map) return d;
+    const b = buffsOf(cid, map, token, edition);
+    if (!b.list.length) return d;
+    const ac = buffedAc(d.ac, b);
+    return {
+      ...d,
+      ac,
+      ...(ac !== d.ac && { acNote: `AC ${ac} with ${b.list.filter((x) => /AC/.test(x.text)).map((x) => x.name).join(', ')}` }),
+      attacked: b.attacked,
+      saveBuff: (ability) => buffRoll(b, 'save', ability),
+      once: b.once.save,
+    };
   };
+
+  /**
+   * Who an area catches: everyone in it, but not its caster in a cone or line from them. An aura that harms
+   * (Spirit Guardians: a save or damage) catches only creatures not on its caster's side, and never the caster.
+   */
+  const inArea = (map, template, caster, action) => tokensInTemplate(map, template, map.tokens).filter((t) => {
+    if (t.id === caster?.id) return !['cone', 'line'].includes(template.shape) && !(action.aura && action.kind !== 'effect');
+    if (action.aura && caster && ['save', 'auto', 'attack'].includes(action.kind) && side(caster) && side(t) === side(caster)) return false;
+    return true;
+  });
 
   /** Someone on the same side within 5 ft of the target (not the attacker, not knocked out). */
   const allyNear = (map, attacker, target) =>
@@ -207,7 +236,7 @@ export function registerAttacks(app, r) {
     const sensed = target ? seeing(map, token, target, gap) : {};
     const riders = {};
     const actions = list.map((x) => {
-      const sit = target && x.kind === 'attack' ? attackSituation({ attacker: token, target: { ...target, ...sensed }, ranged: x.ranged, gap }) : null;
+      const sit = target && x.kind === 'attack' ? attackSituation({ attacker: token, target: { ...target, ...sensed }, ranged: x.ranged, gap, more: buffsOf(a.cid, map, target, edition).attacked }) : null;
       if (sheet) {
         const near = target ? allyNear(map, token, target) : false;
         const rs = attackRiders(sheet.sheet, sheet.calc.values, x, { edition });
@@ -507,7 +536,9 @@ export function registerAttacks(app, r) {
       }
     }
 
-    const defenses = new Map(targets.map((t) => [t.id, defensesOf(a.cid, t, edition)]));
+    const defenses = new Map(targets.map((t) => [t.id, defensesOf(a.cid, t, edition, map)]));
+    // The attacker's own buffs on its roll to hit (Bless's d4, Bane's d4 off).
+    const hitBuff = attacker && action.kind === 'attack' ? buffRoll(buffsOf(a.cid, map, attacker, edition), 'attack') : null;
     const riders = [...(pre.sheet ? attackRiders(pre.sheet.sheet, pre.sheet.calc.values, action, { edition, picks: body.rider_options }).filter((rd) => body.riders.includes(rd.id)) : []), ...mods.riders];
     // What the riders use up (Divine Smite's slot, a superiority die...): refused now if there's none left, spent below on a hit.
     // Once a turn (Sneak Attack, Colossus Slayer…): a player can't add one that already landed this turn; the DM can.
@@ -530,7 +561,10 @@ export function registerAttacks(app, r) {
       riders,
       twoHands: body.two_hands,
       random,
+      hitBuff,
     });
+    // A spell used up by the roll it helped (2014 Resistance on a save) ends.
+    const usedUp = action.kind === 'save' ? [...new Set(targets.flatMap((t) => defenses.get(t.id).once ?? []))] : [];
 
     const waits = !dm && attackSettings(a.cid).damage === 'dm';
     const later = [];
@@ -636,6 +670,8 @@ export function registerAttacks(app, r) {
         // Rolled again for who's in its area now: anyone newly under it joins the spell.
         const sp = m.spells.find((x) => x.id === again.id);
         if (sp) for (const u of under) if (!sp.affected.some((x) => x.id === u.id)) sp.affected.push(u);
+        // Whoever walked in has had their roll now.
+        if (sp?.entered) sp.entered = sp.entered.filter((x) => !result.targets.some((r) => r.id === x));
         entry.spell = again.id;
       } else if (lasting && (template || under.length)) {
         // Concentrating on a new spell ends the one before.
@@ -659,7 +695,13 @@ export function registerAttacks(app, r) {
         });
         const area = template && m.templates.find((t) => t.id === template.id);
         if (area) Object.assign(area, { spell: spellId, ...(action.difficult && { difficult: true }) });
+        // An aura (Spirit Guardians) is centred on its caster and goes where they go (map-tokens.js moves it).
+        if (area && action.aura && attacker) Object.assign(area, { x: attacker.x, y: attacker.y, follows: attacker.id });
         entry.spell = spellId;
+      }
+      for (const sid of usedUp) {
+        const gone = endMapSpell(m, sid);
+        if (gone) entry.ended = [...(entry.ended ?? []), `${gone.name} (used up)`];
       }
       if (uses && Object.keys(uses).length && attacker) {
         const me = m.tokens.find((t) => t.id === attacker.id);
@@ -739,7 +781,8 @@ export function registerAttacks(app, r) {
     } else if (body.template) {
       template = map.templates.find((t) => t.id === body.template);
       if (!template || (!dm && template.user_id !== a.userId)) throw new NotFoundError('No such template');
-      targets = tokensInTemplate(map, template, map.tokens).filter((t) => !(t.id === attacker?.id && ['cone', 'line'].includes(template.shape)));
+      if (action.aura && attacker) template = { ...template, x: attacker.x, y: attacker.y };
+      targets = inArea(map, template, attacker, action);
       // Cover from the area's point of origin (a sphere's middle, where a cone or line starts).
       targets = withCover(map, { id: null, x: template.x, y: template.y }, targets, body.cover);
     } else if (ids.length) {
@@ -905,7 +948,7 @@ export function registerAttacks(app, r) {
     mustBeOn(a.cid);
     const { map, view } = viewableMap(request);
     const dm = a.role === 'dm';
-    const body = z.object({ do: z.enum(['end', 'again', 'break']), target: z.string().max(20).optional() }).parse(request.body ?? {});
+    const body = z.object({ do: z.enum(['end', 'again', 'break']), target: z.string().max(20).optional(), entered: z.boolean().default(false) }).parse(request.body ?? {});
     const sp = (dm ? map.spells : view.spells).find((x) => x.id === request.params.sid) && map.spells.find((x) => x.id === request.params.sid);
     if (!sp) throw new NotFoundError('No such spell in play');
     const caster = map.tokens.find((t) => t.id === sp.caster);
@@ -929,9 +972,10 @@ export function registerAttacks(app, r) {
       if (!action) throw new BadRequestError(`${sp.name} isn't on ${caster.name}'s sheet any more.`);
       // A spell that holds people (Entangle) isn't rolled again for whoever it already holds; one that hurts is.
       const holds = (action.conditions ?? []).length > 0 && !action.damage.length;
-      const targets = tokensInTemplate(map, template, map.tokens)
-        .filter((t) => !(t.id === caster?.id && ['cone', 'line'].includes(template.shape)))
+      const targets = inArea(map, template, caster, action)
         .filter((t) => !holds || !sp.affected.some((x) => x.id === t.id))
+        // Only who walked into it since (the spell's `entered`), when asked.
+        .filter((t) => !body.entered || (sp.entered ?? []).includes(t.id))
         .map((t) => ({ ...t, cover: coverFrom(map, { id: null, x: template.x, y: template.y }, t) }));
       const noRiders = { mode: 'normal', use_slot: false, riders: [], rider_options: {}, two_hands: false, slot: sp.slot ?? undefined, ...(custom && { custom: custom.data }) };
       return toRollLog(request, a, map, caster, perform({ a, map, dm, body: noRiders, attacker: caster ?? null, pre, action, targets, template, edition, again: sp }));
@@ -943,7 +987,7 @@ export function registerAttacks(app, r) {
     if (!dm && !ownToken(token, a.userId)) throw new AuthError('Only the DM, or whoever controls them, rolls for that.', 403);
     if (sp.dc == null || !(sp.check || sp.save)) throw new BadRequestError(`${sp.name} has no save to roll again: end it instead.`);
     const full = map.tokens.find((t) => t.id === token.id);
-    const roll = rollToEnd({ target: { name: full.name, conditions: full.conditions, ...defensesOf(a.cid, full, await editions.of(a.cid)) }, ability: sp.save, check: sp.check, dc: sp.dc, random });
+    const roll = rollToEnd({ target: { name: full.name, conditions: full.conditions, ...defensesOf(a.cid, full, await editions.of(a.cid), map) }, ability: sp.save, check: sp.check, dc: sp.dc, random });
     const id = newTokenId();
     let ended = null;
     const saved = maps.change(a.cid, map.id, (m) => {
