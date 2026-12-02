@@ -416,3 +416,37 @@ test('initiative extras: group identical creatures at the start; a player delays
     assert.deepEqual(order.slice(-1), [thorin.id], 'after the turn now (and the goblin sharing its number)');
   });
 });
+
+test('opportunity attacks: the goblin backs off from Thorin, so Sam\'s turn order asks him; Opportunity attack opens the picker, Let it go clears it', async () => {
+  await withPage({
+    setup: { llm: mapLLM() },
+    before: async (t) => {
+      const map = await importMap(t, { patch: SHOWN });
+      const thorin = await addToken(t, map, { kind: 'pc', name: 'Thorin', user_id: t.sam.id, x: 52.5, y: 52.5 });
+      const goblin = await addToken(t, map, { kind: 'enemy', name: 'Goblin', x: 87.5, y: 52.5 });
+      // A saved sheet to attack from.
+      const got = (await t.request('GET', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token })).json();
+      await t.request('PUT', `/campaigns/${t.campaign.id}/sheet`, { as: t.sam.token, body: { sheet: { ...got.sheet, name: 'Thorin' }, version: got.version } });
+      return { map, thorin, goblin };
+    },
+    page: (t) => ({ as: t.sam }),
+  }, async (page, t, { map, thorin, goblin }) => {
+    const base = `/campaigns/${t.campaign.id}/maps/${map.id}`;
+    const fight = (body) => t.request('POST', `${base}/combat`, { body });
+    await fight({ action: 'start' });
+    await fight({ action: 'set', id: goblin.id, init: 20 });
+    await fight({ action: 'set', id: thorin.id, init: 5 });
+    await fight({ action: 'next' });
+    await openMapTab(page);
+    await t.request('PATCH', `${base}/tokens/${goblin.id}`, { body: { x: 192.5, y: 52.5 } });
+    await page.waitFor(() => panelButton(page, 'Opportunity attack'), { what: 'the prompt' });
+    assert.match(page.text('#map-combat .opportunity'), /Goblin left Thorin's reach/);
+    page.click(panelButton(page, 'Opportunity attack'));
+    await page.waitFor(() => dialog(page).open, { what: 'the attack picker' });
+    assert.match(page.text('#map-dialog'), /Thorin|Goblin/);
+    dialog(page).close();
+    page.click(panelButton(page, 'Let it go'));
+    await page.waitFor(() => !t.maps.get(t.campaign.id, map.id).combat.provoked, { what: 'let go' });
+    await page.waitFor(() => !page.$('#map-combat .opportunity'), { what: 'the prompt gone' });
+  });
+});

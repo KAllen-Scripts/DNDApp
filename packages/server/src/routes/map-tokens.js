@@ -17,6 +17,7 @@ import { computeSheet } from '@dndapp/shared/sheet.js';
 import { mapFacts, tokenFacts } from '../modules/facts.js';
 import { applyToMap } from '../modules/apply.js';
 import { moduleStartFight } from '../maps/fight.js';
+import { creatureReach, provokedBy } from '@dndapp/shared/opportunity.js';
 
 /** A move's length on the map (in its unit) in feet. */
 const feetOf = (map, value) => {
@@ -165,6 +166,14 @@ export function registerMapTokens(app, r) {
     // Only tokens this viewer can see (players don't get to find tokens under the fog).
     const token = view.tokens.find((t) => t.id === request.params.tid);
     if (!token) throw new NotFoundError('No such token');
+    // A creature's melee reach in feet, for opportunity attacks: a character's equipped reach weapon, else a stat block's.
+    const reachOf = (t) => {
+      if (t.kind === 'pc' && t.user_id != null) {
+        const { sheet, version } = sheets.get(a.cid, t.user_id);
+        if (version) return (sheet.inventory ?? []).some((g) => g.equipped && (g.weapon?.properties ?? []).includes('reach')) ? 10 : 5;
+      }
+      return creatureReach(t.stats?.text);
+    };
     // A move can go by waypoints: path is where it turns on the way.
     const { path = [], ...rest } = z.object({ path: z.array(z.tuple([z.number(), z.number()])).max(50).optional() }).passthrough().parse(request.body ?? {});
     const body = TOKEN.partial().parse(rest);
@@ -238,6 +247,11 @@ export function registerMapTokens(app, r) {
         // In a fight, count how far it has moved this turn (difficult terrain costs double, climbing extra; flying up or down, its feet).
         const entry = m.combat?.entries.find((e) => e.id === t.id);
         if (entry && moves) entry.moved = (entry.moved ?? 0) + (pathCost(map, route, mover)?.value ?? 0);
+        // Leaving an enemy's reach in a fight: whoever could take an opportunity attack is asked (shared/opportunity.js).
+        if (moves && m.combat?.turn) {
+          const by = provokedBy(map, mover, [...route.slice(0, -1), { x: t.x, y: t.y }], { reachOf });
+          if (by.length) m.combat.provoked = [...(m.combat.provoked ?? []), ...by.map((id) => ({ by: id, target: t.id, at: `${m.combat.round}:${m.combat.turn}` }))];
+        }
         if (entry && !moves && body.elevation !== undefined && mover.fly_speed) entry.moved = (entry.moved ?? 0) + feetToUnit(map, Math.abs(t.elevation - (token.elevation ?? 0)));
         if (moves) {
           // Moved on its own, it stops following; whoever follows it walks behind it (not in a fight, where everyone has their turn).

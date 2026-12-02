@@ -32,6 +32,7 @@ export function registerCombat(app, r) {
    * next when it's their own turn (ending it). use (id, use: { action?, bonus?, reaction? }): tick off or
    * give back what a token used this turn (the DM any, a player their own); a token gets them all back as
    * its turn starts (its reaction too). Attacks from the map tick them off by themselves (routes/attacks.js).
+   * let-go (id, target?): the DM, or its player, passes on the opportunity attack a move gave that token.
    * Rolls are d20 + the token's initiative modifier, by the server.
    * Returns { map, rolls: [{ id, name, d20, mod, total }] }.
    */
@@ -73,9 +74,11 @@ export function registerCombat(app, r) {
     const { map, view } = viewableMap(request);
     const body = z
       .object({
-        action: z.enum(['start', 'end', 'next', 'prev', 'add', 'remove', 'roll', 'set', 'surprise', 'use', 'delay', 'act', 'ready', 'lair']),
+        action: z.enum(['start', 'end', 'next', 'prev', 'add', 'remove', 'roll', 'set', 'surprise', 'use', 'delay', 'act', 'ready', 'lair', 'let-go']),
         // lair: lair actions on initiative 20 on or off.
         on: z.boolean().optional(),
+        // let-go: the opportunity attack this token was offered on `target` (or all of them) isn't taken.
+        target: z.string().max(20).optional(),
         // start: creatures of one kind share an initiative roll.
         group: z.boolean().optional(),
         // ready: what it's waiting for ("when the door opens, I shoot"); empty takes it off.
@@ -99,7 +102,7 @@ export function registerCombat(app, r) {
       const own = token && token.user_id === request.user.id;
       const ownTurn = body.action === 'next' && combat.turn != null && map.tokens.find((t) => t.id === combat.turn)?.user_id === request.user.id;
       // A player ticks off their own token's action, bonus action and reaction (their companions' too).
-      const ownUse = body.action === 'use' && token && ownToken(token, request.user.id);
+      const ownUse = ['use', 'let-go'].includes(body.action) && token && ownToken(token, request.user.id);
       // Delay and Ready on their own token's turn; Act for their own token that's holding its turn back.
       const onTurn = own && combat.turn === token.id;
       const ownMove = (['delay', 'ready'].includes(body.action) && onTurn) || (body.action === 'act' && own);
@@ -107,7 +110,7 @@ export function registerCombat(app, r) {
         throw new AuthError(body.action === 'next' ? "It isn't your turn." : 'Only the DM can do that', 403);
       }
     }
-    if (['set', 'remove', 'surprise', 'use', 'delay', 'act', 'ready'].includes(body.action) && !token) throw new BadRequestError('Which token?');
+    if (['set', 'remove', 'surprise', 'use', 'delay', 'act', 'ready', 'let-go'].includes(body.action) && !token) throw new BadRequestError('Which token?');
     const entryOf = (id) => combat?.entries.find((e) => e.id === id);
     if (body.action === 'delay' && combat.turn !== token.id) throw new BadRequestError(`It isn't ${token.name}'s turn.`);
     if (body.action === 'act' && !entryOf(token.id)?.delayed) throw new BadRequestError(`${token.name} isn't holding its turn back.`);
@@ -128,7 +131,7 @@ export function registerCombat(app, r) {
     const roll = (m, entry) => rolls.push(rollEntry(sheets, a.cid, m, entry, edition));
     let skipped = [];
     let setOne = null;
-    const reasons = { start: 'fight started', end: 'fight ended', next: 'next turn', prev: 'previous turn', use: 'turn: used', delay: 'turn held back', act: 'acts now', ready: 'readied', lair: 'lair actions' };
+    const reasons = { start: 'fight started', end: 'fight ended', next: 'next turn', prev: 'previous turn', use: 'turn: used', delay: 'turn held back', act: 'acts now', ready: 'readied', lair: 'lair actions', 'let-go': 'no opportunity attack' };
     // Recharge rolls at the start of a creature's turn (monster-actions.js), for the DM.
     const recharge = [];
     const saved = maps.change(a.cid, map.id, (m) => {
@@ -204,6 +207,8 @@ export function registerCombat(app, r) {
         const e = m.combat.entries.find((x) => x.id === token.id);
         if (body.text?.trim()) e.ready = body.text.trim();
         else delete e.ready;
+      } else if (body.action === 'let-go') {
+        m.combat.provoked = (m.combat.provoked ?? []).filter((p) => p.by !== token.id || (body.target && p.target !== body.target));
       } else if (body.action === 'use') {
         const e = m.combat.entries.find((x) => x.id === token.id);
         const used = new Set(e.used ?? []);

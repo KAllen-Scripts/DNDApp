@@ -193,8 +193,12 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-02: Opportunity attack prompt (map combat gaps)
+- Leaving an enemy's reach in a fight asks whoever controls it: Opportunity attack or Let it go in the turn order panel (`shared/src/opportunity.js`, `combat.provoked`, combat `let-go`). Tests: shared opportunity.test.js, server and web combat.test.js.
+
 ### 2026-12-01: The DM calls for rolls
 - Gap pick 3: the DM's **Call roll** button asks chosen players or everyone for a check, save or skill (DC shown, hidden or none; advantage or disadvantage for all; secret rolls). Players get a card in the corner and roll from their sheet with one tap (the server works it out with `d20Test`, now shared with the sheet's own buttons); the DM's card fills in live with totals and ✓/✗. Rolls go through `rollTest` (routes/table.js), so modules still hear `check.before`/`check.made`. New `roll_calls` table (no schema bump), `table/roll-calls.js`, `routes/roll-calls.js`, `shared/roll-calls.js`, `campaign/roll-calls.js`. Design: docs/spec/dice.md. Tests: server/web roll-calls.test.js.
+
 ### 2026-12-01: Monster turns (Multiattack, Recharge, legendary, lair)
 - Gaps list pick 5. New `shared/src/monster-actions.js` reads a stat block's Multiattack, Recharge 5–6, N/Day, legendary actions and their costs, Legendary Resistance, lair actions and spell slots; what a creature used is on its token (`spent`, DM only). Server: `multiattack` and `legendary` on POST …/attack, `uses` per token, `resist` on an attack card, recharge d6s on its turn, a lair turn on 20 (`combat.lair`, `turnOrder`). Page: picker rows, turn order chips and Lair row, Legendary Resistance on cards. Spec: docs/spec/map-combat.md "Monster turns". Tests: shared/monster-actions, server/monster-turns, web/monster-turns.
 
@@ -331,6 +335,7 @@ Gaps audit pick 2. A **Give** button in the top bar for everyone: the DM gives c
 ### 2026-11-30: Inline rolls ([[2d6]] as a button)
 - From the gaps list (Table and DM): `[[2d6+3]]` or `[[1d20+4|Perception]]` in any formatted text (wiki, handouts, stat blocks, items) is a button that rolls it (`page/markdown.js`, `dice/dice.js`; docs/spec/dice.md). Dice in brackets are no longer wiki links (`shared/wiki.js` `LINK_RE`).
 - Tests: web test/inline-rolls.test.js.
+
 ### 2026-11-30: Anime cringe nat 20 / nat 1 effects
 - Kenny asked for "hentai themes" as self-aware cringe humour; built as an innuendo-only anime parody group (nothing explicit): 3 for a 20, 4 for a 1, each with a Web Audio sound, in `dice/moments.js` (tone `anime`, `TONES` names the tray's groups) and a "Random: anime cringe" pick. Tests: dice-moments.test.js covers the new tone.
 

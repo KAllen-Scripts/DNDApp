@@ -463,6 +463,8 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
           // The lair's turn (initiative 20) is the table's: everyone sees it.
           turn: visible.has(map.combat.turn) || map.combat.turn === LAIR_TURN ? map.combat.turn : null,
           turn_unseen: map.combat.turn != null && map.combat.turn !== LAIR_TURN && !visible.has(map.combat.turn),
+          // Opportunity attacks: only their own tokens', at someone they can see.
+          provoked: (map.combat.provoked ?? []).filter((p) => visible.has(p.target) && map.tokens.some((t) => t.id === p.by && ownToken(t, userId))),
         },
         // The party's own (characters, companions and summons) show their hit points; a companion's stat block
         // goes to the player who controls it, so they can roll for it. Anyone else's hit points only as how hurt they look.
