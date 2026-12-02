@@ -46,6 +46,8 @@ export function registerMapTokens(app, r) {
     stats: z.object({ text: z.string().max(8000), ac: z.number().int().nullable().optional(), hp_formula: z.string().max(40).optional(), speed: z.string().max(120).optional(), challenge: z.string().max(40).optional() }).nullable(),
     light: z.object(RADII).nullable(),
     darkvision: z.number().min(0).max(10_000),
+    // Blindsight, tremorsense and truesight in the map's unit (senses.js); null for none.
+    senses: z.object({ blindsight: z.number().min(0).max(10_000).optional(), tremorsense: z.number().min(0).max(10_000).optional(), truesight: z.number().min(0).max(10_000).optional() }).nullable(),
     speed: z.number().min(0).max(10_000).nullable(),
     // How tall it is (feet; null: its sheet's or its size's), and how far above the ground it is (flying, climbing).
     height: z.number().min(0.5).max(MAX_HEIGHT_FT).nullable(),
@@ -60,7 +62,7 @@ export function registerMapTokens(app, r) {
     follows: z.string().nullable(),
   });
   // What a player may change on their own token; everything else is the DM's.
-  const OWNER_FIELDS = new Set(['x', 'y', 'hp', 'conditions', 'light', 'darkvision', 'height', 'elevation', 'fly', 'under', 'follows']);
+  const OWNER_FIELDS = new Set(['x', 'y', 'hp', 'conditions', 'light', 'darkvision', 'senses', 'height', 'elevation', 'fly', 'under', 'follows']);
   // On their companions and summons, a player may also rename it, resize it, recolour it and write its stat block.
   const COMPANION_FIELDS = new Set([...OWNER_FIELDS, 'name', 'size', 'color', 'stats', 'speed', 'fly_max']);
   // What a player sends to add a companion or summon of their own.

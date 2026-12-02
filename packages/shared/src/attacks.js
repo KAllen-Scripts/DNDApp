@@ -419,6 +419,7 @@ const CANT_SEE = ['blinded'];
  * advantage or disadvantage) added in. gap: how far apart, in feet.
  */
 export function attackSituation({ attacker, target, ranged = false, gap = 5, chosen = 'normal' }) {
+  // perceived: the attacker perceives the invisible target (senses.js); sees_attacker: the target perceives the invisible attacker.
   const adv = [];
   const dis = [];
   const A = new Set(attacker?.conditions ?? []);
@@ -427,8 +428,8 @@ export function attackSituation({ attacker, target, ranged = false, gap = 5, cho
   if (chosen === 'disadvantage') dis.push('chosen');
   for (const c of CANT_SEE) if (A.has(c)) dis.push(`${attacker.name} is ${c}`);
   for (const c of ['poisoned', 'frightened', 'prone', 'restrained']) if (A.has(c)) dis.push(`${attacker.name} is ${c}`);
-  if (A.has('invisible')) adv.push(`${attacker.name} is invisible`);
-  if (T.has('invisible')) dis.push(`${target.name} is invisible`);
+  if (A.has('invisible') && !target?.sees_attacker) adv.push(`${attacker.name} is invisible`);
+  if (T.has('invisible') && !target?.perceived) dis.push(`${target.name} is invisible`);
   for (const c of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious']) if (T.has(c)) adv.push(`${target.name} is ${c}`);
   if (T.has('prone')) (gap <= 5 ? adv : dis).push(`${target.name} is prone`);
   if (ranged && gap <= 5) dis.push('a ranged attack within 5 ft');
