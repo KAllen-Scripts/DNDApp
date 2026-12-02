@@ -192,6 +192,10 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-02: Voice lines for every nat 20 / nat 1 moment
+- Kenny: the moment sounds were "very clipart"; give them personality ("an actual e-girl UwU"). Every moment (28) now also says a line in character: `dice/voices/<id>.mp3`, made with Kokoro TTS (Apache-2.0) + ffmpeg; generator in project files research/dice-voices/. Played with the synth effect (`sayVoice` in dice/sounds.js). Spec: docs/spec/dice.md.
+- Tests: dice-moments.test.js (every moment has its line and no stray files; a line is fetched once and a missing one skipped). Lines checked with an offline speech recogniser; nobody has listened yet.
+
 ### 2026-12-02: Sheet gaps 11: duplicate point buy and background box removed
 - The owner said "Remove the duplicates": the sheet's own Point buy button and calculator by the abilities, and the Background box's applied notice and "What X gives", are gone; the builder's Ability scores and Background steps are the one place (`sheet/sheet.js` `pointBuyBox` builder-only, `sheet/background.js` without `backgroundBox`). Typing a background on the sheet only names it. The old layout regression test retired (docs/regressions.md). Tests: web backgrounds, sheet point buy.
 

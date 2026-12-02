@@ -14,7 +14,7 @@
 import { api, storage } from '../page/api.js';
 import { formatTerms, parseRoll } from '/shared/dice.js';
 import { createFx, banner } from './effects.js';
-import { play } from './sounds.js';
+import { play, loadVoice, sayVoice } from './sounds.js';
 import { pickMoment, showMoment, MOMENTS, RANDOM, TONES, validChoice } from './moments.js';
 import { $, h } from '../page/dom.js';
 
@@ -328,6 +328,13 @@ export async function rollersLoaded() {
 /** Start loading the roller while the tray is open, so the first roll doesn't wait for it. */
 function warmUp() {
   if (animated()) getBox(rollerKey()).catch(() => {});
+  if (state.settings.sound && effects()) for (const kind of ['crit', 'fumble']) voicesFor(kind).forEach(loadVoice);
+}
+
+/** The voice lines a natural 20 or 1 may need with the player's pick: that one, or the random pool's. */
+function voicesFor(kind) {
+  const choice = momentChoice(kind);
+  return MOMENTS.filter((m) => m.kind === kind && (m.id === choice || (choice in RANDOM && (choice === 'mixed' || m.tone === choice)))).map((m) => m.id);
 }
 
 const diceCount = (result) => result.terms.reduce((n, t) => n + (t.dice?.length ?? 0) * (t.sides === 100 ? 2 : 1), 0);
@@ -475,7 +482,10 @@ function bigMoment(kind, at) {
   const moment = pickMoment(kind, momentChoice(kind));
   if (!moment) return;
   showMoment(moment, { fx: state.fx, layer, x: at.x, y: at.y });
-  if (state.settings.sound) play(moment.sound);
+  if (state.settings.sound) {
+    play(moment.sound);
+    sayVoice(moment.id);
+  }
 }
 
 /** Show one of the big moments without rolling ("Try a 20" in the tray). */
