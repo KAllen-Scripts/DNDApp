@@ -1,14 +1,5 @@
-/* The sheet's Background box and the DM's own backgrounds (background.js, campaign/backgrounds.js). */
+/* The DM's own backgrounds (campaign/backgrounds.js). */
 
-/* The Background box (sheet-background.js) and the DM's own backgrounds (campaign-backgrounds.js). */
-.bg-box { display: grid; gap: 0.3rem; min-width: 0; }
-.bg-more { display: grid; gap: 0.3rem; margin-top: 0.5rem; }
-.bg-applied { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.5rem; overflow-wrap: anywhere; }
-.bg-gives summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
-.bg-gives dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 0.6rem; margin: 0.3rem 0; font-size: 0.85rem; }
-.bg-gives dt { font-weight: 600; }
-.bg-gives dd { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 480px) { .bg-gives dl { grid-template-columns: 1fr; } .bg-gives dd { margin-bottom: 0.3rem; } }
 .bg-custom { margin-top: 0.8rem; }
 .bg-list { list-style: none; padding: 0; margin: 0.4rem 0; display: grid; gap: 0.3rem; }
 .bg-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; }
