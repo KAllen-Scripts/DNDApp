@@ -7,7 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOMENTS, RANDOM, pickMoment, validChoice } from '../public/dice/moments.js';
-import { SOUNDS, play } from '../public/dice/sounds.js';
+import fs from 'node:fs';
+import { SOUNDS, play, sayVoice } from '../public/dice/sounds.js';
 
 test('dice-moments: natural 20s and 1s each have epic and silly moments, all with a banner and a sound that exists', () => {
   for (const kind of ['crit', 'fumble']) {
@@ -50,8 +51,11 @@ test('dice-moments: one picked by name always shows, and only for its own kind',
 });
 
 /** Just enough of Web Audio to run the sounds, failing where a browser would throw. */
+// One record for every stand-in: sounds.js keeps the first audio context it makes for the rest of the run.
+const made = { notes: 0 };
 function fakeAudio() {
-  const made = { notes: 0 };
+  made.decoded = 0;
+  made.started = 0;
   const param = (value = 0) => {
     const events = [];
     return {
@@ -79,8 +83,9 @@ function fakeAudio() {
     createGain() { return node({ gain: param(1) }); }
     createBiquadFilter() { return node({ type: 'lowpass', Q: param(1), frequency: param(350) }); }
     createDynamicsCompressor() { return node({ threshold: param(), ratio: param() }); }
-    createBufferSource() { return node({ buffer: null, loop: false, start() {}, stop() {} }); }
     createBuffer(channels, length) { const data = new Float32Array(length); return { getChannelData: () => data }; }
+    async decodeAudioData(bytes) { made.decoded = (made.decoded ?? 0) + 1; return { bytes: bytes.byteLength }; }
+    createBufferSource() { return node({ buffer: null, loop: false, start() { made.started = (made.started ?? 0) + 1; }, stop() {} }); }
   }
   return { FakeAudioContext, made };
 }
@@ -100,5 +105,33 @@ test('dice-moments: every sound plays without an error a browser would raise', (
     play('no such sound'); // does nothing
   } finally {
     globalThis.AudioContext = before;
+  }
+});
+
+test('dice-moments: every moment has its voice line, and every voice line belongs to a moment', () => {
+  const dir = new URL('../public/dice/voices/', import.meta.url);
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)).sort();
+  assert.deepEqual(files, MOMENTS.map((m) => m.id).sort());
+  for (const f of files) assert.ok(fs.statSync(new URL(`${f}.mp3`, dir)).size < 60_000, `${f}.mp3 stays small`);
+});
+
+test('dice-moments: a voice line is fetched once, decoded and played; a missing one is quietly skipped', async () => {
+  const { FakeAudioContext, made } = fakeAudio();
+  const before = [globalThis.AudioContext, globalThis.fetch];
+  const fetched = [];
+  globalThis.AudioContext = FakeAudioContext;
+  globalThis.fetch = async (url) => {
+    fetched.push(url);
+    return url.endsWith('/uwu.mp3') ? { ok: true, arrayBuffer: async () => new ArrayBuffer(8) } : { ok: false };
+  };
+  try {
+    await sayVoice('uwu');
+    await sayVoice('uwu');
+    await sayVoice('nope');
+    assert.deepEqual(fetched, ['/dice/voices/uwu.mp3', '/dice/voices/nope.mp3']);
+    assert.equal(made.decoded, 1);
+    assert.equal(made.started, 2);
+  } finally {
+    [globalThis.AudioContext, globalThis.fetch] = before;
   }
 });

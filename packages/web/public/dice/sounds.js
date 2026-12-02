@@ -298,3 +298,42 @@ export function play(name, delay = 0) {
     SOUNDS[name]?.(a, a.currentTime + 0.02 + delay, master);
   } catch { /* no audio: fine */ }
 }
+
+// ---------- voice lines ----------
+// Each moment's character: a spoken line in dice/voices/<moment id>.mp3, made
+// with the Kokoro text-to-speech model (Apache-2.0) and given its character
+// (pitch, echo, crunch) with ffmpeg; the script that makes them and every
+// line's words are in docs/spec/dice.md. A line's own silence at the start
+// times it against the moment's sound effect.
+const voices = new Map(); // id -> Promise of an AudioBuffer (or null where it couldn't load)
+
+/** Fetch and decode a moment's voice line (once). */
+export function loadVoice(id) {
+  if (!voices.has(id)) {
+    voices.set(id, (async () => {
+      try {
+        const res = await fetch(`/dice/voices/${id}.mp3`);
+        if (!res.ok) return null;
+        return await context().decodeAudioData(await res.arrayBuffer());
+      } catch {
+        return null;
+      }
+    })());
+  }
+  return voices.get(id);
+}
+
+/** Say a moment's line, with the sound effect started at the same moment. Fine without one. */
+export async function sayVoice(id) {
+  try {
+    const buffer = await loadVoice(id);
+    if (!buffer) return;
+    const a = context();
+    const src = a.createBufferSource();
+    const gain = a.createGain();
+    src.buffer = buffer;
+    gain.gain.value = 1.1;
+    src.connect(gain).connect(master);
+    src.start(a.currentTime + 0.02);
+  } catch { /* no audio: fine */ }
+}
