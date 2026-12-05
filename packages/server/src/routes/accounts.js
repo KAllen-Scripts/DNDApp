@@ -155,12 +155,13 @@ export function registerAccounts(app, r) {
       .map((u) => ({ ...u, has_password: !!u.has_password, campaigns: memberships.filter((m) => m.user_id === u.id) }));
   });
 
-  /** Per-account mature-mode opt-in. Only the server admin can change it. */
+  /** Admin-only account-level access to the adult visual theme collection. */
   app.put('/admin/users/:uid/adult-mode', async (request) => {
     requireAdmin(request);
     const uid = userId(request);
     const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(request.body ?? {});
-    db.prepare('UPDATE users SET adult_mode_enabled = ? WHERE id = ?').run(enabled ? 1 : 0, uid);
+    const result = db.prepare('UPDATE users SET adult_mode_enabled = ? WHERE id = ?').run(enabled ? 1 : 0, uid);
+    if (!result.changes) throw new NotFoundError('Account not found');
     return { enabled };
   });
 

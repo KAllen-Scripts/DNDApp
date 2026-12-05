@@ -265,42 +265,58 @@
 /* Some themes have see-through surfaces; the drawer and dialog need something solid behind them. */
 .chats, .look-dialog { background: linear-gradient(var(--surface), var(--surface)), var(--bg); }
 
-
-/* Optional account-gated mature fantasy presentation.
-   The server-side account flag sets html[data-adult-mode="on"]; all accounts default off. */
-html[data-adult-mode="on"] {
-  --bg: #160d1b;
-  --surface: #26152c;
-  --surface-2: #321b38;
-  --text: #f4e9f4;
-  --muted: #c4a9c7;
-  --border: #69456f;
-  --accent: #e58bbd;
-  --accent-text: #1b0c19;
-  --cite: #492542;
-  --error: #ff829b;
-  --head-color: #f0a5d0;
-  --bg-art:
-    radial-gradient(ellipse at 12% 0%, rgb(148 54 123 / .26), transparent 42%),
-    radial-gradient(ellipse at 88% 12%, rgb(105 69 151 / .22), transparent 38%);
-  color-scheme: dark;
+/* =====================================================================
+   3. Adult collection (only offered to accounts enabled by an administrator)
+   The deliberately over-the-top anime-comedy set: glossy gradients, hearts,
+   dramatic accents and shamelessly theatrical typography.
+   ===================================================================== */
+[data-theme="succubus"] {
+  --bg: #180817; --surface: #2a1028; --surface-2: #40143a; --text: #ffe9f7; --muted: #d39abf;
+  --border: #79365f; --accent: #ff4fa3; --accent-text: #27051a; --cite: #562044; --error: #ff8198;
+  --font-body: system-ui, sans-serif; --radius: 18px; --font-head: Georgia, serif; --head-color: #ff9bce;
+  --bg-art: radial-gradient(ellipse at 15% 0%, rgb(255 50 160 / .24), transparent 42%), radial-gradient(ellipse at 90% 20%, rgb(133 53 220 / .22), transparent 38%), linear-gradient(145deg,#180817,#100716);
+  --topbar-bg: rgb(42 16 40 / .8); --q-bg: linear-gradient(135deg,#6c1e54,#39134e); --q-text: #fff0fa;
+  --shadow: 0 8px 30px rgb(255 40 150 / .12); color-scheme: dark;
 }
-html[data-adult-mode="on"] body {
-  background-image: var(--bg-art);
-  background-color: var(--bg);
+[data-theme="ecchi"] {
+  --bg: #fff0f8; --surface: #fffaff; --surface-2: #ffe0f0; --text: #51213e; --muted: #a65c85;
+  --border: #f4b4d6; --accent: #f044a0; --accent-text: #fff; --cite: #ffd0e8; --error: #c51b59;
+  --radius: 20px; --font-head: "Comic Sans MS", "Trebuchet MS", sans-serif; --head-color: #e72d91;
+  --bg-art: radial-gradient(circle at 12% 14%,rgb(255 255 255 / .9) 0 2px,transparent 3px) 0 0 / 36px 36px, radial-gradient(ellipse at 10% 0%,#ffd3ec,transparent 55%),radial-gradient(ellipse at 90% 20%,#d9d0ff,transparent 50%),#fff0f8;
+  --topbar-bg: rgb(255 250 255 / .8); --q-bg: linear-gradient(135deg,#ffb5dc,#d8b9ff); --q-text: #51213e;
+  --shadow: 0 8px 24px rgb(225 70 160 / .16); color-scheme: light;
 }
-html[data-adult-mode="on"] :is(.card, .panel, .modal, .dialog, .sheet-panel, .sidebar) {
-  border-color: var(--border);
+[data-theme="yandere"] {
+  --bg: #16070c; --surface: #2a0d17; --surface-2: #40111f; --text: #ffe8ed; --muted: #d99ba8;
+  --border: #702638; --accent: #ff3158; --accent-text: #fff; --cite: #511c2b; --error: #ff8399;
+  --radius: 8px; --font-head: Georgia, serif; --head-color: #ff708d;
+  --bg-art: radial-gradient(ellipse at 50% -10%,rgb(255 30 75 / .24),transparent 55%),repeating-linear-gradient(135deg,transparent 0 38px,rgb(255 40 75 / .025) 39px 40px),#16070c;
+  --topbar-bg: rgb(42 13 23 / .85); --q-bg: linear-gradient(135deg,#6d152b,#32101d); --q-text: #fff0f3;
+  --shadow: 0 8px 28px rgb(255 25 65 / .12); color-scheme: dark;
 }
-html[data-adult-mode="on"] :is(button.primary, .button.primary) {
-  background: linear-gradient(135deg, #a83e78, #7650b8);
-  border-color: #d77eb3;
+[data-theme="slime"] {
+  --bg: #171023; --surface: #261a37; --surface-2: #38234b; --text: #f2eaff; --muted: #c2a9dc;
+  --border: #76549b; --accent: #b98cff; --accent-text: #21112e; --cite: #49325f; --error: #ff8db4;
+  --radius: 22px; --font-head: "Trebuchet MS", sans-serif; --head-color: #d7a9ff;
+  --bg-art: radial-gradient(ellipse at 20% 0%,rgb(181 117 255 / .22),transparent 45%),radial-gradient(ellipse at 90% 35%,rgb(85 255 205 / .12),transparent 40%),#171023;
+  --topbar-bg: rgb(38 26 55 / .82); --q-bg: linear-gradient(135deg,#603a83,#236c67); --q-text: #fff;
+  --shadow: 0 8px 30px rgb(185 140 255 / .14); color-scheme: dark;
 }
-html[data-adult-mode="on"] :is(#dice-box, .dice-box, .dice-tray) {
-  filter: drop-shadow(0 0 14px rgb(229 139 189 / .24));
+[data-theme="horny"] {
+  --bg: #fff2df; --surface: #fffaf1; --surface-2: #ffe3c7; --text: #492337; --muted: #9c647b;
+  --border: #efb6c8; --accent: #ef4b88; --accent-text: #fff; --cite: #ffd5df; --error: #c62855;
+  --radius: 16px; --font-head: "Comic Sans MS", "Trebuchet MS", sans-serif; --head-color: #e13e82;
+  --bg-art: radial-gradient(circle at 15% 12%,rgb(255 255 255 / .95) 0 3px,transparent 4px) 0 0 / 42px 42px,radial-gradient(ellipse at 80% 0%,#ffd1e2,transparent 48%),linear-gradient(135deg,#fff2df,#ffe5d2);
+  --topbar-bg: rgb(255 250 241 / .85); --q-bg: linear-gradient(135deg,#ffb6ce,#ffd1a8); --q-text: #492337;
+  --shadow: 0 6px 24px rgb(230 80 130 / .14); color-scheme: light;
 }
-html[data-adult-mode="on"] :is(.die, .dice-result, .roll-result) {
-  accent-color: #e58bbd;
-}
-.adult-mode-toggle { display:inline-flex; align-items:center; gap:.4rem; white-space:nowrap; }
-.adult-mode-toggle input { width:auto; margin:0; accent-color:#b34f91; }
+:root[data-theme="succubus"] .chat-title::before { content: "♥ "; color: #ff4fa3; }
+:root[data-theme="succubus"] button.primary { background: linear-gradient(135deg,#ff4fa3,#923bd0); box-shadow: 0 0 18px rgb(255 79 163 / .35); }
+:root[data-theme="ecchi"] .chat-title::before { content: "☆彡 "; color: #ef49a0; }
+:root[data-theme="ecchi"] button.primary { background: linear-gradient(135deg,#ff65b4,#a66bff); box-shadow: 0 5px 0 #e8a4d0; }
+:root[data-theme="yandere"] .chat-title::before { content: "♡ " ; color: #ff3158; }
+:root[data-theme="yandere"] button.primary { background: linear-gradient(135deg,#ff3158,#a30e38); }
+:root[data-theme="slime"] .chat-title::before { content: "✧ " ; color: #9cf6d6; }
+:root[data-theme="slime"] button.primary { background: linear-gradient(135deg,#b98cff,#45c9a6); }
+:root[data-theme="horny"] .chat-title::before { content: "BONK! ♥ "; color: #ef4b88; }
+:root[data-theme="horny"] button.primary { background: linear-gradient(135deg,#ef4b88,#f39a53); }

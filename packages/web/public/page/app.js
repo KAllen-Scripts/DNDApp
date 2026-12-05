@@ -103,7 +103,9 @@ async function start() {
   if (!getToken()) return showLogin();
   await guarded(async () => {
     state.me = await api('GET', '/me');
-    document.documentElement.dataset.adultMode = state.me.user.adult_mode_enabled ? 'on' : 'off';
+    // The server is the authority for which accounts may see adult-only theme choices.
+    document.documentElement.dataset.adultModeAllowed = state.me.user.adult_mode_enabled ? 'true' : 'false';
+    window.dndLook?.setAdultAllowed?.(!!state.me.user.adult_mode_enabled);
     hideAll();
     // The admin can require a new password at next login; nothing else works until it's done.
     if (state.me.user.must_change_password) return showPasswordChange({ forced: true });

@@ -26,8 +26,8 @@ CREATE TABLE IF NOT EXISTS users (
   name           TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_hash  TEXT,            -- scrypt; NULL = can't log in until the admin sets one
   must_change_password INTEGER NOT NULL DEFAULT 0,  -- set by the admin; cleared when they choose a new one
+  adult_mode_enabled INTEGER NOT NULL DEFAULT 0, -- admin opt-in for adult visual themes
   is_admin       INTEGER NOT NULL DEFAULT 0,
-  adult_mode_enabled INTEGER NOT NULL DEFAULT 0, -- admin opt-in for mature visual theme/content features
   revoked_at     TEXT,
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );

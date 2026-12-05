@@ -88,3 +88,6 @@ label.check input { width: auto; flex: none; margin: 0; }
 .ai-body > p { margin: 0 0 0.5rem; }
 .ai-table td:first-child { min-width: 12rem; }
 .ai-table td input { width: 100%; min-width: 10rem; }
+
+.admin-adult-toggle { display:inline-flex; align-items:center; gap:6px; margin:4px 0; color:var(--muted); font-size:.82rem; white-space:nowrap; }
+.admin-adult-toggle input { accent-color:var(--accent); }

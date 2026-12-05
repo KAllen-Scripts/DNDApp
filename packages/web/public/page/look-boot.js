@@ -12,11 +12,11 @@
   var KEY = 'dndapp.look';
 
   // Which themes are dark (the rest are light; "tavern" follows the device).
-  var DARK = { arcane: 1, dungeon: 1, infernal: 1, neon: 1, pixel: 1, abyss: 1 };
+  var DARK = { arcane: 1, dungeon: 1, infernal: 1, neon: 1, pixel: 1, abyss: 1, succubus: 1, ecchi: 1, yandere: 1, slime: 1, horny: 1 };
 
   // One choice each.
   var OPTIONS = {
-    theme: ['tavern', 'arcane', 'dungeon', 'grove', 'infernal', 'frost', 'scroll', 'neon', 'pixel', 'ink', 'feywild', 'abyss'],
+    theme: ['tavern', 'arcane', 'dungeon', 'grove', 'infernal', 'frost', 'scroll', 'neon', 'pixel', 'ink', 'feywild', 'abyss', 'succubus', 'ecchi', 'yandere', 'slime', 'horny'],
     layout: ['classic', 'sidebar', 'wide', 'app'],
     density: ['cozy', 'compact', 'roomy'],
     chat: ['bubbles', 'script', 'letters', 'terminal'],
@@ -87,6 +87,7 @@
     return look.phone === 'on' || (look.phone === 'auto' && phoneSize.matches);
   }
   var current = read();
+  var adultAllowed = null;
 
   function scheme(theme) {
     if (theme === 'tavern') return deviceDark.matches ? 'dark' : 'light';
@@ -129,6 +130,7 @@
   }
 
   function apply(look) {
+    if (adultAllowed === false && ['succubus', 'ecchi', 'yandere', 'slime', 'horny'].indexOf(look.theme) >= 0) look = clean(Object.assign({}, look, { theme: 'tavern' }));
     current = look;
     var root = document.documentElement;
     root.setAttribute('data-theme', look.theme);
@@ -190,5 +192,7 @@
     save: save,
     scheme: scheme,
     isPhone: function () { return isPhone(current); },
+    setAdultAllowed: function (allowed) { adultAllowed = !!allowed; if (adultAllowed === false && ['succubus', 'ecchi', 'yandere', 'slime', 'horny'].indexOf(current.theme) >= 0) save(clean(Object.assign({}, current, { theme: 'tavern' }))); },
+    adultAllowed: function () { return adultAllowed === true; },
   };
 })();

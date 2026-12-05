@@ -21,6 +21,11 @@ const THEMES = {
   ink: ['Ink & Paper', 'Black on white, high contrast. Easy on tired eyes.'],
   feywild: ['Feywild', 'Pastel petals and fairy-light sparkle.'],
   abyss: ['The Abyss', 'Deep water and bioluminescent teal.'],
+  succubus: ['Succubus After Dark', 'Velvet, neon hearts, infernal glamour. Zero shame.'],
+  ecchi: ['Ecchi Dungeon Club', 'Candy pink, glossy gradients and shameless anime energy.'],
+  yandere: ['Yandere Love Letter', 'Cherry red, lace, hearts and unsettling devotion.'],
+  slime: ['Monster Girl Café', 'Iridescent slime, pastel lilac and fantasy-café chaos.'],
+  horny: ['BONK! Tavern', 'Maximum blush, maximum sparkle, absolutely no dignity.'],
 };
 
 const LAYOUTS = {
@@ -152,6 +157,7 @@ function cards(title, key, options, preview, cls = '') {
   const current = look.get()[key];
   const grid = el('div', { class: `look-grid ${cls}`, role: 'radiogroup', 'aria-label': title });
   for (const [value, [name, blurb]] of Object.entries(options)) {
+    if (['succubus', 'ecchi', 'yandere', 'slime', 'horny'].includes(value) && !look.adultAllowed?.()) continue;
     const card = el('div', { class: 'look-card', role: 'radio', tabindex: value === current ? '0' : '-1', 'aria-checked': String(value === current), 'data-key': key, 'data-value': value },
       preview(value),
       el('span', { class: 'look-name' }, name),
@@ -304,6 +310,7 @@ function tabsChanged(e) {
 const $body = () => document.getElementById('look-body');
 
 function choose(key, value) {
+  if (key === 'theme' && ['succubus', 'ecchi', 'yandere', 'slime', 'horny'].includes(value) && !look.adultAllowed?.()) return;
   look.save({ ...look.get(), [key]: value });
   for (const c of document.querySelectorAll(`.look-card[data-key="${key}"]`)) {
     c.setAttribute('aria-checked', String(c.dataset.value === value));

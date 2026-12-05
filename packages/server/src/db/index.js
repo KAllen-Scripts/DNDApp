@@ -39,10 +39,10 @@ function addMissingColumns(db) {
     const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
     if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   };
+  // Adult visual themes: opt-in per account, disabled for existing accounts.
+  add('users', 'adult_mode_enabled', 'INTEGER NOT NULL DEFAULT 0');
   // 2026-10-21: which way Ask answered ('quick' or 'full', qa/route.js).
   add('qa_log', 'path', 'TEXT');
-  // Per-account opt-in for the optional mature-fantasy presentation.
-  add('users', 'adult_mode_enabled', 'INTEGER NOT NULL DEFAULT 0');
 }
 
 /**
