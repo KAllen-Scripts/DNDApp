@@ -100,5 +100,6 @@ Every bug that was found and fixed, and the test that keeps it fixed. The **regr
 | 2026-10-03 | Q&A answers streamed nothing and never closed over a real connection (the server listened for the request closing, not the reply). `app.inject` didn't show it, so the test uses real HTTP. | `server/test/api.test.js`: Q&A streams over a real HTTP connection and closes when done |
 | 2026-11-09 | A player's token dropped past a wall was shown, and their fog drawn, from where it was dropped until the server refused the move: a glimpse of what's behind the wall. | `web/test/map.test.js`: regression: a player's token dropped past a wall goes back before their fog is drawn from there |
 | 2026-10-03 | The host's claude.ai connectors (Gmail, Calendar, Drive) leaked into Claude Code runs; an answer told a player to authorise them. | `server/test/llm.test.js`: claude-code: the host's claude.ai connectors, synced skills and other MCP servers stay out of runs |
+| 2026-12-05 | On the example data the login page showed only the account picker, which leaves admins out, so the admin couldn't log in at all. | `web/test/app.test.js`: regression: on the example data, the admin can switch to the password form and log in |
 
 **Past fixes not yet covered by a tagged regression test:** none. Every fix in the HANDOFF change log up to 2026-10-13 has one.

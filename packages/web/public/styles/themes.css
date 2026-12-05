@@ -264,3 +264,43 @@
 
 /* Some themes have see-through surfaces; the drawer and dialog need something solid behind them. */
 .chats, .look-dialog { background: linear-gradient(var(--surface), var(--surface)), var(--bg); }
+
+
+/* Optional account-gated mature fantasy presentation.
+   The server-side account flag sets html[data-adult-mode="on"]; all accounts default off. */
+html[data-adult-mode="on"] {
+  --bg: #160d1b;
+  --surface: #26152c;
+  --surface-2: #321b38;
+  --text: #f4e9f4;
+  --muted: #c4a9c7;
+  --border: #69456f;
+  --accent: #e58bbd;
+  --accent-text: #1b0c19;
+  --cite: #492542;
+  --error: #ff829b;
+  --head-color: #f0a5d0;
+  --bg-art:
+    radial-gradient(ellipse at 12% 0%, rgb(148 54 123 / .26), transparent 42%),
+    radial-gradient(ellipse at 88% 12%, rgb(105 69 151 / .22), transparent 38%);
+  color-scheme: dark;
+}
+html[data-adult-mode="on"] body {
+  background-image: var(--bg-art);
+  background-color: var(--bg);
+}
+html[data-adult-mode="on"] :is(.card, .panel, .modal, .dialog, .sheet-panel, .sidebar) {
+  border-color: var(--border);
+}
+html[data-adult-mode="on"] :is(button.primary, .button.primary) {
+  background: linear-gradient(135deg, #a83e78, #7650b8);
+  border-color: #d77eb3;
+}
+html[data-adult-mode="on"] :is(#dice-box, .dice-box, .dice-tray) {
+  filter: drop-shadow(0 0 14px rgb(229 139 189 / .24));
+}
+html[data-adult-mode="on"] :is(.die, .dice-result, .roll-result) {
+  accent-color: #e58bbd;
+}
+.adult-mode-toggle { display:inline-flex; align-items:center; gap:.4rem; white-space:nowrap; }
+.adult-mode-toggle input { width:auto; margin:0; accent-color:#b34f91; }

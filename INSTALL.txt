@@ -1,0 +1,12 @@
+DNDApp mature-mode account toggle patch
+
+1. Back up your repository and database.
+2. Extract this ZIP into the root of your DNDApp checkout, preserving folder paths.
+3. Allow files to merge/overwrite the matching files.
+4. Restart the server. Startup adds users.adult_mode_enabled to existing SQLite databases automatically.
+5. Sign in with the server admin account, open Admin > Accounts, and use the new Mature mode checkbox for each account.
+6. Have the affected account reload/sign in again. Its /me response controls the theme activation.
+
+All accounts default to disabled. The setting is persisted per account. The PUT endpoint is protected by the existing server-admin authorization.
+
+This patch adds a mature visual theme and UI feature gate, not explicit sexual imagery or explicit sexual content generation. A browser theme flag is not an authorization boundary for media; future protected media needs server-side checks.

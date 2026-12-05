@@ -183,7 +183,7 @@ function campaignEditorRow(u) {
     { class: 'editor-row' },
     h(
       'td',
-      { colSpan: 5 },
+      { colSpan: 6 },
       h('p', { class: 'small' }, h('strong', {}, `Campaigns ${u.name} can access`)),
       editor.el,
       h(
@@ -224,6 +224,22 @@ function renderUsers() {
           ? null
           : h('button', { class: 'link small', onclick: () => setMustChange(u, !u.must_change_password) },
               u.must_change_password ? "Don't require" : 'Require new password'),
+      ),
+      h(
+        'td',
+        { class: 'small' },
+        h('label', { class: 'adult-mode-toggle' },
+          h('input', {
+            type: 'checkbox',
+            checked: !!u.adult_mode_enabled,
+            'aria-label': `Enable mature themes for ${u.name}`,
+            onchange: (event) => run(
+              () => api('PUT', `/admin/users/${u.id}/adult-mode`, { enabled: event.target.checked }),
+              `${u.name}: mature themes ${event.target.checked ? 'enabled' : 'disabled'}.`,
+            ),
+          }),
+          h('span', {}, '18+ themes'),
+        ),
       ),
       h(
         'td',
@@ -270,7 +286,7 @@ function renderUsers() {
     return editing === u.id ? [row, campaignEditorRow(u)] : [row];
   });
   $('#users-table').replaceChildren(
-    h('thead', {}, h('tr', {}, ...['Name', 'Status', 'Campaigns', 'Logged in', ''].map((t) => h('th', {}, t)))),
+    h('thead', {}, h('tr', {}, ...['Name', 'Status', 'Mature mode', 'Campaigns', 'Logged in', ''].map((t) => h('th', {}, t)))),
     h('tbody', {}, rows),
   );
 }

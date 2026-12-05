@@ -41,6 +41,8 @@ function addMissingColumns(db) {
   };
   // 2026-10-21: which way Ask answered ('quick' or 'full', qa/route.js).
   add('qa_log', 'path', 'TEXT');
+  // Per-account opt-in for the optional mature-fantasy presentation.
+  add('users', 'adult_mode_enabled', 'INTEGER NOT NULL DEFAULT 0');
 }
 
 /**

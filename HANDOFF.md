@@ -192,6 +192,10 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-05: Example data: the admin can log in again
+- On `DATA_SET=example` the login page showed only the passwordless account picker, which (on purpose) leaves admin accounts out, and hid the password form, so `test-admin` had no way in. A "Log in with a password (admin)" link under Log in now switches to the name and password form and back (page/pick-login.js). Password is in `data-example/example-accounts.txt`.
+- Tests: app.test.js regression (the admin switches to the password form and reaches the admin screen; the real data shows no switch).
+
 ### 2026-12-05: Real sound bites for every nat 20 / nat 1 moment
 - Kenny: the text-to-speech voices "sound very cheap and low effort", wanted "actual sound bites". Removed `dice/voices/`. Every moment (28) now plays `dice/clips/<id>.mp3`, layered from CC0 Freesound recordings (sources and remix steps: docs/notes/dice-sound-bites.md; scripts in project files research/dice-sounds/). The synthesised sounds now only stand in when a bite can't load. freesound.org and cdn.freesound.org were added to the cloud environment's allowed hosts.
 - Tests: dice-moments.test.js (every moment has a bite and there are no stray files; a bite is fetched once; a missing one reports false so the synth plays). Voice clips were checked with a speech recogniser and levels balanced from waveforms; nobody has listened yet.

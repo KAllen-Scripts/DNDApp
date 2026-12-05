@@ -54,11 +54,28 @@ test('login: on the example data, pick who to log in as from a list, with no pas
   });
 });
 
+// The picker leaves admins out and hid the password form, so the admin couldn't log in at all on the example data.
+test('regression: on the example data, the admin can switch to the password form and log in', async () => {
+  await withPage({ setup: { config: { dataSet: 'example' } } }, async (page) => {
+    assert.ok(page.visible('#login-form .login-mode'));
+    page.click('#login-form .login-mode');
+    assert.ok(page.visible('#login-form [name=name]'));
+    assert.ok(page.visible('#login-form [name=password]'));
+    assert.ok(!page.visible('#login-form [name=pick]'));
+    page.type('#login-form [name=name]', 'Kenny');
+    page.type('#login-form [name=password]', PASSWORD);
+    page.submit('#login-form');
+    await page.settle();
+    assert.ok(page.visible('#admin-view'));
+  });
+});
+
 test('regression: on the real data, the login page shows the name and password form and no account list', async () => {
   await withPage({ setup: { config: { dataSet: 'real' } } }, async (page) => { // whatever the host's .env says
     assert.ok(page.visible('#login-form [name=name]'));
     assert.ok(page.visible('#login-form [name=password]'));
     assert.ok(!page.visible('#login-form [name=pick]'));
+    assert.ok(!page.visible('#login-form .login-mode'));
     assert.equal(page.$('#login-form [name=pick]').options.length, 0);
   });
 });

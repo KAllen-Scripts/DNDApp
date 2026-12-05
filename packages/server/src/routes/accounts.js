@@ -49,7 +49,7 @@ export function registerAccounts(app, r) {
   });
 
   app.get('/me', async (request) => ({
-    user: request.user,
+    user: { ...request.user, adult_mode_enabled: !!db.prepare('SELECT adult_mode_enabled FROM users WHERE id = ?').get(request.user.id)?.adult_mode_enabled },
     dice: { roller: config.dice?.roller ?? 'deluxe' },
     campaigns: db
       .prepare(
@@ -146,13 +146,22 @@ export function registerAccounts(app, r) {
       .all();
     return db
       .prepare(
-        `SELECT u.id, u.name, u.is_admin, u.revoked_at, u.created_at, u.password_hash IS NOT NULL AS has_password, u.must_change_password,
+        `SELECT u.id, u.name, u.is_admin, u.revoked_at, u.created_at, u.password_hash IS NOT NULL AS has_password, u.must_change_password, u.adult_mode_enabled,
            (SELECT COUNT(*) FROM logins l WHERE l.user_id = u.id) AS logins,
            (SELECT MAX(last_used_at) FROM logins l WHERE l.user_id = u.id) AS last_seen
          FROM users u ORDER BY u.is_admin DESC, u.name COLLATE NOCASE`,
       )
       .all()
       .map((u) => ({ ...u, has_password: !!u.has_password, campaigns: memberships.filter((m) => m.user_id === u.id) }));
+  });
+
+  /** Per-account mature-mode opt-in. Only the server admin can change it. */
+  app.put('/admin/users/:uid/adult-mode', async (request) => {
+    requireAdmin(request);
+    const uid = userId(request);
+    const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(request.body ?? {});
+    db.prepare('UPDATE users SET adult_mode_enabled = ? WHERE id = ?').run(enabled ? 1 : 0, uid);
+    return { enabled };
   });
 
   const CAMPAIGN_ACCESS = z

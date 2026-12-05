@@ -22,6 +22,7 @@ export const GUIDE = [
     spec: ['page.md'],
     items: [
       { name: 'Logging in', what: 'The admin makes your account and tells you your name and password. A login lasts 30 days from when you last used it.', example: 'Log in as "Mags", then choose a new password if asked.' },
+      { name: 'Example data login', what: 'On the example data you pick who to log in as from a list, no password. Admins use "Log in with a password (admin)".', example: 'Pick test-mags (Wren), or log in as test-admin with its password.' },
       { name: 'Campaigns', what: 'Each campaign is separate: its own records, notes, maps and chats. In more than one? Pick after logging in.', example: '⚙ → Switch campaign to go from "Saltreach" to your other game.' },
       { name: 'The top bar', what: 'Your tabs, then Pop out, Chat, Dice (the DM: Rest and Call roll too) and the ⚙ menu (settings, Look, password, log out, this guide).', example: '⚙ → About the app opens this page.' },
       { name: 'Next session', what: 'The DM sets when and where the group plays next; it shows in everyone\'s top bar. Say Coming, Maybe or Can\'t make it, and see who else is.', example: '📅 Next: Fri 5 Dec, 19:00 → Coming.' },
