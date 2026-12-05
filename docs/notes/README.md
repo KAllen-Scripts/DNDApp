@@ -20,3 +20,4 @@ Written alongside the code in the first Claude project ("Interactive map for DND
 | [books-worked-through.md](books-worked-through.md) | Which books in `DND books` have been read for the sheet's class, subclass and race rows | Kept current as books arrive (2026-10-15: 14 books) |
 | [5e-book-checklist.md](5e-book-checklist.md) | Every official 5e book, to tick off as PDFs go into `DND books` | Kenny to tick |
 | [weekly-recap-2026-10-12.md](weekly-recap-2026-10-12.md) | The weekly map recap (a Monday routine in the old project) | Snapshot of 5 to 12 October |
+| [dice-sound-bites.md](dice-sound-bites.md) | Where every nat 20 / nat 1 sound bite comes from (CC0 Freesound recordings) and how to remix them | Current (2026-12-05) |

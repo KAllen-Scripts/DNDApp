@@ -192,6 +192,10 @@ Don't pursue these unless the owner raises them again.
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
 
+### 2026-12-05: Real sound bites for every nat 20 / nat 1 moment
+- Kenny: the text-to-speech voices "sound very cheap and low effort", wanted "actual sound bites". Removed `dice/voices/`. Every moment (28) now plays `dice/clips/<id>.mp3`, layered from CC0 Freesound recordings (sources and remix steps: docs/notes/dice-sound-bites.md; scripts in project files research/dice-sounds/). The synthesised sounds now only stand in when a bite can't load. freesound.org and cdn.freesound.org were added to the cloud environment's allowed hosts.
+- Tests: dice-moments.test.js (every moment has a bite and there are no stray files; a bite is fetched once; a missing one reports false so the synth plays). Voice clips were checked with a speech recogniser and levels balanced from waveforms; nobody has listened yet.
+
 ### 2026-12-02: Voice lines for every nat 20 / nat 1 moment
 - Kenny: the moment sounds were "very clipart"; give them personality ("an actual e-girl UwU"). Every moment (28) now also says a line in character: `dice/voices/<id>.mp3`, made with Kokoro TTS (Apache-2.0) + ffmpeg; generator in project files research/dice-voices/. Played with the synth effect (`sayVoice` in dice/sounds.js). Spec: docs/spec/dice.md.
 - Tests: dice-moments.test.js (every moment has its line and no stray files; a line is fetched once and a missing one skipped). Lines checked with an offline speech recogniser; nobody has listened yet.

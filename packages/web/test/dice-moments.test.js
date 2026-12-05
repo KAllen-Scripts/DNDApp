@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOMENTS, RANDOM, pickMoment, validChoice } from '../public/dice/moments.js';
 import fs from 'node:fs';
-import { SOUNDS, play, sayVoice } from '../public/dice/sounds.js';
+import { SOUNDS, play, playClip } from '../public/dice/sounds.js';
 
 test('dice-moments: natural 20s and 1s each have epic and silly moments, all with a banner and a sound that exists', () => {
   for (const kind of ['crit', 'fumble']) {
@@ -108,14 +108,14 @@ test('dice-moments: every sound plays without an error a browser would raise', (
   }
 });
 
-test('dice-moments: every moment has its voice line, and every voice line belongs to a moment', () => {
-  const dir = new URL('../public/dice/voices/', import.meta.url);
+test('dice-moments: every moment has its sound bite, and every bite belongs to a moment', () => {
+  const dir = new URL('../public/dice/clips/', import.meta.url);
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)).sort();
   assert.deepEqual(files, MOMENTS.map((m) => m.id).sort());
-  for (const f of files) assert.ok(fs.statSync(new URL(`${f}.mp3`, dir)).size < 60_000, `${f}.mp3 stays small`);
+  for (const f of files) assert.ok(fs.statSync(new URL(`${f}.mp3`, dir)).size < 80_000, `${f}.mp3 stays small`);
 });
 
-test('dice-moments: a voice line is fetched once, decoded and played; a missing one is quietly skipped', async () => {
+test('dice-moments: a sound bite is fetched once, decoded and played; a missing one says so, for the synthesised stand-in', async () => {
   const { FakeAudioContext, made } = fakeAudio();
   const before = [globalThis.AudioContext, globalThis.fetch];
   const fetched = [];
@@ -125,10 +125,10 @@ test('dice-moments: a voice line is fetched once, decoded and played; a missing 
     return url.endsWith('/uwu.mp3') ? { ok: true, arrayBuffer: async () => new ArrayBuffer(8) } : { ok: false };
   };
   try {
-    await sayVoice('uwu');
-    await sayVoice('uwu');
-    await sayVoice('nope');
-    assert.deepEqual(fetched, ['/dice/voices/uwu.mp3', '/dice/voices/nope.mp3']);
+    assert.equal(await playClip('uwu'), true);
+    assert.equal(await playClip('uwu'), true);
+    assert.equal(await playClip('nope'), false);
+    assert.deepEqual(fetched, ['/dice/clips/uwu.mp3', '/dice/clips/nope.mp3']);
     assert.equal(made.decoded, 1);
     assert.equal(made.started, 2);
   } finally {

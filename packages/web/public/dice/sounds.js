@@ -299,20 +299,20 @@ export function play(name, delay = 0) {
   } catch { /* no audio: fine */ }
 }
 
-// ---------- voice lines ----------
-// Each moment's character: a spoken line in dice/voices/<moment id>.mp3, made
-// with the Kokoro text-to-speech model (Apache-2.0) and given its character
-// (pitch, echo, crunch) with ffmpeg; the script that makes them and every
-// line's words are in docs/spec/dice.md. A line's own silence at the start
-// times it against the moment's sound effect.
-const voices = new Map(); // id -> Promise of an AudioBuffer (or null where it couldn't load)
+// ---------- sound bites ----------
+// Each moment's sound: a bite in dice/clips/<moment id>.mp3, layered from real
+// recordings on Freesound that are all CC0 (public domain): an air horn, a
+// sad trombone, a girl's "uwu", a Japanese "Baka!"... The sources, and the
+// script that mixes them, are listed in docs/notes/dice-sound-bites.md. The
+// synthesised sounds above stand in only where a bite can't load.
+const clips = new Map(); // id -> Promise of an AudioBuffer (or null where it couldn't load)
 
-/** Fetch and decode a moment's voice line (once). */
-export function loadVoice(id) {
-  if (!voices.has(id)) {
-    voices.set(id, (async () => {
+/** Fetch and decode a moment's sound bite (once). */
+export function loadClip(id) {
+  if (!clips.has(id)) {
+    clips.set(id, (async () => {
       try {
-        const res = await fetch(`/dice/voices/${id}.mp3`);
+        const res = await fetch(`/dice/clips/${id}.mp3`);
         if (!res.ok) return null;
         return await context().decodeAudioData(await res.arrayBuffer());
       } catch {
@@ -320,20 +320,21 @@ export function loadVoice(id) {
       }
     })());
   }
-  return voices.get(id);
+  return clips.get(id);
 }
 
-/** Say a moment's line, with the sound effect started at the same moment. Fine without one. */
-export async function sayVoice(id) {
+/** Play a moment's sound bite. Resolves to whether it played (false: no bite or no audio). */
+export async function playClip(id) {
   try {
-    const buffer = await loadVoice(id);
-    if (!buffer) return;
+    const buffer = await loadClip(id);
+    if (!buffer) return false;
     const a = context();
     const src = a.createBufferSource();
-    const gain = a.createGain();
     src.buffer = buffer;
-    gain.gain.value = 1.1;
-    src.connect(gain).connect(master);
+    src.connect(master);
     src.start(a.currentTime + 0.02);
-  } catch { /* no audio: fine */ }
+    return true;
+  } catch {
+    return false;
+  }
 }
