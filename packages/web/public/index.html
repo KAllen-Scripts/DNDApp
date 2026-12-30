@@ -46,6 +46,7 @@
   <link rel="stylesheet" href="campaign/compendium.css">
   <link rel="stylesheet" href="campaign/table-chat.css">
   <link rel="stylesheet" href="map/world.css">
+  <link rel="stylesheet" href="map/3d/3d.css">
   <link rel="stylesheet" href="creatures/stat-block.css">
   <link rel="stylesheet" href="map/combat.css">
   <link rel="stylesheet" href="sheet/inventory.css">
@@ -470,6 +471,7 @@
           <option value="archivist">Archivist beside</option>
         </select>
         <!-- In full screen only the main tools show; More shows the rest. -->
+        <button id="map-3d-open" data-tool="3d" class="phone-main ghost map-main map-needs-map" aria-pressed="false" title="Look around the map in 3D: players through their token's eyes, the DM flying" hidden>3D</button>
         <button id="map-full" data-tool="fullscreen" class="ghost map-main" aria-pressed="false">Full screen</button>
         <button id="map-more" class="ghost" aria-expanded="false" aria-controls="map-main-bar" title="Show the rest of the map tools">More</button>
         <button id="map-sheet-window" data-tool="sheet-window" class="ghost" title="Open your character sheet in its own window (to put beside this one, or on another screen)">Sheet window</button>
@@ -548,6 +550,28 @@
       <div id="map-view-as-bar" class="map-bar map-view-as-bar" role="status" hidden>
         <span class="map-view-as-who"></span>
         <button id="map-view-as-stop" class="primary" type="button">Back to your view</button>
+      </div>
+      <!-- The map in 3D (map/3d/view.js): it takes the 2D map's place, which goes to the corner under #map-3d-mini. -->
+      <div id="map-3d" class="map-3d" hidden>
+        <canvas id="map-3d-canvas" tabindex="0" aria-label="The map in 3D: drag, or use the arrow keys, to look around"></canvas>
+        <p id="map-3d-note" class="map-3d-note" role="status" hidden></p>
+        <button type="button" id="map-3d-leave" class="map-3d-leave" title="Close the 3D view (Escape)">Back to 2D</button>
+        <div id="map-3d-pad" class="map-3d-pad" role="group" aria-label="Fly" hidden>
+          <button type="button" data-fly="up" title="Higher (R)" aria-label="Higher">⤒</button>
+          <button type="button" data-fly="forward" title="Forward (W)" aria-label="Forward">▲</button>
+          <button type="button" data-fly="down" title="Lower (F)" aria-label="Lower">⤓</button>
+          <span></span>
+          <button type="button" data-fly="left" title="Left (A)" aria-label="Left">◀</button>
+          <button type="button" data-fly="back" title="Back (S)" aria-label="Back">▼</button>
+          <button type="button" data-fly="right" title="Right (D)" aria-label="Right">▶</button>
+        </div>
+      </div>
+      <div id="map-3d-mini" class="map-3d-mini" hidden>
+        <button type="button" id="map-3d-swap" class="map-3d-swap"></button>
+        <div class="map-3d-zoom">
+          <button type="button" id="map-3d-closer" title="Closer" aria-label="Zoom the small map in">+</button>
+          <button type="button" id="map-3d-wider" title="Wider" aria-label="Zoom the small map out">−</button>
+        </div>
       </div>
       <div id="map-view" class="map-view">
         <div id="map-stage" class="map-stage" hidden>

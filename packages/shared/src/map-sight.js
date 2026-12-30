@@ -387,13 +387,14 @@ export function fogMask(map, { polygons = [], explored = [] } = {}) {
  * rectangles, then the squares they can't see over raised areas
  * (heightShadows). Empty when the fog is off or the map shows unseen parts as
  * they are. The page passes a copy with its token where it's being dragged,
- * so the fog follows the drag.
+ * so the fog follows the drag. `heights: false` leaves out what raised areas hide: the 3D map has the
+ * real edges in the way.
  */
-export function playerFogMask(view, userId) {
+export function playerFogMask(view, userId, { heights = true } = {}) {
   if (!view.fog?.enabled || view.fog.map === 'shown') return [];
   const polygons = sightOf(view, userId);
   const explored = view.fog.explored ?? [];
-  return [...fogMask(view, { polygons, explored }), ...heightShadows(view, userId, polygons, explored)];
+  return [...fogMask(view, { polygons, explored }), ...(heights ? heightShadows(view, userId, polygons, explored) : [])];
 }
 
 /** The nearest wall within `maxDist` of a point (for clicking on one), or null. */

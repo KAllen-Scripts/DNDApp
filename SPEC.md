@@ -157,7 +157,7 @@ DNDApp/
                           pictures.js (token and full pictures of characters; the AI's description), import.js (uploaded sheets), spells.js (lookup), forms.js (Wild Shape form lookup), review.js (Review sheet),
                           books.js + pdf.js (reading the books folder: spell headings, page search, contents), srd-spells.json (SRD 5.1 spells),
                           srd-beasts.json (SRD 5.1 beasts and the four elementals, for Wild Shape)
-        maps/             store.js (maps and pins, archived; who sees what), assets.js and stamps.js (the DM's own pictures and stamps for the map creator), read.js (the AI's reading, measuring the grid, drafting and tidying walls),
+        maps/             store.js (maps and pins, archived; who sees what), scene.js (what the 3D view is built from), assets.js and stamps.js (the DM's own pictures and stamps for the map creator), read.js (the AI's reading, measuring the grid, drafting and tidying walls),
                           design.js (drawing a map made in the creator into its picture) with design-draw.js (the drawing, in a worker thread), design-draft.js (the AI's draft of a map from a description or sketch),
                           fonts.js (the label fonts),
                           uvtt.js (walls from Universal VTT files, and maps as one), undo.js (the DM's map Undo), sight.js (players' line of sight and explored areas),
@@ -201,7 +201,7 @@ DNDApp/
                               who sees a map or a place), world.js, travel.js, wiki-layers.js, wiki-link.js;
                               creator/ (the DM's map creator: creator.js, panel.js (its tools and tabs), start.js (starting a map, floors of a
                               building), art-loader.js);
-                              3d/ (the 3D map: module.js loads map3d.wasm; check.html and check.js are the /3d-check page)
+                              3d/ (the 3D map: open.js the 3D button; view.js entering, leaving and the loop; scene.js, surface.js, sky.js, things.js the drawing; fog.js; tokens.js and figures.js the creatures; look.js the controls; minimap.js; module.js loads map3d.wasm; check.html and check.js are the /3d-check page)
                   wiki/       wiki.js (the Wiki tab), space.js (the wiki's own space and its addresses), data.js (what its parts share), page.js
                               (a page, drawn and edited), and the parts of a page (drawer, find, names, canon, compass, sources, handout, on-map,
                               embeds, character-sheet, lore, write, templates, asof, diff, panels: Items and Merchants moved into the space);

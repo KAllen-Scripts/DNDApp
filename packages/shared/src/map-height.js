@@ -456,7 +456,7 @@ export const isDifficult = (map, x, y) => (map.terrain ?? []).some((a) => pointI
   || (map.templates ?? []).some((t) => t.difficult && inTemplate(map, t, x, y));
 
 /** Feet in one of each unit (a climb is in feet; a move is in the map's unit). */
-const FEET_PER = { ft: 1, m: 3.28084, mi: 5280, km: 3280.84 };
+export const FEET_PER = { ft: 1, m: 3.28084, mi: 5280, km: 3280.84 };
 
 /** Feet as the map's unit (0 without a scale): what flying up or down costs in a fight. */
 export const feetToUnit = (map, feet) => (map.scale ? round(feet / (FEET_PER[map.scale.unit] ?? 1), 2) : 0);

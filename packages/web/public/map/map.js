@@ -38,6 +38,7 @@ import { placeMeasure, renderMeasureTools, renderRuler, rulerPoint } from './rul
 import { initViewAs, refreshViewAs, renderViewAs, viewer } from './view-as.js';
 import { renderWeather } from './weather.js';
 import { lootControls } from './loot.js';
+import { initOpen3d, renderOpen3d } from './3d/open.js';
 
 export const KIND_LABELS = { battle: 'Battle map', dungeon: 'Dungeon', building: 'Building', town: 'Town', region: 'Region', world: 'World', other: 'Map' };
 const MAX_ZOOM = 8;
@@ -261,6 +262,7 @@ export function render() {
   const empty = $('#map-empty');
   loadBadges();
   renderVariantPicker();
+  renderOpen3d();
   $('#map-stage').hidden = !map;
   for (const b of document.querySelectorAll('.map-needs-map')) b.disabled = !map;
   if (map) seeAttacks(map);
@@ -400,7 +402,7 @@ const initials = (name) =>
  * gave an NPC or enemy), or null until it's loaded (the tokens are drawn
  * again then). Each picture is fetched once.
  */
-function tokenPicture(t) {
+export function tokenPicture(t) {
   if (!t.picture || (t.kind === 'pc' && t.user_id == null)) return null;
   const key = t.kind === 'pc' ? `${t.user_id}:${t.picture}` : `art:${t.picture}`;
   if (state.tokenPictures.has(key)) return state.tokenPictures.get(key);
@@ -798,6 +800,12 @@ export function centerOn(at) {
   state.view.x = box.width / 2 - k * (at.x * Math.cos(r) - at.y * Math.sin(r));
   state.view.y = box.height / 2 - k * (at.x * Math.sin(r) + at.y * Math.cos(r));
   applyView();
+}
+
+/** Zoom and turn the view, with this point of the map in the middle (the 3D view's small map). */
+export function setView({ k, r }, at) {
+  Object.assign(state.view, { k, r });
+  centerOn(at);
 }
 
 export function select(id) {
@@ -1358,6 +1366,7 @@ export function initMapActions() {
   $('#map-fit').addEventListener('click', fit);
   $('#map-north').addEventListener('click', northUp);
   initMapFull();
+  initOpen3d();
   initLighting();
   initMarkers(() => {
     if (!state.current) return;

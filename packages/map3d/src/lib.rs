@@ -6,12 +6,14 @@
 //! After changing anything here, run `npm run build:map3d` and commit the new map3d.wasm.
 
 mod fog;
+mod light;
+mod shapes;
 
 /// Goes up whenever an export or its input changes. module.js refuses any other number, so an old
 /// cached script never talks to a new module (Cloudflare can keep .js files for hours).
 #[no_mangle]
 pub extern "C" fn abi_version() -> u32 {
-    1
+    2
 }
 
 /// Room for `count` f32s, for the page to write an input into. Give it back with free_input().

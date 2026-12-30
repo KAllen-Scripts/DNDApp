@@ -31,7 +31,7 @@ test('AI usage: the DM opens it from the account menu and sees the plan\'s limit
     assert.equal(dialog.open, true);
     const bars = [...dialog.querySelectorAll('.usage-window')];
     assert.equal(bars.length, 2);
-    assert.match(page.text(bars[0]), /This 5-hour window.*42% used, resets at/);
+    assert.match(page.text(bars[0]), /This 5-hour window.*42% used, resets (at|[A-Z][a-z]{2}) \d/); // the day instead, when it's past midnight
     assert.ok(bars[1].classList.contains('high'), 'nearly used up shows red');
     assert.match(page.text(dialog), /Plan: Max/);
     assert.match(page.text(dialog.querySelector('.usage-table')), /The archivist \(sessions\)\s*1\s*1,200/);

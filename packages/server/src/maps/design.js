@@ -44,11 +44,12 @@ function drawPicture(msg) {
 
 /**
  * @param {object} design  a normalised design
- * @param {{ assetFile: (id: string) => string | null, cell?: number }} opts  where an uploaded asset's picture is (removed ones too), or null;
- *   the pixels a square (a map changed in the creator keeps its own, so its tokens and walls stay put)
+ * @param {{ assetFile: (id: string) => string | null, cell?: number, look?: boolean }} opts  where an uploaded asset's picture is (removed ones too), or null;
+ *   the pixels a square (a map changed in the creator keeps its own, so its tokens and walls stay put);
+ *   `look: false` leaves out the mood, shadows and glow (the 3D map lights the floor itself)
  * @returns {Promise<{ buf: Buffer, ext: 'webp', type: 'image/webp', width: number, height: number, cell: number }>}
  */
-export async function renderDesign(design, { assetFile, cell = designCell(design) }) {
+export async function renderDesign(design, { assetFile, cell = designCell(design), look = true }) {
   const uploads = [];
   for (const ref of uploadedRefs(design)) {
     const file = assetFile(ref.slice(2));
@@ -56,6 +57,6 @@ export async function renderDesign(design, { assetFile, cell = designCell(design
   }
   const width = design.cols * cell;
   const height = design.rows * cell;
-  const buf = await drawPicture({ design, cell, webDir: config.webDir, uploads });
+  const buf = await drawPicture({ design, cell, look, webDir: config.webDir, uploads });
   return { buf, ext: 'webp', type: 'image/webp', width, height, cell };
 }

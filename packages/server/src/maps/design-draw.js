@@ -2,7 +2,7 @@
  * The drawing half of maps/design.js, run in a worker thread: drawing a big
  * picture takes the canvas seconds (about 4 s for a tavern at 140 px a
  * square), and the server must keep answering everyone else meanwhile.
- * Gets { design, cell, webDir, uploads: [[ref, file]] }, answers with the
+ * Gets { design, cell, look, webDir, uploads: [[ref, file]] }, answers with the
  * picture as WebP or { error }. Sharp's work is done here too: even starting
  * an encode of a big picture held the server's thread for most of a second
  * on a slow machine (the owner's phone, 2026-11-09).
@@ -37,7 +37,7 @@ function loadArt(webDir, file) {
   return artCache.get(file);
 }
 
-parentPort.on('message', async ({ id, design, cell, webDir, uploads }) => {
+parentPort.on('message', async ({ id, design, cell, look, webDir, uploads }) => {
   try {
     const images = new Map();
     for (const [ref, file] of uploads) {
@@ -53,7 +53,7 @@ parentPort.on('message', async ({ id, design, cell, webDir, uploads }) => {
       if (img) images.set(artRef(file), img);
     }
     const canvas = createCanvas(design.cols * cell, design.rows * cell);
-    drawDesign(canvas.getContext('2d'), design, { cell, images, makeCanvas: (w, h) => createCanvas(w, h) });
+    drawDesign(canvas.getContext('2d'), design, { cell, images, look, makeCanvas: (w, h) => createCanvas(w, h) });
     // Sharp makes the WebP (the canvas's own took seconds over photo textures).
     const buf = await sharp(canvas.data(), { raw: { width: canvas.width, height: canvas.height, channels: 4 } }).webp({ quality: 85, effort: 2 }).toBuffer();
     const out = new Uint8Array(buf);

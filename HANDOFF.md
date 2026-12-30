@@ -20,7 +20,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 ## Current state (2026-12-30)
 
-**Being built: the 3D first-person map** ([docs/spec/map-3d.md](docs/spec/map-3d.md): the design and its stages). Stage 0 is in: the server allows and serves WebAssembly, the `map3d` module paints fog, and `/3d-check` says whether a device can show it.
+**Being built: the 3D first-person map** ([docs/spec/map-3d.md](docs/spec/map-3d.md): the design and its stages). Stages 0 and 1 are in: a **3D** button on the map opens a first-person view with the player's own fog and the 2D map as the minimap; the DM flies. Only seen in desktop Chrome so far. Creatures are picture cards behind a small framework that 3D character models will plug into.
 
 **What's built:** SPEC §6.1 is the list and docs/spec/ has each design. In short: transcript upload (or recording from Discord) → attendance → the archivist (an AI that owns the knowledge base) → per-player Q&A with privacy; notes; character sheets (several characters, Inventory, class/subclass/race features, Wild Shape, companions, item actions, level up, Review sheet); server-rolled 3D dice; maps (fog, walls, line of sight, heights, lights, combat, attacks and spells from the map, the world and travel, the map creator with realistic CC0 art); the DM's Bestiary, items and merchants; handouts, rests, campaign settings; the DM's wiki as its own space (stages 0 to 11), with a filtered Wiki tab for players; the phone layout; example data (`DATA_SET=example`).
 
@@ -28,7 +28,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 **Most recent work** (2026-10-28 to 2026-11-16, see the change log): the character sheet redesigned (one layout with a header and tabs, Play/Edit, conditions, a Spend list; a step-by-step builder where everything can be undone); a code review and tidy-up (dead code out, big files split, one list of shared modules); docs compacted and split; pick who to log in as on the example data; code in feature folders; Discord recording; the DM's own effects and NPC spells; spells that aren't attacks; casting from the sheet spends slots; the Bestiary; Items and Merchants moved into the wiki; level up; a shorter sheet; Ask's faster model (`MODEL_QA_FAST`).
 
-**Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **43**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **1,127 tests** (server 444, shared 288, web 395; all pass 2026-12-01, after the sheet gaps). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
+**Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **43**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **1,207 tests** (server 470, shared 308, web 429; all pass 2026-12-30, after 3D Stage 1). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
 
 **Live:** https://thepartyledger.fyi when the server runs on the owner's PC (Cloudflare Tunnel `thepartyledger` → `127.0.0.1:4400`, `cloudflared` as a Windows service, https forced). Merged PRs aren't live until his checkout is pulled and restarted (`npm run restart`); the permission check in a Remote Control session blocks that unless he says so in words. On 2026-10-28 `.env` had `DATA_SET=example` (the live server ran on the example data); take it out to go back to the real data. `API_key` in the repo root holds the Cloudflare token (git-ignored; never print or commit it). The in-app guide is ⚙ → About the app (`page/about-guide.js`; every feature PR updates it).
 
@@ -40,7 +40,8 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 ## Next steps
 
-0. **3D map** (docs/spec/map-3d.md): Stage 1, looking around in 3D. Start from [docs/notes/3d-map/README.md](docs/notes/3d-map/README.md) (the pick-up guide, the full research and the prototypes). Kenny to open `/3d-check` on his Galaxy A20e and pass on the results (docs/vscode-checks.md); they set the quality defaults.
+0. **3D map** (docs/spec/map-3d.md): Stage 2, walking in 3D. Start from [docs/notes/3d-map/README.md](docs/notes/3d-map/README.md) (the pick-up guide, the full research and the prototypes). Kenny to open `/3d-check` and the 3D view on his Galaxy A20e (docs/vscode-checks.md); the results set the quality defaults.
+0. **3D character models, with an optional local AI to make them** (Kenny, 2026-12-30: "We will plot out the details later, but ensure there is a framework for that"): plan it with him; what's ready and what to decide is in docs/spec/map-3d.md, "Figures".
 
 0. **Campaign modules** (2026-11-30, stages 1 to 8 built; docs/spec/modules.md): Kenny to try them after a restart (docs/vscode-checks.md: the catalogue in play, the module builder with the real AI, badges, a page-changing module, ask_ai). Not heard yet: followers trailing a dragged leader, a companion's checks; the admin's Module requests will say what DMs want next.
 1. **Maps (DM tools) from the gaps list** (2026-12-01, all six built, PRs #193 to #220 and loot piles): View as a player, Undo, the encounter builder, one-way walls / hidden from some / sheer edges, weather and water, loot piles. Kenny to try them after a restart; weather's look on his phone is in docs/vscode-checks.md. No redo for Undo yet.
@@ -195,6 +196,12 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-12-30: 3D map, Stage 1: looking around
+- **3D** on the map bar (not on world or region maps): a player looks out of their token with their own fog; the DM flies. The 2D map is the minimap (tap to swap, hold to ping). Design and choices: docs/spec/map-3d.md.
+- Server: `GET …/maps/:mid/scene` (what a player gets for a secret door is byte for byte a plain wall) and `…/floor` (the creator map's ground without what stands on it): maps/scene.js, routes/map-scene.js. `map3d` builds the shapes and paints light (ABI 2). Page: `map/3d/`.
+- Kenny wants 3D character models later, with an optional local AI: `map/3d/figures.js` is the place they plug into ("Figures" in the spec).
+- Tests: server map-scene, web map-3d-shapes and map-3d-view. Looked at in Chrome (dungeon, cave, village, castle; player, DM, phone size). No real phone yet.
 
 ### 2026-12-30: 3D map, Stage 0: groundwork
 - Kenny: a 3D first-person map with line of sight and the 2D map as a minimap, built with a WebAssembly module and made from the 2D map. Design, decisions and stages: docs/spec/map-3d.md; the research, prototypes and a pick-up guide: docs/notes/3d-map/ (Kenny: everything in main, "so another local agent can pick this up").

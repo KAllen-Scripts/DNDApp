@@ -9,11 +9,11 @@ thread_local! {
 
 /// Columns x0..x1 and rows y0..y1 of the texture.
 #[derive(Clone, Copy)]
-struct Area {
-    x0: usize,
-    x1: usize,
-    y0: usize,
-    y1: usize,
+pub(crate) struct Area {
+    pub x0: usize,
+    pub x1: usize,
+    pub y0: usize,
+    pub y1: usize,
 }
 
 /// Paint shapes, in order, into a `width` x `height` texture that starts at 0 (never seen), so
@@ -80,7 +80,7 @@ fn paint(data: &[f32], width: usize, height: usize, sx: f32, sy: f32) -> Vec<u8>
 }
 
 /// The texels some rings cover, kept inside the texture.
-fn area_of(rings: &[Vec<[f32; 2]>], width: usize, height: usize) -> Area {
+pub(crate) fn area_of(rings: &[Vec<[f32; 2]>], width: usize, height: usize) -> Area {
     let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
     for p in rings.iter().flatten() {
         x0 = x0.min(p[0]);
@@ -94,7 +94,7 @@ fn area_of(rings: &[Vec<[f32; 2]>], width: usize, height: usize) -> Area {
 }
 
 /// Mark the texels of `area` whose middle is inside the rings (even-odd), and clear the others.
-fn fill_rings(mask: &mut [u8], width: usize, area: Area, rings: &[Vec<[f32; 2]>]) {
+pub(crate) fn fill_rings(mask: &mut [u8], width: usize, area: Area, rings: &[Vec<[f32; 2]>]) {
     let mut crossings: Vec<f32> = Vec::new();
     for row in area.y0..area.y1 {
         mask[row * width + area.x0..row * width + area.x1].fill(0);

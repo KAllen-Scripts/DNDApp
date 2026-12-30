@@ -32,6 +32,7 @@ import { registerItems } from './routes/items.js';
 import { registerMerchants } from './routes/merchants.js';
 import { registerStash } from './routes/stash.js';
 import { registerMapCreator } from './routes/map-creator.js';
+import { registerMapScene } from './routes/map-scene.js';
 import { LABEL_FONT_FILES } from './maps/fonts.js';
 import { registerRests } from './routes/rests.js';
 import { registerGifts } from './routes/gifts.js';
@@ -432,6 +433,7 @@ export function buildApp({ db, store, auth, jobs, pipeline, qa, kb, search, shee
   registerMerchants(app, r);
   if (stashes) registerStash(app, r);
   registerMapCreator(app, r);
+  registerMapScene(app, r);
   registerRests(app, r);
   registerGifts(app, r);
   registerModules(app, r);

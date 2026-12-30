@@ -193,6 +193,13 @@
 /* Nor for a page in a window of its own. */
 :root[data-phone] :is(#tab-popout, #sheet-popout) { display: none; }
 
+/* The 3D view: the small map at the top right, under ☰; the buttons clear of the tools. */
+:root[data-phone] .map-3d { min-height: 0; border: none; border-radius: 0; }
+:root[data-phone] .map-panel.in-3d .map-area { --mini: min(40vw, 40vh); --mini-gap: 0.4rem; }
+:root[data-phone] .map-panel.in-3d:not(.map-big) .map-view, :root[data-phone] .map-panel.in-3d.map-big .map-3d, :root[data-phone] .map-3d-mini { top: calc(3.2rem + env(safe-area-inset-top)); bottom: auto; border-width: 2px; border-style: solid; border-radius: 12px; }
+:root[data-phone] .map-3d-leave { top: calc(0.45rem + env(safe-area-inset-top)); }
+:root[data-phone] .map-3d-pad { bottom: calc(var(--phone-bars-h, 3rem) + 1rem + env(safe-area-inset-bottom)); }
+
 /* ⋯ open: every tool, as chips in a sheet from the bottom. */
 :root[data-phone] .map-bars:has(.menu-open) { z-index: 31; }
 :root[data-phone] #map-main-bar.menu-open {

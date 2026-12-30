@@ -1,0 +1,38 @@
+/* The 3D map (map/3d/view.js): it takes the 2D map's place, and the 2D map goes to a corner (minimap.js). */
+.map-3d {
+  position: relative; flex: 1; min-height: 18rem; overflow: hidden; background: #000;
+  border: 1px solid var(--border); border-radius: var(--radius);
+}
+.map-3d canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; }
+.map-3d canvas:active { cursor: grabbing; }
+.map-3d canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.map-3d-note {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 0.6rem 1rem;
+  border-radius: 8px; background: var(--surface); color: var(--text);
+}
+.map-3d-leave { position: absolute; left: 0.6rem; top: 0.6rem; background: var(--surface); color: var(--text); opacity: 0.85; }
+.map-3d-pad { position: absolute; left: 0.6rem; bottom: 0.6rem; display: grid; grid-template-columns: repeat(4, 2.6rem); gap: 0.3rem; }
+.map-3d-pad button { height: 2.6rem; padding: 0; background: var(--surface); color: var(--text); opacity: 0.75; touch-action: none; user-select: none; }
+
+/* The corner: whichever view is small, with the cover that takes its taps in the same place on top. */
+.map-panel.in-3d .map-area { --mini: 280px; --mini-gap: 0.8rem; position: relative; }
+.map-panel.in-3d:not(.map-big) .map-view, .map-panel.in-3d.map-big .map-3d, .map-3d-mini {
+  position: absolute; right: var(--mini-gap); bottom: var(--mini-gap); z-index: 7; flex: none;
+  width: var(--mini); height: var(--mini); min-height: 0; border: 2px solid var(--border); border-radius: 12px;
+}
+.map-panel.in-3d:not(.map-big) .map-view { background: #14110d; }
+.map-3d-mini { z-index: 8; border-color: transparent; }
+.map-3d-mini[hidden] { display: none; }
+.map-3d-swap { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; background: transparent; cursor: pointer; touch-action: none; }
+.map-3d-swap:hover { background: transparent; }
+/* Which way you look, on the small map: always up. */
+.map-panel:not(.map-big) .map-3d-swap::before {
+  content: ""; position: absolute; left: 50%; bottom: 50%; width: 46%; height: 34%; transform: translateX(-50%);
+  background: linear-gradient(to top, rgb(255 211 77 / 0.45), rgb(255 211 77 / 0)); clip-path: polygon(50% 100%, 0 0, 100% 0); pointer-events: none;
+}
+.map-3d-zoom { position: absolute; right: 0.3rem; top: 0.3rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.map-3d-zoom button { width: 1.9rem; height: 1.9rem; padding: 0; background: var(--surface); color: var(--text); opacity: 0.8; }
+/* Only the map itself is on the small map, not what floats over the big one. */
+.map-panel.in-3d:not(.map-big) .map-view > :not(.map-stage, .map-empty) { display: none; }
+.map-panel.in-3d.map-big :is(.map-3d-leave, .map-3d-pad, .map-3d-note) { display: none; }
+@media (max-height: 640px), (max-width: 900px) { .map-panel.in-3d .map-area { --mini: 200px; } }
