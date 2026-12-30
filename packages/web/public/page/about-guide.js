@@ -287,7 +287,10 @@ export const GUIDE = [
       { name: 'Water', what: 'Draw water in Edit map: difficult terrain that ripples in play. Light also spills softly past corners.' },
       { name: 'Roofs', what: 'Thatch, shingles, slate, clay tiles or stone. A roof lifts off when you walk in or look through the door.' },
       { name: 'Slow phone?', what: 'Look → Lights and shadows makes the lights still, or Plain turns it all off.' },
-      { name: '3D map check', what: 'A 3D view of maps is being built. Open /3d-check on any phone or PC to see whether it can show it, and copy the results.' },
+      { name: '3D', what: "Press 3D over the map to stand where your token stands. You see what your token sees. Drag to look round; Back to 2D or Esc leaves.", example: 'Look down the corridor before you open the door.' },
+      { name: 'The small map in 3D', what: 'Your normal map, turned the way you face. Tap it to swap the two, hold a spot to ping it, + and − zoom.' },
+      { name: 'DM: fly in 3D', what: 'W A S D to fly, R and F for up and down, Shift for faster, the wheel, or the arrow buttons. You see everything.' },
+      { name: '3D not opening?', what: 'Open /3d-check on that phone or PC to see whether it can show 3D, and copy the results.' },
     ],
   },
   {

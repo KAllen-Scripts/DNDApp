@@ -142,7 +142,7 @@ The DM can also **make a map from scratch**: **New map → Make a map**. Start b
 
 The DM adds **tokens** for player characters (tied to a player), NPCs and enemies, with a size from Tiny to Gargantuan and a colour. **Players can drag their own token; the DM can drag any.** Players add their own **companions and summons** (Companion on the map toolbar): theirs to move, heal and dismiss, they see what it sees, and **Roll** rolls its attacks and checks from its stat block. Tokens snap to the grid, the distance moved shows while dragging, and every move appears live on everyone's screen. Drag the map to pan; zoom with the mouse wheel or by pinching. The image and every change are archived.
 
-A **3D first-person view** of maps is being built. Open `/3d-check` on any phone or PC (no login) to see whether it can show it; **Copy the results** copies the details.
+**3D** (over the map) shows the map in first person, built from the 2D map: walls, doors, heights, roofs, lights, sky, and the other creatures as standing picture cards. A player stands where their token stands and sees what it sees, with the same fog; drag (or the arrow keys) to look round. The DM flies over everything (W A S D, R and F, Shift, the wheel, or the buttons). The normal map sits in a corner, turned the way you face: tap it to swap the two, hold a spot to ping it. **Back to 2D** or Esc leaves. Walking in 3D comes next; until then move your token on the 2D map and the 3D view goes with it. World and region maps have no 3D. If it won't open, `/3d-check` (no login) says whether that phone or PC can show it; **Copy the results** copies the details.
 
 For running a fight, the DM has:
 

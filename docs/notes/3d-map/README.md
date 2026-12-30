@@ -10,14 +10,16 @@ Everything needed to carry on building the 3D first-person map, from any machine
 
 ## Where it stands
 
-Stage 0 is built. **Next is Stage 1.** Before Stage 1 goes live, Kenny opens `/3d-check` on his Galaxy A20e ([docs/vscode-checks.md](../../vscode-checks.md)); building can start without it.
+Stages 0 and 1 are built. **Next is Stage 2, walking** (research §4). Stage 1 has only been seen in desktop Chrome: Kenny's Galaxy A20e results (`/3d-check`, then the 3D view itself; [docs/vscode-checks.md](../../vscode-checks.md)) set the quality defaults.
+
+**3D character models, with an optional local AI to make them,** are wanted (Kenny, 2026-12-30). The page's half of the framework is in; the rest is to be planned with Kenny: "Figures" in the spec.
 
 ## Where the spec differs from research.md
 
 - Other tokens show as standing cards in **Stage 1**, not Stage 2, so line of sight can be seen working.
 - The module isn't run through `wasm-opt`: it's 26 KB without it, and `binaryen` would be a large dependency on every install.
 - The three.js add-ons (`GLTFLoader`, with its bare `'three'` import rewritten by the server) wait for Stage 3, the first stage that loads models.
-- `packages/map3d` has only the fog painter so far. The prototype's `build` (shapes), `light` and `walk` are in [prototypes/map3d/src/lib.rs](prototypes/map3d/src/lib.rs), ready to be moved over, tidied and tested in Stages 1 and 2.
+- `packages/map3d` has the fog, light and shape builders. The prototype's `walk` is in [prototypes/map3d/src/lib.rs](prototypes/map3d/src/lib.rs), ready to be moved over, tidied and tested in Stage 2.
 - The fog function is `paint_fog`, not `fog`, and the page calls it through `map/3d/module.js`.
 
 ## Stage 1, in order
