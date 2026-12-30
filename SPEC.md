@@ -30,7 +30,7 @@ Hard design problems:
 
 ## 2. Constraints
 
-- **All JavaScript.** Node.js for the server; a plain web page (HTML/CSS/JS, no build step) for players. Every response carries `X-Page-Version`, a fingerprint of the page's files and the modules it imports (`pageVersion` in `server/src/app.js`, live streams included); the page (`api.js`) reloads when it changes, after the person leaves any field they're typing in or the tab is hidden. Plain JS (ES modules), with JSDoc types where useful. npm packages are welcome.
+- **All JavaScript**, except the 3D map's WebAssembly module (Rust, `packages/map3d`; owner, 2026-12-30). Node.js for the server; a plain web page (HTML/CSS/JS, no build step) for players. Every response carries `X-Page-Version`, a fingerprint of the page's files and the modules it imports (`pageVersion` in `server/src/app.js`, live streams included); the page (`api.js`) reloads when it changes, after the person leaves any field they're typing in or the tab is hidden. Plain JS (ES modules), with JSDoc types where useful. npm packages are welcome.
 - **Self-hosted.** The server runs on the host's own machine (Kenny's). No cloud backend of our own.
 - **Thin client.** The web page only talks to the DNDApp server. It sends what players type (questions, notes, sheet edits) and displays results. It never processes, indexes or stores campaign data (only the login token, in the browser), and never calls the AI. One deliberate exception: the character sheet's rules (`packages/shared/src/sheet.js`, plain arithmetic) also run in the page so automatic values update while typing; the server runs the same file and stays the authority on what's saved.
 - **Archive first.** Transcripts, player notes, DM corrections and accounts are archived as plain files and never modified. Everything else is derived and can be regenerated.
@@ -200,7 +200,8 @@ DNDApp/
                               the picker, targeting, the cards, the Attack log), full-screen.js, places.js (the world: places, the breadcrumb,
                               who sees a map or a place), world.js, travel.js, wiki-layers.js, wiki-link.js;
                               creator/ (the DM's map creator: creator.js, panel.js (its tools and tabs), start.js (starting a map, floors of a
-                              building), art-loader.js)
+                              building), art-loader.js);
+                              3d/ (the 3D map: module.js loads map3d.wasm; check.html and check.js are the /3d-check page)
                   wiki/       wiki.js (the Wiki tab), space.js (the wiki's own space and its addresses), data.js (what its parts share), page.js
                               (a page, drawn and edited), and the parts of a page (drawer, find, names, canon, compass, sources, handout, on-map,
                               embeds, character-sheet, lore, write, templates, asof, diff, panels: Items and Merchants moved into the space);
@@ -208,6 +209,8 @@ DNDApp/
                               prep, waiting, transfer)
                   art/        the map art pictures
       test/       page tests in jsdom against a real test server (page.js), fakes for the dice libraries
+    map3d/        the 3D map's number-crunching in Rust (docs/spec/map-3d.md): src/, build.mjs (npm run build:map3d writes
+                  web/public/map/3d/map3d.wasm, which is committed), built.json (fingerprints a test checks)
   example/        the example campaign (owner, 2026-10-28): campaign/ (its data as JS: accounts, settings, sheets, creatures, items, merchants, maps, wiki),
                   pictures/ (public domain or CC0, credits.json), transcripts/ (four sessions to feed in, with a README), ask-checks.md, README.md
   docs/notes/     design notes, research and checklists from the first Claude project (README.md lists them)
@@ -253,7 +256,7 @@ Electron was dropped (owner's call: overkill, since there's a server and an addr
 
 **Decision: Cloudflare Tunnel** with a cheap domain, using Cloudflare's free plan. The domain is **`thepartyledger.fyi`** (owner's pick, 2026-10-13, instead of the numbers-only `.xyz` first planned), registered with Cloudflare Registrar. A tunnel managed from the Cloudflare dashboard sends it and `www.` to `http://127.0.0.1:4400`; `cloudflared` runs on the host as a Windows service; the zone forces https (docs/hosting.md, "The public address"). No extra gate in front of the site (owner, 2026-10-13: the app's own login is enough; Cloudflare Access would have been the built-in one). `cloudflared` on the host connects out to Cloudflare: no port forwarding, no static IP, home IP hidden. The server listens only on `127.0.0.1`. Every request except `/health`, `/login` and the web page's files needs a login. **`PUBLIC_URL`** (config/`.env`) is the single place the public address is set; it's a placeholder until the domain is bought. HTTPS JSON plus SSE for job progress and streamed answers.
 
-Hardening (2026-10-07 audit): every response carries a Content-Security-Policy (own scripts only, no framing), `X-Frame-Options`, `nosniff`, `Referrer-Policy: no-referrer` and, with an https `PUBLIC_URL`, HSTS. Bodies are limited to 1 MB except upload routes (`MAX_UPLOAD_MB`). Logins are limited per name and per address (`TRUST_PROXY=loopback` so the tunnel's forwarded address is believed). Live streams are capped per login and re-check the login and membership with every update and keep-alive. Unexpected errors (file system, database, programming) reach people only as a general message; processing errors reach players only as "failed".
+Hardening (2026-10-07 audit): every response carries a Content-Security-Policy (own scripts only, no eval, WebAssembly allowed for the 3D map, no framing), `X-Frame-Options`, `nosniff`, `Referrer-Policy: no-referrer` and, with an https `PUBLIC_URL`, HSTS. Bodies are limited to 1 MB except upload routes (`MAX_UPLOAD_MB`). Logins are limited per name and per address (`TRUST_PROXY=loopback` so the tunnel's forwarded address is believed). Live streams are capped per login and re-check the login and membership with every update and keep-alive. Unexpected errors (file system, database, programming) reach people only as a general message; processing errors reach players only as "failed".
 
 Rejected: Tailscale (each player installs it), port forwarding (CGNAT, exposes home IP), SSH (would give players host access).
 
@@ -585,6 +588,7 @@ The archivist's rules: openly happened → attendees (everyone if all attended);
 | 6.6 | Combat on maps: spell templates, initiative, start and end of turn, attacks and area spells, spells that aren't attacks, the DM's own effects | [docs/spec/map-combat.md](docs/spec/map-combat.md) |
 | 6.6 | The world: places, maps inside maps, who sees what, where everyone is, travel and time, roads, encounters | [docs/spec/world.md](docs/spec/world.md) |
 | 6.6 | The map creator: tools, floors, walls, assets, stamps, AI draft, levels, saving, export, map art | [docs/spec/map-creator.md](docs/spec/map-creator.md) |
+| 6.6 | The 3D first-person map: what runs where, fog, the stages | [docs/spec/map-3d.md](docs/spec/map-3d.md) |
 | 6.6, 6.9 | The DM's creatures (Bestiary and People, Find online), items and merchants | [docs/spec/creatures-items.md](docs/spec/creatures-items.md) |
 | 6.7, 6.8, 6.10 | Handouts; rests and hit dice; giving loot and XP; campaign settings; the next session; the compendium; the table chat; downtime | [docs/spec/table.md](docs/spec/table.md) |
 | 6.11 | The DM's wiki and its space (stages 0 to 11) | [docs/spec/wiki.md](docs/spec/wiki.md) |

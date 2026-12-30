@@ -1,0 +1,29 @@
+{
+ "name": "dungeon-dark",
+ "query": "map=dungeon-default&open=1&dark=1&frames=10",
+ "result": {
+  "ok": true,
+  "wasm_ms": 6.600000000093132,
+  "build_ms": 1.5,
+  "picture_ms": 37.700000000186265,
+  "webgl2": true,
+  "max_texture": 8192,
+  "sight_ms": 14.899999999906868,
+  "raster_ms": 5.100000000093132,
+  "fog_ms": 20,
+  "fog_shapes": 8,
+  "light_ms": 15.600000000093132,
+  "fog_at_token_cpu": 255,
+  "fog_at_token_gpu": 255,
+  "frame_ms": 85.82000000001862,
+  "draw_calls": 6,
+  "triangles": 2192,
+  "static_tris": 1262,
+  "props": 63,
+  "total_ms": 1697.2999999998137,
+  "size": "1280x720"
+ },
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D check</title>
+<link rel="icon" href="/icon.svg">
+<!-- Its own page: styled here, since styles.test.js wants every .css file linked in index.html. -->
+<style>
+body { font: 15px/1.4 system-ui, sans-serif; margin: 12px; background: #17161a; color: #eee; }
+h1 { font-size: 18px; }
+#verdict { font-size: 17px; font-weight: 600; }
+#verdict.good { color: #7fd37f; } #verdict.bad { color: #ff8a80; }
+#frame-test { width: 100%; height: 70vh; display: block; background: #000; margin: 8px 0; }
+pre { white-space: pre-wrap; font-size: 12px; }
+button { font-size: 16px; padding: 8px 14px; }
+</style>
+<script type="module" src="/map/3d/check.js"></script>
+</head>
+<body>
+<h1>Can this device show the 3D map?</h1>
+<p id="verdict">Checking… (about 10 seconds; keep this page open)</p>
+<p>Nothing is sent anywhere: copy the results and pass them on.</p>
+<button id="copy" type="button" hidden>Copy the results</button>
+<canvas id="frame-test" width="1" height="1"></canvas>
+<pre id="out"></pre>
+</body>
+</html>

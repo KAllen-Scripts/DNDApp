@@ -63,9 +63,10 @@ test('security headers: the page and the API forbid framing, outside scripts and
       assert.match(res.headers['strict-transport-security'], /max-age=\d+/); // PUBLIC_URL is https
     }
     const csp = SECURITY_HEADERS['Content-Security-Policy'];
-    // Only the page's own files, and blob: for the DM's campaign modules' page scripts (no other site, no eval).
-    assert.match(csp, /script-src 'self' blob:(;|$)/);
-    assert.doesNotMatch(csp, /unsafe-eval|https?:/);
+    // Only the page's own files, and blob: for the DM's campaign modules' page scripts (no other site, no eval),
+    // and WebAssembly for the 3D map.
+    assert.match(csp, /script-src 'self' blob: 'wasm-unsafe-eval'(;|$)/);
+    assert.doesNotMatch(csp, /'unsafe-eval'|https?:/);
     assert.match(csp, /frame-ancestors 'none'/);
     assert.match(csp, /object-src 'none'/);
   } finally {
@@ -299,4 +300,21 @@ test('start-up warns when the server is reachable without https', () => {
 test('regression: the API_key file (Cloudflare details) is git-ignored', () => {
   const lines = readFileSync(new URL('../../../.gitignore', import.meta.url), 'utf8').split(/\r?\n/).map((line) => line.trim());
   assert.ok(lines.includes('API_key'), 'the root .gitignore has no "API_key" line');
+});
+
+test('the 3D module and the /3d-check page are served without a login, the module with its type and an ETag', async () => {
+  const t = await setup();
+  try {
+    const page = await t.app.inject({ method: 'GET', url: '/3d-check' });
+    assert.equal(page.statusCode, 200);
+    assert.match(page.headers['content-type'], /text\/html/);
+    const wasm = await t.app.inject({ method: 'GET', url: '/map/3d/map3d.wasm' });
+    assert.equal(wasm.statusCode, 200);
+    assert.equal(wasm.headers['content-type'], 'application/wasm');
+    assert.equal(wasm.rawPayload.subarray(0, 4).toString('latin1'), '\0asm');
+    const again = await t.app.inject({ method: 'GET', url: '/map/3d/map3d.wasm', headers: { 'if-none-match': wasm.headers.etag } });
+    assert.equal(again.statusCode, 304);
+  } finally {
+    await t.cleanup();
+  }
 });

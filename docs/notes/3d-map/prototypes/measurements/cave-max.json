@@ -1,0 +1,29 @@
+{
+ "name": "cave-max",
+ "query": "map=cave-max&tx=30.5&ty=30.5&lx=40&ly=30.5&frames=10",
+ "result": {
+  "ok": true,
+  "wasm_ms": 7.800000000279397,
+  "build_ms": 1.5,
+  "picture_ms": 61,
+  "webgl2": true,
+  "max_texture": 8192,
+  "sight_ms": 7.600000000093132,
+  "raster_ms": 3.599999999627471,
+  "fog_ms": 11.199999999720603,
+  "fog_shapes": 2,
+  "light_ms": 2.8000000002793968,
+  "fog_at_token_cpu": 255,
+  "fog_at_token_gpu": 255,
+  "frame_ms": 47.58999999999069,
+  "draw_calls": 4,
+  "triangles": 3080,
+  "static_tris": 1872,
+  "props": 82,
+  "total_ms": 1368.8000000002794,
+  "size": "1280x720"
+ },
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}

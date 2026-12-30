@@ -1,0 +1,8 @@
+three/build/three.module.js	raw 662772	gz 131133	br 104418
+three/build/three.core.js	raw 1458113	gz 286903	br 208954
+three/examples/jsm/loaders/GLTFLoader.js	raw 117570	gz 25938	br 21540
+three/examples/jsm/libs/meshopt_decoder.module.js	raw 29256	gz 7804	br 6928
+three/examples/jsm/loaders/KTX2Loader.js	raw 36567	gz 9011	br 7729
+three/examples/jsm/libs/basis/basis_transcoder.wasm	raw 527333	gz 247535	br 203605
+three/examples/jsm/libs/basis/basis_transcoder.js	raw 57529	gz 15143	br 13699
+out/map3d.wasm	raw 41871	gz 19019	br 16406

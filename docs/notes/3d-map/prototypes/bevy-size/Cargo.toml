@@ -1,0 +1,14 @@
+[package]
+name = "bevy_size"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+bevy = { version = "0.20", features = ["webgl2"] }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

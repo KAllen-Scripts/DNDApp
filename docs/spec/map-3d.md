@@ -1,0 +1,69 @@
+# The 3D map (SPEC §6.6)
+
+Owner (2026-12-30): "We will go with a web assembly module to build this. The player should be able to enter first person mode, with line of sight working, and a [minimap] (which is the normal map) in the corner. We need assets, and the 2D map should be what generates the 3D one." There is no 3D editor.
+
+**Picking this up?** Start with [docs/notes/3d-map/README.md](../notes/3d-map/README.md): what's next, the full research and the prototypes.
+
+## What runs where
+
+- **Rules stay where they are:** sight, heights, moves and who gets which token come from `packages/shared/src` and the server. The 3D view asks the same rules, from the camera's eye (`playerFogMask`). The server still picks the tokens.
+- **`map3d`** (Rust compiled to WebAssembly, `packages/map3d`): the number-crunching. Built: painting fog into a texture (`src/fog.rs`). To come: building the 3D shapes, painting light, keeping the camera out of walls. It holds no game rules.
+- **three.js** (already served for the Deluxe dice) draws.
+
+## The module
+
+- No crates and no generated glue. `map/3d/module.js` (`startMap3d`) loads it in the page and in Node tests.
+- `npm run build:map3d` builds it (needs Rust) and writes `packages/web/public/map/3d/map3d.wasm`, which is **committed**, so the server's machine never needs Rust. `packages/map3d/built.json` keeps the fingerprints of the source and the module; a test fails when they don't match.
+- `abi_version()` in `src/lib.rs` and `ABI` in `module.js` go up together when an export changes: a module and a script from different versions (Cloudflare keeps `.js` for hours) refuse each other.
+- The security policy has `'wasm-unsafe-eval'`, which allows compiling WebAssembly and nothing else.
+
+## Never more than allowed
+
+- The fog texture starts at 0 (never seen); a broken input paints less, not more.
+- Before the 3D view opens it must read "seen" under the player's own token, once from the module and once back through the graphics chip. If not, 3D stays shut and the 2D map is untouched. (Fog drawn by the page once showed nothing on the owner's phone: HANDOFF, Gotchas.)
+- Where 3D and the rules disagree (a flyer above a wall), the rules win.
+
+## `/3d-check`
+
+A public page (`map/3d/check.html`, no login, sends nothing) that says whether a device can show the 3D map: WebGL 2, the module under the site's real policy, the fog read back through the graphics chip, the sight rules' speed, and frame times at half, one and the device's own pixels. **Copy the results** copies it all.
+
+## Decisions
+
+Kenny said to carry on with the plan as written (2026-12-30: "Let's continue"), so these are the plan's defaults. He can change any of them.
+
+| Decision | What we do |
+|---|---|
+| How much is WebAssembly | `map3d` builds the 3D, paints the fog and handles walking; three.js draws. Drawing from WebAssembly wouldn't be faster (WebGL is reached through JavaScript), and a whole engine is megabytes (Bevy: 5.5 MB compressed for one box). |
+| Fog from the 3D camera | Worked out by the page, as it already is for a dragged token |
+| Where the 3D is built | On the page, from a small player-safe scene list the server sends |
+| Asset look | Realistic CC0, to match the 2D art; stylised CC0 only where there's no realistic model (trees) |
+| Moves while walking | Sent every half second and on stopping, with the squares passed as waypoints |
+| Combat in the first version | Attacks, spells, templates and measuring are one tap away on the 2D map |
+| Models | In the repo (about 4 to 6 MB), like the 2D art |
+| Who can open 3D | Everyone, on every map, unless the DM turns it off for that map |
+| Language | Rust, with the built file committed |
+| Phones that must work | The owner's Galaxy A20e (Mali-G71 MP2, 3 GB, Android 11, no WebGPU, so WebGL 2 only) and every phone a player uses (**still to be named**) |
+
+## How the 3D will work
+
+- **The scene list** (`GET /campaigns/:cid/maps/:mid/scene`, filtered by viewer): walls with type and style, placed things with kind, place, size, turn and height. Secret doors are merged into plain wall until found; no ids, links or labels. The rest comes from the map view players already get.
+- **Ground:** the map picture (imported maps) or a new floor-only picture (creator maps). Painted furniture on imported maps stays flat.
+- **Walls** go up to the map's wall height, with gaps for doors, windows and arches; doors swing live. Raised areas are platforms, pits are holes, bridges can be walked under, stairs and ladders are built, roofs double as ceilings.
+- **Fog on surfaces:** each surface looks up its own spot in the fog texture (nudged 0.6 ft off the surface): in sight is drawn normally, seen before is dimmed, never seen fades into the sky (black underground or in the dark). It follows Unseen parts, Remember explored and Darkness.
+- **Lights** come from `lightPolygons`, painted into a texture, so there are no real-time shadows.
+- **The eye** is at `eyeOf(token)`. The camera can run ahead of the server: new ground shows at once, new tokens when the move is confirmed.
+- **The minimap** is the real 2D map (`#map-view`) moved into a corner, centred on the token and turned to face the way you look. Tap it to swap the big view.
+- **Tokens** are standing picture cards, sized by creature, that also check the fog.
+- **Phone budget:** about 60 draw calls and 100,000 triangles a frame, stepping the resolution down when slow.
+
+## Stages
+
+Each one's files, tests, size and risks: [research.md](../notes/3d-map/research.md) §4.
+
+
+0. Groundwork and `/3d-check`: **built** (2026-12-30).
+1. Look around: walls, doors, floors, heights, roofs, fog, lights, sky, other tokens as standing cards, the 2D map as the minimap; the DM flies freely.
+2. Walk: keys and mouse, a thumb stick and tap to walk; moves go through the server's checks every half second and on stopping; doors, loot, links, pings.
+3. Assets: CC0 models for the most used things, simple shapes and cards for the rest, a height per thing, per-map 3D settings.
+4. Weather, water, flicker, quality levels, comfort settings, the DM's View as in 3D.
+5. Later, each optional: seeing over walls from above, sharper floors, spells in 3D, figures for tokens.

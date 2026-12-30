@@ -102,6 +102,8 @@ const CONTENT_TYPES = {
   '.mp3': 'audio/mpeg',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+  '.glb': 'model/gltf-binary',
 };
 
 // Modules the page imports from packages: every module of the shared rules (packages/shared/src, at
@@ -179,9 +181,15 @@ function serveWebPage(app, dir) {
       app.get(url, { config: { public: true } }, sendCached(file, type));
       continue;
     }
+    if (type === CONTENT_TYPES['.wasm']) {
+      app.get(url, { config: { public: true } }, sendCached(file, type, { compress: true }));
+      continue;
+    }
     const send = sendFile(file, type);
     app.get(url, { config: { public: true } }, send);
     if (url === '/index.html') app.get('/', { config: { public: true } }, send);
+    // Can this device show the 3D map? A short address to type on a phone (docs/spec/map-3d.md).
+    if (url === '/map/3d/check.html') app.get('/3d-check', { config: { public: true } }, send);
   }
   for (const [url, spec] of Object.entries(WEB_MODULES)) {
     app.get(url, { config: { public: true } }, sendCached(fileURLToPath(import.meta.resolve(spec)), CONTENT_TYPES['.js'], { compress: true }));
@@ -230,7 +238,8 @@ export const SECURITY_HEADERS = {
   'Content-Security-Policy': [
     "default-src 'self'",
     // blob: for campaign modules' page scripts (campaign/module-pages.js), fetched with the login like pictures.
-    "script-src 'self' blob:",
+    // 'wasm-unsafe-eval': the 3D map's module (map/3d/map3d.wasm) may be compiled. Only WebAssembly: eval stays off.
+    "script-src 'self' blob: 'wasm-unsafe-eval'",
     // The page sets styles from script (theme colours, positions on the map).
     "style-src 'self' 'unsafe-inline'",
     // Pictures behind the login are fetched with the token and shown as blob: URLs.

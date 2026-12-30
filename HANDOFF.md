@@ -18,7 +18,9 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 ---
 
-## Current state (2026-11-16)
+## Current state (2026-12-30)
+
+**Being built: the 3D first-person map** ([docs/spec/map-3d.md](docs/spec/map-3d.md): the design and its stages). Stage 0 is in: the server allows and serves WebAssembly, the `map3d` module paints fog, and `/3d-check` says whether a device can show it.
 
 **What's built:** SPEC §6.1 is the list and docs/spec/ has each design. In short: transcript upload (or recording from Discord) → attendance → the archivist (an AI that owns the knowledge base) → per-player Q&A with privacy; notes; character sheets (several characters, Inventory, class/subclass/race features, Wild Shape, companions, item actions, level up, Review sheet); server-rolled 3D dice; maps (fog, walls, line of sight, heights, lights, combat, attacks and spells from the map, the world and travel, the map creator with realistic CC0 art); the DM's Bestiary, items and merchants; handouts, rests, campaign settings; the DM's wiki as its own space (stages 0 to 11), with a filtered Wiki tab for players; the phone layout; example data (`DATA_SET=example`).
 
@@ -37,6 +39,8 @@ Where the project stands, what to do next, open questions, decisions and lessons
 **Verified for real:** the Claude Code provider (structured output, agents with tools, streaming); the archivist on two short sample sessions (notes, a whisper, an absence); per-player Q&A privacy with real answers over HTTP/SSE with citations; the local embedding model; DB migrations v1→v4 on real databases; logins, admin screen and page serving; the sheet's spell lookup (SRD, PHB scan, AI) and a PDF sheet upload through Claude Code; 3D dice in headless Chromium; maps in headless Chromium with a fake AI; book lookups on the owner's PHB 2014 and DMG 2024 scans. Not verified: the Anthropic API provider against the real API; a 3–4 hour transcript; the archivist over dozens of sessions; Q&A latency at real size; rebuild and corrections with the real AI; several people at once.
 
 ## Next steps
+
+0. **3D map** (docs/spec/map-3d.md): Stage 1, looking around in 3D. Start from [docs/notes/3d-map/README.md](docs/notes/3d-map/README.md) (the pick-up guide, the full research and the prototypes). Kenny to open `/3d-check` on his Galaxy A20e and pass on the results (docs/vscode-checks.md); they set the quality defaults.
 
 0. **Campaign modules** (2026-11-30, stages 1 to 8 built; docs/spec/modules.md): Kenny to try them after a restart (docs/vscode-checks.md: the catalogue in play, the module builder with the real AI, badges, a page-changing module, ask_ai). Not heard yet: followers trailing a dragged leader, a companion's checks; the admin's Module requests will say what DMs want next.
 1. **Maps (DM tools) from the gaps list** (2026-12-01, all six built, PRs #193 to #220 and loot piles): View as a player, Undo, the encounter builder, one-way walls / hidden from some / sheer edges, weather and water, loot piles. Kenny to try them after a restart; weather's look on his phone is in docs/vscode-checks.md. No redo for Undo yet.
@@ -105,7 +109,7 @@ Dev environment: Windows 11, VS Code with the Claude Code extension, Git Bash an
 
 | Decision | Why |
 |---|---|
-| All JavaScript; npm packages welcome | Owner's requirement. |
+| All JavaScript; npm packages welcome | Owner's requirement. One exception: the 3D map's module is WebAssembly (2026-12-30: "We will go with a web assembly module to build this"), in Rust, its built file committed. |
 | Clients are display-only; the host does all work | Owner's requirement. One exception: players' pages work out their map fog from the walls (2026-10-14: "high effort cheating just isn't that huge of a concern. It's just a game for mates"); the server still filters tokens. |
 | Archive everything, everything else rebuildable | So the whole approach can be scrapped and regenerated. |
 | Knowledge base + retrieval, not whole-history prompts; Q&A as a tool-using agent | 200 sessions won't fit any context window; the agent goes from records down to exact transcript lines only when needed. |
@@ -191,6 +195,11 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-12-30: 3D map, Stage 0: groundwork
+- Kenny: a 3D first-person map with line of sight and the 2D map as a minimap, built with a WebAssembly module and made from the 2D map. Design, decisions and stages: docs/spec/map-3d.md; the research, prototypes and a pick-up guide: docs/notes/3d-map/ (Kenny: everything in main, "so another local agent can pick this up").
+- `packages/map3d` (Rust, no crates; `npm run build:map3d`) with the fog painter, its built `map3d.wasm` committed, `map/3d/module.js` to load it, and the public page `/3d-check`. The security policy gained `'wasm-unsafe-eval'` (WebAssembly only; eval stays off); `.wasm` and `.glb` files are served.
+- Tests: web/test/map-3d-module.test.js (the committed module matches its source, fog starts hidden, shapes land right, another version is refused), security.test.js. `/3d-check` run in headless Chromium; no real phone yet.
 
 ### 2026-12-05: Example data: the admin can log in again
 - On `DATA_SET=example` the login page showed only the passwordless account picker, which (on purpose) leaves admin accounts out, and hid the password form, so `test-admin` had no way in. A "Log in with a password (admin)" link under Log in now switches to the name and password form and back (page/pick-login.js). Password is in `data-example/example-accounts.txt`.

@@ -15,7 +15,8 @@
     "test": "npm test --workspaces --if-present",
     "test:regressions": "npm run test:regressions --workspaces --if-present",
     "admin": "npm run admin -w @dndapp/server --",
-    "rebuild": "npm run rebuild -w @dndapp/server --"
+    "rebuild": "npm run rebuild -w @dndapp/server --",
+    "build:map3d": "node packages/map3d/build.mjs"
   },
   "engines": {
     "node": ">=22"

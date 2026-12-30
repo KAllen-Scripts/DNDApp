@@ -1,0 +1,29 @@
+{
+ "name": "village",
+ "query": "map=village-default&open=1&frames=10",
+ "result": {
+  "ok": true,
+  "wasm_ms": 3.6999999997206032,
+  "build_ms": 1.6000000000931323,
+  "picture_ms": 65.29999999981374,
+  "webgl2": true,
+  "max_texture": 8192,
+  "sight_ms": 2.8999999999068677,
+  "raster_ms": 3.6000000000931323,
+  "fog_ms": 6.5,
+  "fog_shapes": 2,
+  "light_ms": 22.899999999906868,
+  "fog_at_token_cpu": 255,
+  "fog_at_token_gpu": 255,
+  "frame_ms": 68.76999999997206,
+  "draw_calls": 8,
+  "triangles": 8566,
+  "static_tris": 982,
+  "props": 148,
+  "total_ms": 1745.1000000000931,
+  "size": "1280x720"
+ },
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}
