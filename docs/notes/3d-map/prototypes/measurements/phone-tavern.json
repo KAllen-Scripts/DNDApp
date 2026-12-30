@@ -1,0 +1,27 @@
+{
+ "name": "phone-tavern",
+ "query": "map=tavern-max&open=1&side=-1&frames=10",
+ "result": {
+  "ok": true,
+  "wasm_ms": 7.099999999860302,
+  "build_ms": 1,
+  "picture_ms": 39.699999999953434,
+  "webgl2": true,
+  "max_texture": 8192,
+  "fog_ms": 5.400000000139698,
+  "fog_shapes": 2,
+  "light_ms": 11,
+  "fog_at_token_cpu": 255,
+  "fog_at_token_gpu": 255,
+  "frame_ms": 21.9,
+  "draw_calls": 6,
+  "triangles": 10424,
+  "static_tris": 612,
+  "props": 799,
+  "total_ms": 1017,
+  "size": "412x915"
+ },
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}

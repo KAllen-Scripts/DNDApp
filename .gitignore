@@ -8,3 +8,8 @@ packages/server/test/fixtures/**/state.json
 # Secrets (Cloudflare details); never commit
 API_key
 data-example/
+
+# Rust build output (the built map3d.wasm is committed in packages/web/public/map/3d)
+packages/map3d/target/
+docs/notes/3d-map/prototypes/out/
+docs/notes/3d-map/prototypes/**/target/

@@ -1,0 +1,2 @@
+day : 20 places, 1024x768 texture, same result: true, JS 0.52 ms, WASM 0.35 ms a fog update
+dark: 20 places, 1024x768 texture, same result: true, JS 1.56 ms, WASM 0.90 ms a fog update

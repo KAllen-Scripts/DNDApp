@@ -1,0 +1,29 @@
+{
+ "name": "graveyard-max",
+ "query": "map=graveyard-max&tx=30.5&ty=30.5&lx=40&ly=30.5&frames=10",
+ "result": {
+  "ok": true,
+  "wasm_ms": 5.100000000093132,
+  "build_ms": 1.3999999999068677,
+  "picture_ms": 135.60000000009313,
+  "webgl2": true,
+  "max_texture": 8192,
+  "sight_ms": 2.5,
+  "raster_ms": 4.599999999627471,
+  "fog_ms": 7.199999999720603,
+  "fog_shapes": 2,
+  "light_ms": 3.900000000372529,
+  "fog_at_token_cpu": 255,
+  "fog_at_token_gpu": 255,
+  "frame_ms": 44.820000000018624,
+  "draw_calls": 8,
+  "triangles": 7810,
+  "static_tris": 182,
+  "props": 393,
+  "total_ms": 1821,
+  "size": "1280x720"
+ },
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}

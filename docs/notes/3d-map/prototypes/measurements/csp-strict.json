@@ -1,0 +1,11 @@
+{
+ "name": "csp-strict",
+ "query": "map=dungeon-default&open=1&csp=strict&frames=3",
+ "result": {
+  "ok": false,
+  "error": "CompileError: WebAssembly.instantiateStreaming(): Compiling or instantiating WebAssembly module violates the following Content Security policy directive because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self' blob:\".\n    at main (http://127.0.0.1:38147/proto.js:21:42)\n    at http://127.0.0.1:38147/proto.js:386:9"
+ },
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}

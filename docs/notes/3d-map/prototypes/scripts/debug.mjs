@@ -1,0 +1,12 @@
+import { chromium } from 'playwright-core';
+import { serve } from './serve.mjs';
+const server = await serve();
+const port = server.address().port;
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, channel: process.env.CHROME_PATH ? undefined : 'chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+page.on('console', (m) => console.log('console', m.type(), m.text().slice(0, 300)));
+page.on('requestfailed', (r) => console.log('failed', r.url()));
+page.on('response', (r) => r.status() >= 400 && console.log('status', r.status(), r.url()));
+await page.goto(`http://127.0.0.1:${port}/?${process.argv[2] ?? 'map=dungeon-default'}`);
+await page.waitForFunction('window.ready === true', null, { timeout: 120000 });
+await browser.close(); server.close();

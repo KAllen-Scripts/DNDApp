@@ -1,0 +1,27 @@
+{
+ "name": "phone-dungeon-dark",
+ "query": "map=dungeon-default&open=1&dark=1&frames=10",
+ "result": {
+  "ok": true,
+  "wasm_ms": 4.199999999953434,
+  "build_ms": 1.3000000000465661,
+  "picture_ms": 26.800000000046566,
+  "webgl2": true,
+  "max_texture": 8192,
+  "fog_ms": 37,
+  "fog_shapes": 8,
+  "light_ms": 14.200000000186265,
+  "fog_at_token_cpu": 255,
+  "fog_at_token_gpu": 255,
+  "frame_ms": 28.270000000018626,
+  "draw_calls": 6,
+  "triangles": 2192,
+  "static_tris": 1262,
+  "props": 63,
+  "total_ms": 1000.6000000000931,
+  "size": "412x915"
+ },
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}

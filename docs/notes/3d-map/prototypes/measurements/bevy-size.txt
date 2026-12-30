@@ -1,0 +1,7 @@
+Bevy 0.20.1, the smallest 3D scene (camera, point light, one box), default features + webgl2,
+release with opt-level "z", fat LTO, codegen-units 1, panic abort, strip; built 2026-12-30 in a
+4-core cloud container (cargo 1.100.1, target wasm32-unknown-unknown). Size only: not run (no wasm-bindgen step).
+  first build: 8 min 17 s wall (16 min CPU), 577 crates
+  cargo output: 31,014,225 bytes raw, 9,077,699 gzip, 5,582,208 brotli
+  after wasm-opt -Oz (4 min 25 s): 24,699,236 raw, 8,419,476 gzip, 5,475,774 brotli
+For comparison, the map3d prototype module: 41,871 raw, 19,019 gzip, 16,406 brotli; release build under 2 s.
