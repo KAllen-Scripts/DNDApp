@@ -8,12 +8,13 @@
 mod fog;
 mod light;
 mod shapes;
+mod walk;
 
 /// Goes up whenever an export or its input changes. module.js refuses any other number, so an old
 /// cached script never talks to a new module (Cloudflare can keep .js files for hours).
 #[no_mangle]
 pub extern "C" fn abi_version() -> u32 {
-    2
+    3
 }
 
 /// Room for `count` f32s, for the page to write an input into. Give it back with free_input().

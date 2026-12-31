@@ -4,7 +4,7 @@
  */
 export const WASM_URL = '/map/3d/map3d.wasm';
 /** Must be what the module's abi_version() says: a mismatch means an old cached file. */
-export const ABI = 2;
+export const ABI = 3;
 
 /** The materials the shapes come in, in the module's order (packages/map3d/src/shapes.rs). */
 export const WALL_STYLES_3D = ['stone', 'brick', 'wood', 'cave', 'palisade', 'hedge', 'iron', 'ruin'];
@@ -54,6 +54,13 @@ export async function startMap3d(source = fetch(WASM_URL)) {
         return Array.from({ length: groups }, (_, g) => g).filter((g) => wasm.mesh_count(g, 3) > 0)
           .map((g) => ({ group: GROUPS[g], position: read(g, 0, Float32Array), normal: read(g, 1, Float32Array), uv: read(g, 2, Float32Array), index: read(g, 3, Uint32Array) }));
       });
+    },
+    /** The lines nobody can walk through (shared/map-walk.js walkWalls), in feet. */
+    setWalls: (numbers) => withInput(numbers, wasm.set_walls),
+    /** Where someone `radius` feet wide ends up going from (x, y) by (dx, dy): along the walls, never through them. */
+    walk(x, y, dx, dy, radius) {
+      const [ex, ey] = new Float32Array(wasm.memory.buffer, wasm.walk(x, y, dx, dy, radius), 2);
+      return { x: ex, y: ey };
     },
   };
 }

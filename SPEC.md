@@ -201,7 +201,7 @@ DNDApp/
                               who sees a map or a place), world.js, travel.js, wiki-layers.js, wiki-link.js;
                               creator/ (the DM's map creator: creator.js, panel.js (its tools and tabs), start.js (starting a map, floors of a
                               building), art-loader.js);
-                              3d/ (the 3D map: open.js the 3D button; view.js entering, leaving and the loop; scene.js, surface.js, sky.js, things.js the drawing; fog.js; tokens.js and figures.js the creatures; look.js the controls; minimap.js; module.js loads map3d.wasm; check.html and check.js are the /3d-check page)
+                              3d/ (the 3D map: open.js the 3D button; view.js entering, leaving and the loop; scene.js, surface.js, sky.js, things.js the drawing; fog.js; tokens.js and figures.js the creatures; look.js the controls; walk.js, use.js, marks.js; minimap.js; module.js loads map3d.wasm; check.html and check.js are the /3d-check page)
                   wiki/       wiki.js (the Wiki tab), space.js (the wiki's own space and its addresses), data.js (what its parts share), page.js
                               (a page, drawn and edited), and the parts of a page (drawer, find, names, canon, compass, sources, handout, on-map,
                               embeds, character-sheet, lore, write, templates, asof, diff, panels: Items and Merchants moved into the space);
