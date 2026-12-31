@@ -28,7 +28,7 @@ export function lootControls(token) {
 }
 
 /** A player picks what to take (all of it by default). */
-function takeDialog(token) {
+export function takeDialog(token) {
   const dialog = $('#map-dialog');
   const loot = token.loot;
   const qty = loot.items.map((l) => ({ l, input: h('input', { type: 'number', min: '0', max: String(l.qty), step: '1', value: String(l.qty), class: 'map-num', 'aria-label': `How many ${l.name}` }) }));

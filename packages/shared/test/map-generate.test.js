@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GENERATORS, designBuilder, generateDesign } from '../src/map-generate.js';
 import { BUILT_IN_STAMPS } from '../src/map-stamps.js';
-import { ASSETS, EMPTY, FLOORS, normalizeClip, normalizeDesign } from '../src/map-design.js';
+import { ASSETS, designToMap, EMPTY, FLOORS, normalizeClip, normalizeDesign } from '../src/map-design.js';
+import { segmentsCross } from '../src/map-sight.js';
 
 /** A design without its ids (they're random), to compare two made from the same seed. */
 const plain = (d) => ({
@@ -113,5 +114,21 @@ test('the built-in stamps: clean clips of known things, each with its own id and
     assert.ok(s.clip.assets.every((a) => ASSETS[a.a]), s.id);
     const again = normalizeClip(s.clip);
     assert.deepEqual(plain({ ...again, paths: [], labels: [] }), plain({ ...s.clip, paths: [], labels: [] }), `${s.id} is already clean`);
+  }
+});
+
+test('regression: made maps have no furniture standing across a door (a weapon rack in a dungeon room\'s only doorway let nobody through)', () => {
+  for (const kind of ['dungeon', 'docks', 'castle', 'sewer']) {
+    for (let seed = 1; seed <= 8; seed += 1) {
+      const d = generateDesign(kind, { seed });
+      const outlines = designToMap({ ...d, walls: [], paths: [], assets: d.assets.filter((a) => a.a !== 'portcullis') }, 100).walls;
+      for (const w of d.walls.filter((x) => ['door', 'secret', 'arch'].includes(x.type))) {
+        const [mx, my] = [(w.x1 + w.x2) * 50, (w.y1 + w.y2) * 50];
+        const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+        const [nx, ny] = [(-(w.y2 - w.y1) / len) * 80, ((w.x2 - w.x1) / len) * 80];
+        const across = outlines.find((o) => segmentsCross({ x: mx - nx, y: my - ny }, { x: mx + nx, y: my + ny }, { x: o.x1, y: o.y1 }, { x: o.x2, y: o.y2 }));
+        assert.ok(!across, `${kind} ${seed}: a clear way through the ${w.type} at ${w.x1}, ${w.y1}`);
+      }
+    }
   }
 });

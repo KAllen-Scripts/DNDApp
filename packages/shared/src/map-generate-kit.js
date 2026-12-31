@@ -3,7 +3,8 @@
  * map-generate-more.js): the builder a design is made with, rooms and their
  * dressing, torches, paths, ground, woods, houses and caverns.
  */
-import { ASSETS, EMPTY, normalizeDesign, newDesignId, pathAt, seeded } from './map-design.js';
+import { ASSETS, designToMap, EMPTY, layerOf, normalizeDesign, newDesignId, pathAt, seeded } from './map-design.js';
+import { segmentsCross } from './map-sight.js';
 import { noise } from './map-paint.js';
 
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -134,6 +135,45 @@ export function builder(cols, rows, seed, salt) {
     },
   };
   return b;
+}
+
+const MEANT_TO_BLOCK = ['portcullis'];
+const CELL = 100; // pixels a square, only to work the outlines out
+
+/** Nothing solid stands across a door or archway: it's slid along the wall to where there's room, else left out. */
+export function clearDoorways(design) {
+  const lines = (part) => designToMap({ ...design, walls: [], assets: [], paths: [], ...part }, CELL).walls.map((w) => [{ x: w.x1 / CELL, y: w.y1 / CELL }, { x: w.x2 / CELL, y: w.y2 / CELL }]);
+  const crosses = (list, a, z) => list.some(([p, q]) => segmentsCross(a, z, p, q));
+  const doors = design.walls.filter((w) => ['door', 'secret', 'arch'].includes(w.type)).map((w) => {
+    const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+    const [ux, uy] = [(w.x2 - w.x1) / len, (w.y2 - w.y1) / len];
+    const step = (s) => ({ x: (w.x1 + w.x2) / 2 - uy * s, y: (w.y1 + w.y2) / 2 + ux * s });
+    return { ux, uy, way: [step(-0.9), step(0.9)] };
+  });
+  if (!doors.length) return design;
+  const walls = lines({ walls: design.walls.map((w) => (w.type === 'arch' ? { ...w, type: 'wall' } : w)) });
+  const inTheWay = (asset) => {
+    const outline = lines({ assets: [asset] });
+    return doors.find((d) => crosses(outline, ...d.way));
+  };
+  const assets = [...design.assets];
+  for (const asset of design.assets) {
+    if (MEANT_TO_BLOCK.includes(asset.a)) continue;
+    const door = inTheWay(asset);
+    if (!door) continue;
+    const i = assets.indexOf(asset);
+    const others = assets.filter((o) => o !== asset && layerOf(o) > 0);
+    const moved = [1, 1.5, 2, 2.5, 3, 4].flatMap((d) => [d, -d]).map((d) => ({ ...asset, x: r2(asset.x + door.ux * d), y: r2(asset.y + door.uy * d) })).find((at) => {
+      const big = Math.max(at.w, at.h);
+      const ends = [-1, 1].map((s) => ({ x: at.x + (door.ux * s * big) / 2, y: at.y + (door.uy * s * big) / 2 }));
+      return ends.every((p) => (design.floor[Math.floor(p.y)]?.[Math.floor(p.x)] ?? '.') !== '.')
+        && !crosses(walls, asset, at) && !crosses(walls, ...ends) && !inTheWay(at)
+        && !others.some((o) => Math.hypot(o.x - at.x, o.y - at.y) < ((Math.max(o.w, o.h) + big) / 2) * 0.8);
+    });
+    if (moved) assets[i] = moved;
+    else assets.splice(i, 1);
+  }
+  return { ...design, assets };
 }
 
 /** Edges joined into long walls where they're the same kind and look in a line; doors and secret doors stay a square each. */

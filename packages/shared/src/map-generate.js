@@ -10,7 +10,7 @@
  */
 import { ASSETS, newDesignId, pathAt } from './map-design.js';
 import { noise } from './map-paint.js';
-import { biggestRegion, builder, caveWalls, centre, clamp, dress, furnishHouse, ground, house, overlaps, r2, torches, wander, woods } from './map-generate-kit.js';
+import { biggestRegion, builder, caveWalls, centre, clamp, clearDoorways, dress, furnishHouse, ground, house, overlaps, r2, torches, wander, woods } from './map-generate-kit.js';
 import { MORE_GENERATORS, MORE_MAKERS } from './map-generate-more.js';
 
 /** What can be made, with its default size in squares. */
@@ -620,7 +620,7 @@ export function generateDesign(kind, { cols = null, rows = null, seed = 1 } = {}
   if (!def) throw new Error(`Unknown kind of map: ${kind}`);
   const c = clamp(Math.round(cols ?? def.cols), 16, 60);
   const r = clamp(Math.round(rows ?? def.rows), 12, 60);
-  return MAKERS[kind](builder(c, r, Math.round(Number(seed) || 1), Object.keys(GENERATORS).indexOf(kind) + 1));
+  return clearDoorways(MAKERS[kind](builder(c, r, Math.round(Number(seed) || 1), Object.keys(GENERATORS).indexOf(kind) + 1)));
 }
 
 /**

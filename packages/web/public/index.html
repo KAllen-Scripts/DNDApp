@@ -553,8 +553,10 @@
       </div>
       <!-- The map in 3D (map/3d/view.js): it takes the 2D map's place, which goes to the corner under #map-3d-mini. -->
       <div id="map-3d" class="map-3d" hidden>
-        <canvas id="map-3d-canvas" tabindex="0" aria-label="The map in 3D: drag, or use the arrow keys, to look around"></canvas>
+        <canvas id="map-3d-canvas" tabindex="0" aria-label="The map in 3D: drag to look around, arrow keys or W A S D to move, E to use what's in front of you"></canvas>
         <p id="map-3d-note" class="map-3d-note" role="status" hidden></p>
+        <span id="map-3d-cross" class="map-3d-cross" aria-hidden="true" hidden></span>
+        <p id="map-3d-hint" class="map-3d-hint" role="status" hidden></p>
         <button type="button" id="map-3d-leave" class="map-3d-leave" title="Close the 3D view (Escape)">Back to 2D</button>
         <div id="map-3d-pad" class="map-3d-pad" role="group" aria-label="Fly" hidden>
           <button type="button" data-fly="up" title="Higher (R)" aria-label="Higher">⤒</button>

@@ -521,7 +521,7 @@ function renderLinks() {
  * Click a link: the DM erasing removes it. Otherwise the selected token (or a player's own
  * character) goes through to the other map, and the view follows; with no token, just look at that map.
  */
-async function useLink(link) {
+export async function useLink(link) {
   const map = state.current;
   if (state.canEdit && state.wallMode === 'erase') return links({ remove: link.id });
   const selected = map.tokens.find((t) => t.id === state.selected && canMove(t));

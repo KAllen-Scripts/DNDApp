@@ -1,7 +1,7 @@
 /**
- * Looking about in the 3D view: drag to look, arrow keys to turn. The DM also flies: W A S D (or the
- * up and down arrows), R and F for height, Shift for faster, the wheel, or the buttons on screen.
- * Players stand where their token stands (walking is Stage 2).
+ * The 3D view's controls, for a mouse and keyboard. Click the view and the mouse looks round (Esc lets it
+ * go); without that, drag. W A S D or the arrows walk, or fly for the DM (with R and F for height, the
+ * wheel, or the buttons on screen); Shift is faster. What the keys come to is `held()`; view.js moves you.
  */
 import { $ } from '../../page/dom.js';
 import { isMapBig } from './minimap.js';
@@ -9,10 +9,16 @@ import { isMapBig } from './minimap.js';
 const TURN = 1.8; // radians a second, by key
 const FLY = 25; // feet a second
 const STEEPEST = 1.45;
-const KEYS = { w: 'forward', s: 'back', a: 'left', d: 'right', r: 'up', f: 'down', ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'turnLeft', ArrowRight: 'turnRight', q: 'turnLeft', e: 'turnRight' };
+const MOUSE = 0.0022; // radians a pixel, with the mouse held by the view
+const CLICK_PX = 4; // moved less than this, a press is a click
+const HOLD = { w: 'forward', s: 'back', a: 'left', d: 'right', r: 'up', f: 'down', ' ': 'climb', ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'turnLeft', ArrowRight: 'turnRight' };
+const PRESS = { e: 'use', p: 'ping', m: 'map' };
 
-/** `view`: { yaw (clockwise from up the map), pitch, x, y, z (feet) }, changed in place. `flies()`: is this the DM? `active()`: do keys count now? */
-export function createLook(canvas, view, { flies, active, onChange }) {
+/**
+ * `view`: { yaw (clockwise from up the map), pitch, x, y, z (feet) }, changed in place. `active()`: do keys
+ * count now? `onPress(what)`: use, ping or map. `onMouse(on)`: the view took hold of the mouse, or let go.
+ */
+export function createLook(canvas, view, { active, onChange, onPress, onMouse }) {
   const down = new Set();
   const undo = [];
   const on = (target, type, fn, opts) => {
@@ -21,49 +27,70 @@ export function createLook(canvas, view, { flies, active, onChange }) {
   };
   let drag = null;
   let fast = false;
-  const pitch = (by) => { view.pitch = Math.max(-STEEPEST, Math.min(STEEPEST, view.pitch + by)); };
-  const go = (forward, right, up) => {
-    const flat = Math.cos(view.pitch);
-    view.x += Math.sin(view.yaw) * flat * forward + Math.cos(view.yaw) * right;
-    view.z += -Math.cos(view.yaw) * flat * forward + Math.sin(view.yaw) * right;
-    view.y += Math.sin(view.pitch) * forward + up;
+  const locked = () => document.pointerLockElement === canvas;
+  const turn = (yaw, pitch) => {
+    view.yaw += yaw;
+    view.pitch = Math.max(-STEEPEST, Math.min(STEEPEST, view.pitch + pitch));
+    onChange();
   };
 
   on(canvas, 'pointerdown', (e) => {
-    if (drag) return;
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    canvas.setPointerCapture?.(e.pointerId);
     canvas.focus?.({ preventScroll: true });
+    if (locked()) {
+      if (e.button === 0) onPress('use');
+      return;
+    }
+    if (drag) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 };
+    canvas.setPointerCapture?.(e.pointerId);
   });
   on(canvas, 'pointermove', (e) => {
     if (e.pointerId !== drag?.id) return;
-    // The world follows the finger, about half a turn across the view.
-    const k = Math.PI / 2 / Math.max(300, canvas.clientWidth);
-    const by = e.pointerType === 'touch' ? 2 * k : 1.6 * k;
-    view.yaw -= (e.clientX - drag.x) * by;
-    pitch((e.clientY - drag.y) * by);
-    Object.assign(drag, { x: e.clientX, y: e.clientY });
-    onChange();
+    // The world follows the hand, about half a turn across the view.
+    const k = (Math.PI / 2 / Math.max(300, canvas.clientWidth)) * (e.pointerType === 'touch' ? 2 : 1.6);
+    const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
+    Object.assign(drag, { x: e.clientX, y: e.clientY, far: drag.far + Math.abs(dx) + Math.abs(dy) });
+    turn(-dx * k, dy * k);
   });
-  for (const type of ['pointerup', 'pointercancel']) on(canvas, type, (e) => { if (e.pointerId === drag?.id) drag = null; });
+  on(canvas, 'pointerup', (e) => {
+    if (e.pointerId !== drag?.id) return;
+    const click = drag.far < CLICK_PX && e.pointerType === 'mouse' && e.button === 0;
+    drag = null;
+    // Refused just after Esc let it go: the next click does it.
+    if (click) canvas.requestPointerLock?.()?.catch?.(() => {});
+  });
+  on(canvas, 'pointercancel', (e) => { if (e.pointerId === drag?.id) drag = null; });
+  on(document, 'mousemove', (e) => { if (locked()) turn(e.movementX * MOUSE, -e.movementY * MOUSE); });
+  on(document, 'pointerlockchange', () => {
+    down.clear();
+    drag = null;
+    onMouse(locked());
+  });
   on(canvas, 'wheel', (e) => {
     e.preventDefault();
-    if (!flies()) return;
-    go(-e.deltaY * (e.deltaMode === 1 ? 1.2 : 0.04), 0, 0);
+    view.wheel = (view.wheel ?? 0) - e.deltaY * (e.deltaMode === 1 ? 1.2 : 0.04);
     onChange();
   }, { passive: false });
 
   const typing = (e) => e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]');
   on(document, 'keydown', (e) => {
-    const what = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-    if (!what || e.ctrlKey || e.metaKey || e.altKey || typing(e) || !active() || isMapBig()) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || typing(e) || !active()) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (key === ' ' && e.target.closest?.('button, a, summary')) return; // that presses it
+    const press = PRESS[key];
+    if (isMapBig() ? key !== 'm' : !HOLD[key] && !press) return;
     e.preventDefault();
-    down.add(what);
+    e.stopPropagation(); // M also peeks at the markers on the 2D map
+    if (press) {
+      if (!e.repeat) onPress(press);
+      return;
+    }
+    down.add(HOLD[key]);
     fast = e.shiftKey;
-  });
+  }, { capture: true });
   on(document, 'keyup', (e) => {
     fast = e.shiftKey;
-    down.delete(KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]);
+    down.delete(HOLD[e.key.length === 1 ? e.key.toLowerCase() : e.key]);
   });
   on(window, 'blur', () => down.clear());
   // The buttons work while they're held.
@@ -76,18 +103,31 @@ export function createLook(canvas, view, { flies, active, onChange }) {
     on(b, 'contextmenu', (e) => e.preventDefault());
   }
 
+  const both = (a, b) => (down.has(a) ? 1 : 0) - (down.has(b) ? 1 : 0);
   return {
-    /** Move by what's held down. True if anything moved. */
-    step(seconds) {
-      if (!down.size) return false;
-      const held = (a, b) => (down.has(a) ? 1 : 0) - (down.has(b) ? 1 : 0);
-      view.yaw += held('turnRight', 'turnLeft') * TURN * seconds;
-      if (flies()) {
-        const far = FLY * (fast ? 3 : 1) * seconds;
-        go(held('forward', 'back') * far, held('right', 'left') * far, held('up', 'down') * far);
-      } else pitch(held('forward', 'back') * TURN * 0.6 * seconds);
+    /** What's held down now, after turning by the keys. */
+    held(seconds) {
+      const spin = both('turnRight', 'turnLeft');
+      if (spin) turn(spin * TURN * seconds, 0);
+      return { forward: both('forward', 'back'), right: both('right', 'left'), up: both('up', 'down'), climb: down.has('climb'), fast };
+    },
+    /** The DM's flying, by what's held. True if anything moved. */
+    fly({ forward, right, up, fast: quick }, seconds) {
+      const far = FLY * (quick ? 3 : 1) * seconds;
+      const ahead = forward * far + (view.wheel ?? 0);
+      view.wheel = 0;
+      if (!ahead && !right && !up) return false;
+      const flat = Math.cos(view.pitch);
+      view.x += Math.sin(view.yaw) * flat * ahead + Math.cos(view.yaw) * right * far;
+      view.z += -Math.cos(view.yaw) * flat * ahead + Math.sin(view.yaw) * right * far;
+      view.y += Math.sin(view.pitch) * ahead + up * far;
       return true;
     },
-    stop: () => undo.splice(0).forEach((f) => f()),
+    /** Let go of the mouse (a dialog opens, the 2D map is big). */
+    release() { if (locked()) document.exitPointerLock?.(); },
+    stop() {
+      this.release();
+      undo.splice(0).forEach((f) => f());
+    },
   };
 }

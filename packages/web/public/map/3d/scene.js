@@ -10,7 +10,7 @@ import { buildThings } from './things.js';
 
 /** Tests put a stand-in here: jsdom has no WebGL. */
 export const drawing = {
-  create: (canvas) => new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }),
+  create: (canvas, { small = false } = {}) => new THREE.WebGLRenderer({ canvas, antialias: !small, powerPreference: 'high-performance' }),
 };
 
 const ROOF_ART = { thatch: 'floors/straw.webp', shingle: 'walls/wood.webp', slate: 'floors/dark-slabs.webp', tile: 'floors/bricks.webp', stone: 'floors/stone-tiles.webp' };
@@ -20,7 +20,7 @@ const DOOR_THICK = 0.3;
 const SWING_SECONDS = 0.4;
 
 export function createDrawing(canvas, { small = false, onChange = () => {} } = {}) {
-  const renderer = drawing.create(canvas);
+  const renderer = drawing.create(canvas, { small });
   // Pictures and colours go to the screen as they are, like the 2D map.
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const shared = sharedUniforms();

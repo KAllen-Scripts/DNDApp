@@ -136,6 +136,75 @@ test('3D view: a 3D model takes the card\'s place once it has loaded, hides in t
   });
 });
 
+const key = (page, type, k) => page.document.dispatchEvent(new page.window.KeyboardEvent(type, { key: k, bubbles: true, cancelable: true }));
+/** Hold a key down until something is so. */
+async function hold(page, k, check, what) {
+  key(page, 'keydown', k);
+  try {
+    await until(check, what);
+  } finally {
+    key(page, 'keyup', k);
+  }
+}
+
+test('3D walk: you go at once and your token follows, as a move the server checks; a wall stops you', async () => {
+  await withPage(table(), async (page, t, { map, mine }) => {
+    const { view } = await enter(page);
+    const me = () => view.inside();
+    const token = () => t.maps.get(t.campaign.id, map.id).tokens.find((x) => x.id === mine.id);
+    me().view.yaw = Math.PI / 2; // to the right, towards the wolf and the wall
+    await hold(page, 'w', () => me().view.x > 25, 'walking');
+    await until(() => token().x > 150, 'the token following');
+    await until(() => Math.abs(token().x - me().walk.at.x) <= 18, 'the token in the square you stand in');
+    await hold(page, 'W', () => me().view.x > 47, 'reaching the wall');
+    key(page, 'keydown', 'w');
+    await new Promise((r) => { setTimeout(r, 500); });
+    key(page, 'keyup', 'w');
+    assert.ok(me().view.x < 50, 'the wall is at 50 ft');
+    assert.ok(token().x < 350);
+  });
+});
+
+test('3D walk: when the server says no, you are back where your token is, with its message', async () => {
+  await withPage(table(), async (page, t, { map, mine }) => {
+    const { view } = await enter(page);
+    view.inside().view.yaw = Math.PI / 2;
+    const state = (await page.module('map/state.js')).state;
+    const asked = state.guarded;
+    state.guarded = () => Promise.reject(new Error("There's a wall in the way."));
+    await hold(page, 'w', () => /wall in the way/.test(page.$('#map-status').textContent), 'the refusal');
+    await until(() => Math.abs(view.inside().view.x - 12.5) <= 2.5, 'being put back in the square of your token');
+    state.guarded = asked;
+    assert.match(page.$('#map-status').textContent, /wall in the way/);
+    assert.equal(t.maps.get(t.campaign.id, map.id).tokens.find((x) => x.id === mine.id).x, 87.5);
+  });
+});
+
+test('3D walk: E opens the door you face; the DM looking through a player\'s eyes walks nowhere', async () => {
+  await withPage(table(), async (page, t, { map }) => {
+    const url = `/campaigns/${t.campaign.id}/maps/${map.id}`;
+    const res = await t.request('PATCH', `${url}/walls`, { body: { add: { x1: 140, y1: 210, x2: 140, y2: 280, door: true } } });
+    assert.equal(res.statusCode, 200);
+    const { view } = await enter(page);
+    view.inside().view.yaw = Math.PI / 2;
+    await until(() => /E: Open the door/.test(page.$('#map-3d-hint').textContent), 'the offer');
+    key(page, 'keydown', 'e');
+    await until(() => t.maps.get(t.campaign.id, map.id).walls.some((w) => w.door && w.open), 'the door opening');
+    await until(() => /E: Close the door/.test(page.$('#map-3d-hint').textContent), 'the offer to close it');
+    view.inside().view.yaw = -Math.PI / 2;
+    await until(() => !/door/.test(page.$('#map-3d-hint').textContent), 'no door behind you');
+
+    const { state } = await page.module('map/state.js');
+    state.viewAs = { id: t.sam.id, name: 'Sam' };
+    const { x } = view.inside().view;
+    key(page, 'keydown', 'w');
+    await new Promise((r) => { setTimeout(r, 300); });
+    key(page, 'keyup', 'w');
+    assert.equal(view.inside()?.view.x ?? x, x);
+    state.viewAs = null;
+  });
+});
+
 test('3D view: the DM flies and sees everyone', async () => {
   await withPage(table({ as: 'dm' }), async (page) => {
     const { view } = await enter(page);

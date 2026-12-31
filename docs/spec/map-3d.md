@@ -7,7 +7,7 @@ Owner (2026-12-30): "We will go with a web assembly module to build this. The pl
 ## What runs where
 
 - **Rules stay where they are:** sight, heights, moves and who gets which token come from `packages/shared/src` and the server. The 3D view asks the same rules, from the camera's eye (`playerFogMask`). The server still picks the tokens.
-- **`map3d`** (Rust compiled to WebAssembly, `packages/map3d`): the number-crunching. Built: painting fog into a texture (`src/fog.rs`), the 3D shapes (`src/shapes.rs`), painting light (`src/light.rs`). To come: keeping the camera out of walls. It holds no game rules.
+- **`map3d`** (Rust compiled to WebAssembly, `packages/map3d`): the number-crunching. Built: painting fog into a texture (`src/fog.rs`), the 3D shapes (`src/shapes.rs`), painting light (`src/light.rs`), keeping walkers out of walls (`src/walk.rs`). It holds no game rules.
 - **three.js** (already served for the Deluxe dice) draws.
 
 ## The module
@@ -46,7 +46,8 @@ Kenny said to carry on with the plan as written (2026-12-30: "Let's continue"), 
 | A found secret door out of sight | Shows as wall again, as on the 2D map |
 | Ordinary doors out of sight | Stay as last seen (shut, if never seen) |
 | A map showing another of its pictures (a variant) | Uses that picture as the ground, with nothing standing on it |
-| Phones that must work | The owner's Galaxy A20e (Mali-G71 MP2, 3 GB, Android 11, no WebGPU, so WebGL 2 only) and every phone a player uses (**still to be named**) |
+| Desktop first | Kenny (2026-12-31): "Let's focus on the maps for desktops for now. Not even sure people will use phones anyway, so just focus on desktop support". No phone controls, no phone tests, no phone limits on models. What already works on a phone (looking round by dragging) stays. |
+| The PC to go by | Kenny's: RTX 3070, 2560x1440 at 1.5x. `/3d-check` there (2026-12-31): fog reads back right, sight at most 3.4 ms, 60 frames a second at its full 3782x1371 pixels. |
 
 ## How the 3D will work
 
@@ -55,11 +56,13 @@ Kenny said to carry on with the plan as written (2026-12-30: "Let's continue"), 
 - **Walls** go up to the map's wall height, with gaps for doors, windows and arches; doors swing live. Raised areas are platforms, pits are holes, bridges can be walked under, stairs and ladders are built, roofs double as ceilings.
 - **Fog on surfaces:** each surface looks up its own spot in the fog texture (nudged 0.6 ft off the surface): in sight is drawn normally, seen before is dimmed, never seen fades into the sky (black underground or in the dark). It follows Unseen parts, Remember explored and Darkness.
 - **Lights** come from `lightPolygons`, painted into a texture, so there are no real-time shadows.
-- **The eye** is at `eyeOf(token)`. The camera can run ahead of the server: new ground shows at once, new tokens when the move is confirmed.
+- **The eye** is at `eyeOf(token)`. The camera runs ahead of the server: new ground shows at once, new tokens when the move is confirmed.
+- **Walking** (`map/3d/walk.js`, rules in `shared/map-walk.js`): `map3d`'s `walk` slides you along what `blockingWalls` gives. The token follows as ordinary token moves (`PATCH …/tokens/:tid` with waypoints), at most every half second and when you stop; each leg is checked with `moveBlocked` before it's sent, and the server checks again. Refused, or moved by someone else: you glide to your token. A change of ground over 4 ft with no stairs or ladder needs Space held; sheer sides can't be climbed. A fight's movement is counted and shown, never stopped, as on the 2D map. No walking while riding, or in View as.
+- **Using things** (`map/3d/use.js`): E, or a click with the mouse held, does what the 2D map's own click does (`toggleDoor`, `useLink`, `takeDialog`), after your token has caught up with you. `marks.js` draws ways out and pings.
 - **The minimap** is the real 2D map (`#map-view`) moved into a corner, centred on the token and turned to face the way you look. Tap it to swap the big view.
 - **Tokens** are standing picture cards, sized by creature, that also check the fog. Things that don't block sight by the rules (shelves) can be tall in 3D, so a creature a player can see shows faintly through whatever stands in front.
 - **Things** (Stage 1) are a box or a drum of the thing's size with its own picture on top, and simple trees; models come in Stage 3.
-- **Phone budget:** about 60 draw calls and 100,000 triangles a frame, stepping the resolution down when slow.
+- **Slow machines:** the resolution steps down when frames stay over 40 ms.
 
 ## Figures: what creatures look like
 
@@ -71,7 +74,7 @@ Kenny (2026-12-30): "we will be adding in 3D character model support, with an op
 - **A model on a creature:** a field beside the token's `picture`, its file kept and served like token pictures (a route that checks the viewer and that they were sent that token). Its address and name must say nothing the token doesn't (a disguised or unnamed creature).
 - **The maker on the page:** a `MODELS` entry that loads the `.glb` (GLTFLoader, Stage 3), scales it to `tall`, shares one download between creatures with the same model, and honours `light`, `through` and `token.hidden`.
 - **The generator:** optional, on the server like all AI, as a background job that ends in an ordinary model file. So an uploaded model and a generated one are the same thing from there on, and everything works with no generator set up.
-- **To decide:** which local AI and on which machine (the phone that hosts can't run one; the PC might), who may make or upload models, the size limit for phones, whether figures move or stand still, which way they face (tokens have no facing today).
+- **To decide:** which local AI and on which machine (Kenny's RTX 3070 has 8 GB), who may make or upload models, how big a model may be, whether figures move or stand still, which way they face (tokens have no facing today).
 
 ## Stages
 
@@ -79,8 +82,8 @@ Each one's files, tests, size and risks: [research.md](../notes/3d-map/research.
 
 
 0. Groundwork and `/3d-check`: **built** (2026-12-30).
-1. Look around: walls, doors, floors, heights, roofs, fog, lights, sky, other tokens as standing cards, the 2D map as the minimap; the DM flies freely. **Built** (2026-12-30), seen in desktop Chrome only, no real phone yet.
-2. Walk: keys and mouse, a thumb stick and tap to walk; moves go through the server's checks every half second and on stopping; doors, loot, links, pings.
+1. Look around: walls, doors, floors, heights, roofs, fog, lights, sky, other tokens as standing cards, the 2D map as the minimap; the DM flies freely. **Built** (2026-12-30).
+2. Walk: keys and mouse; moves go through the server's checks every half second and on stopping; doors, loot, links, pings. **Built** (2026-12-31), for desktops.
 3. Assets: CC0 models for the most used things, simple shapes and cards for the rest, a height per thing, per-map 3D settings.
 4. Weather, water, flicker, quality levels, comfort settings, the DM's View as in 3D.
 5. Later, each optional: seeing over walls from above, sharper floors, spells in 3D.

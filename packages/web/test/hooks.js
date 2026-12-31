@@ -47,6 +47,7 @@ const MODULES = {
   'shared/map.js': '@dndapp/shared/map.js',
   'shared/map-design.js': '@dndapp/shared/map-design.js',
   'shared/map-3d.js': '@dndapp/shared/map-3d.js',
+  'shared/map-walk.js': '@dndapp/shared/map-walk.js',
   'shared/map-paint.js': '@dndapp/shared/map-paint.js',
   'shared/map-art.js': '@dndapp/shared/map-art.js',
   'shared/map-art-assets.js': '@dndapp/shared/map-art-assets.js',
