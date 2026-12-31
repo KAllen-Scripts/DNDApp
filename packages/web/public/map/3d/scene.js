@@ -4,7 +4,7 @@
  */
 import * as THREE from '/vendor/three/three.module.js';
 import { MAP_ART, ART_URL } from '/shared/map-art-library.js';
-import { bytes, plain, sharedUniforms, surface } from './surface.js';
+import { bytes, plain, SHARED, sharedUniforms, surface } from './surface.js';
 import { setSky, skyDome } from './sky.js';
 import { buildThings } from './things.js';
 
@@ -30,10 +30,10 @@ export function createDrawing(canvas, { small = false, onChange = () => {} } = {
   const loader = new THREE.TextureLoader();
   const pictures = new Map(); // art file -> texture, kept while the view is open
 
-  /** A material's texture shows plain grey until its picture has come. */
-  function show(material, url, { repeat = true } = {}) {
+  /** Put a picture in a uniform (a material's `picture`), which keeps what it has until the picture has come. */
+  function show(uniform, url, { repeat = true } = {}) {
     const use = (t) => {
-      material.uniforms.picture.value = t;
+      uniform.value = t;
       onChange();
     };
     const old = pictures.get(url);
@@ -60,8 +60,8 @@ export function createDrawing(canvas, { small = false, onChange = () => {} } = {
     if (materials[group]) return materials[group];
     const [kind, name] = group.split(':');
     const art = kind === 'wall' ? MAP_ART.walls[name]?.file : kind === 'roof' ? ROOF_ART[name] : GROUP_ART[kind];
-    const material = surface(shared, { picture: plain(128), defines: kind === 'roof' ? ['ABOVE_FOG'] : [] });
-    if (art) show(material, ART_URL + art);
+    const material = surface(shared, { picture: plain(128), defines: kind === 'roof' ? ['ABOVE_FOG'] : kind === 'ceiling' ? ['ROOMS_ONLY'] : [] });
+    if (art) show(material.uniforms.picture, ART_URL + art);
     materials[group] = material;
     return material;
   };
@@ -69,7 +69,7 @@ export function createDrawing(canvas, { small = false, onChange = () => {} } = {
   const shapes = new THREE.Group();
   const leaves = { mesh: null, doors: [], open: new Map() }; // open: door key -> how far (0 to 1)
   let things = new THREE.Group();
-  scene.add(shapes, things, skyDome(shared));
+  scene.add(shapes, things, skyDome(shared, SHARED));
 
   const throwAway = (group) => {
     group.removeFromParent();
@@ -112,7 +112,7 @@ export function createDrawing(canvas, { small = false, onChange = () => {} } = {
       if (doors.length) {
         materials.door ??= (() => {
           const material = surface(shared, { picture: plain(120, 85, 50) });
-          show(material, ART_URL + DOOR_ART);
+          show(material.uniforms.picture, ART_URL + DOOR_ART);
           return material;
         })();
         leaves.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0), materials.door, doors.length);
@@ -146,13 +146,13 @@ export function createDrawing(canvas, { small = false, onChange = () => {} } = {
 
     /** The ground's picture. */
     setFloor(url) {
-      for (const m of [ground, tops]) show(m, url, { repeat: false });
+      for (const m of [ground, tops]) show(m.uniforms.picture, url, { repeat: false });
     },
 
-    setSky: (map, mood, opts) => setSky(shared, map, mood, opts),
+    setSky: (map, list, { dm }) => setSky(shared, map, list, { dm, show: (uniform, art) => show(uniform, ART_URL + art) }),
     setSize: (width, depth) => shared.mapSize.value.set(width, depth),
 
-    /** Put one of the `fog`, `light` and `pits` textures in place. */
+    /** Put one of the `fog`, `light`, `pits` and `indoors` textures in place. */
     setTexture(name, data, width, height) {
       const t = shared[name].value;
       if (t.image.width === width && t.image.height === height) {
@@ -205,7 +205,7 @@ export function createDrawing(canvas, { small = false, onChange = () => {} } = {
       throwAway(things);
       for (const m of Object.values(materials)) m.dispose();
       for (const t of pictures.values()) t.dispose?.();
-      for (const name of ['fog', 'light', 'pits']) shared[name].value.dispose();
+      for (const name of ['fog', 'light', 'pits', 'indoors']) shared[name].value.dispose();
       renderer.dispose();
       renderer.forceContextLoss?.();
     },

@@ -7,7 +7,9 @@
 import { api, fileUrl } from '../../page/api.js';
 import { $ } from '../../page/dom.js';
 import { eyesOf, feetPerPx, knownDoors, doorKey, sceneNumbers } from '/shared/map-3d.js';
-import { eyeOf, groundAt, moveBlocked, pathCost, sightPolygon } from '/shared/map.js';
+import { isDark, outsideOf, roomsMask } from '/shared/map-sky.js';
+import { eyeOf, groundAt, moveBlocked, pathCost, sightPolygon, tokenGround } from '/shared/map.js';
+import { CLIMB_FT, raisedBy, solidsOf } from '/shared/map-walk.js';
 import { base, state } from '../state.js';
 import { tokenPicture } from '../map.js';
 import { viewer } from '../view-as.js';
@@ -21,7 +23,6 @@ import { usable } from './use.js';
 import { ping } from '../signals.js';
 import { createTokens } from './tokens.js';
 import { follow, initMinimap, isMapBig, rememberMap, restoreMap, setMapBig } from './minimap.js';
-import { isDark } from './sky.js';
 import { startMap3d } from './module.js';
 
 const SLOW_MS = 40; // a frame longer than this, for a while, steps the picture's sharpness down
@@ -36,7 +37,7 @@ let open = null; // what's open: { draw, fog, tokens, look, view, ... }
 let wired = false;
 
 const isPhone = () => document.documentElement.hasAttribute('data-phone') || matchMedia('(pointer: coarse)').matches;
-const HELP = { player: 'Click the view to look with the mouse (Esc lets it go) · W A S D walk · Shift run · E use · M map · P ping', dm: 'Click the view to look with the mouse (Esc lets it go) · W A S D fly · R F up, down · Shift faster · E doors · M map · P ping' };
+const HELP = { player: 'Click the view to look with the mouse (Esc lets it go) · W A S D walk · Shift run · Space jump, hold to climb · E use · M map · P ping', dm: 'Click the view to look with the mouse (Esc lets it go) · W A S D fly · R F up, down · Shift faster · E doors · M map · P ping' };
 const note = (text) => {
   $('#map-3d-note').textContent = text;
   $('#map-3d-note').hidden = !text;
@@ -171,13 +172,15 @@ async function shapes(mine, map) {
   build(mine, map);
   const k = feetPerPx(map);
   mine.draw.setSize(map.image.width * k, map.image.height * k);
-  mine.draw.setSky(map, scene.mood, { dm: mine.dm });
+  outside(mine, map);
   mine.fog.updatePits(map);
   const thingsKey = JSON.stringify([map.id, scene.things, map.raised, map.scale, map.image_key]);
   if (mine.thingsKey !== thingsKey) {
     mine.thingsKey = thingsKey;
     mine.draw.setThings(map, scene.things, $('#map-image'));
   }
+  mine.solids = solidsOf(map, scene.things);
+  mine.walk.setSolids(mine.solids);
   const floorKey = [map.id, scene.floor ?? map.image_key].join();
   if (mine.floorKey !== floorKey) {
     mine.floorKey = floorKey;
@@ -191,6 +194,17 @@ async function shapes(mine, map) {
       return null;
     }).catch((err) => say(`The floor's picture didn't load: ${err.message}`));
   }
+}
+
+/** The sky, the light, and which parts of the map are rooms under a ceiling. */
+function outside(mine, map) {
+  mine.draw.setSky(map, mine.scene, { dm: mine.dm });
+  const { indoors } = outsideOf(map, mine.scene);
+  const key = indoors === 'rooms' ? JSON.stringify([map.id, map.image, map.scale, map.grid, mine.scene.walls, mine.scene.doors]) : indoors;
+  if (mine.roomsKey === key) return;
+  mine.roomsKey = key;
+  const { data, width, height } = indoors === 'rooms' ? roomsMask(map, mine.scene, feetPerPx(map)) : { data: new Uint8Array([indoors === 'all' ? 255 : 0]), width: 1, height: 1 };
+  mine.draw.setTexture('indoors', data, width, height);
 }
 
 /** The triangles, with a way through every door this viewer knows of. */
@@ -228,15 +242,16 @@ const walks = (mine) => !mine.dm && !state.viewAs && !!mine.token && !mine.token
 function standing(mine, map) {
   const dark = isDark(map);
   mine.marks.update(map, state.signals, mine.fog.at);
-  mine.tokens.update(map, { me: mine.dm ? undefined : mine.token?.id, seen: mine.fog.at, light: () => (dark && !mine.dm ? 0.7 : 0.95), through: !mine.dm });
+  mine.tokens.update(map, { me: mine.dm ? undefined : mine.token?.id, seen: mine.fog.at, light: () => (dark && !mine.dm ? 0.7 : 0.95), through: !mine.dm, raised: (x, z, ground) => raisedBy(mine.solids ?? [], x, z, ground) });
   mine.pictures = [...state.tokenPictures.values()].filter(Boolean).length;
 }
 
 /** Where the viewer's eyes are now, in feet. */
 function eyes(mine, map) {
   const k = feetPerPx(map);
-  const e = eyeOf(map, mine.walk.token(map, mine.token));
-  return { x: e.x * k, y: e.z, z: e.y * k };
+  const me = mine.walk.token(map, mine.token);
+  const e = eyeOf(map, me);
+  return { x: e.x * k, y: e.z - tokenGround(map, me) - (me.elevation ?? 0) + mine.walk.foot(map, mine.token), z: e.y * k };
 }
 
 /** Arrive: a player in their token, looking the way they can see furthest; the DM at the token they picked, or over the map. */
@@ -246,7 +261,8 @@ function stand(mine, map) {
   const at = mine.dm ? map.tokens.find((t) => t.id === state.selected) : eyesOf(map, mine.who, state.selected);
   if (!at) {
     const deep = map.image.height * k;
-    Object.assign(view, { x: (map.image.width * k) / 2, z: deep * 0.95, y: Math.min(map.ceiling ? map.ceiling - 1 : Infinity, Math.max(20, deep * 0.35)), yaw: 0, pitch: map.ceiling ? -0.1 : -0.55 });
+    const under = map.ceiling && outsideOf(map, mine.scene).indoors === 'all' ? map.ceiling : null;
+    Object.assign(view, { x: (map.image.width * k) / 2, z: deep * 0.95, y: Math.min(under ? under - 1 : Infinity, Math.max(20, deep * 0.35)), yaw: 0, pitch: under ? -0.1 : -0.55 });
     return;
   }
   const e = eyeOf(map, at);
@@ -277,7 +293,7 @@ function keepUp(mine) {
     shapes(mine, map).catch((err) => say(err.message));
   }
   follows(mine, map);
-  mine.draw.setSky(map, mine.scene.mood, { dm: mine.dm });
+  outside(mine, map);
   return true;
 }
 
@@ -347,6 +363,7 @@ function hint(mine) {
     if (token.riding) parts.push("You're riding: move your mount on the 2D map, or get off first");
     else if (walk.edge?.sheer) parts.push('Too sheer to climb: go by the stairs or a ladder');
     else if (walk.edge) parts.push(`Hold Space to climb ${walk.edge.feet < 0 ? 'down' : 'up'} ${Math.abs(walk.edge.feet)} ft`);
+    else if (walk.push?.stops && walk.push.top - walk.foot(map, token) <= CLIMB_FT) parts.push('Hold Space to get on top');
     const entry = map.combat?.entries.find((x) => x.id === token.id);
     if (entry && token.move_speed) {
       const more = pathCost(map, [token, walk.at], token);
@@ -397,6 +414,7 @@ function loop(now) {
         mine.unseen = false;
         sight(mine);
       }
+      if (walk.rise(map, token, { ...held, seconds })) moving = true;
       walk.send(map, token, now);
     }
     // Someone else moved you, or the ground goes up or down: glide there.
@@ -404,7 +422,7 @@ function loop(now) {
     const far = Math.hypot(to.x - view.x, to.y - view.y, to.z - view.z);
     if (far > 0.01) {
       const part = far > FAR_FT ? 1 : 1 - Math.exp(-8 * seconds);
-      for (const c of ['x', 'y', 'z']) view[c] = far < 0.05 ? to[c] : view[c] + (to[c] - view[c]) * part;
+      for (const c of ['x', 'y', 'z']) view[c] = far < 0.05 || (c === 'y' && walk.air) ? to[c] : view[c] + (to[c] - view[c]) * part;
       moving = true;
     }
   }

@@ -1,7 +1,7 @@
 /**
  * The 3D view's controls, for a mouse and keyboard. Click the view and the mouse looks round (Esc lets it
  * go); without that, drag. W A S D or the arrows walk, or fly for the DM (with R and F for height, the
- * wheel, or the buttons on screen); Shift is faster. What the keys come to is `held()`; view.js moves you.
+ * wheel, or the buttons on screen); Shift is faster and Space jumps or, held, climbs. What the keys come to is `held()`; view.js moves you.
  */
 import { $ } from '../../page/dom.js';
 import { isMapBig } from './minimap.js';
@@ -27,6 +27,7 @@ export function createLook(canvas, view, { active, onChange, onPress, onMouse })
   };
   let drag = null;
   let fast = false;
+  let jump = false; // Space was pressed since the last frame, however briefly
   const locked = () => document.pointerLockElement === canvas;
   const turn = (yaw, pitch) => {
     view.yaw += yaw;
@@ -46,11 +47,11 @@ export function createLook(canvas, view, { active, onChange, onPress, onMouse })
   });
   on(canvas, 'pointermove', (e) => {
     if (e.pointerId !== drag?.id) return;
-    // The world follows the hand, about half a turn across the view.
-    const k = (Math.PI / 2 / Math.max(300, canvas.clientWidth)) * (e.pointerType === 'touch' ? 2 : 1.6);
+    // The view goes the way the mouse goes, as it does with the mouse held; a finger pulls the world along.
+    const k = (Math.PI / 2 / Math.max(300, canvas.clientWidth)) * (e.pointerType === 'touch' ? -2 : 1.6);
     const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
     Object.assign(drag, { x: e.clientX, y: e.clientY, far: drag.far + Math.abs(dx) + Math.abs(dy) });
-    turn(-dx * k, dy * k);
+    turn(dx * k, -dy * k);
   });
   on(canvas, 'pointerup', (e) => {
     if (e.pointerId !== drag?.id) return;
@@ -86,6 +87,7 @@ export function createLook(canvas, view, { active, onChange, onPress, onMouse })
       return;
     }
     down.add(HOLD[key]);
+    if (key === ' ' && !e.repeat) jump = true;
     fast = e.shiftKey;
   }, { capture: true });
   on(document, 'keyup', (e) => {
@@ -109,7 +111,9 @@ export function createLook(canvas, view, { active, onChange, onPress, onMouse })
     held(seconds) {
       const spin = both('turnRight', 'turnLeft');
       if (spin) turn(spin * TURN * seconds, 0);
-      return { forward: both('forward', 'back'), right: both('right', 'left'), up: both('up', 'down'), climb: down.has('climb'), fast };
+      const jumped = jump;
+      jump = false;
+      return { forward: both('forward', 'back'), right: both('right', 'left'), up: both('up', 'down'), climb: down.has('climb'), jump: jumped, fast };
     },
     /** The DM's flying, by what's held. True if anything moved. */
     fly({ forward, right, up, fast: quick }, seconds) {

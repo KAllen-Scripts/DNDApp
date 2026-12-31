@@ -20,7 +20,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 ## Current state (2026-12-30)
 
-**Being built: the 3D first-person map** ([docs/spec/map-3d.md](docs/spec/map-3d.md): the design and its stages). Stages 0 to 2 are in: a **3D** button on the map opens a first-person view with the player's own fog and the 2D map as the minimap; players walk their token about with keys and mouse, the DM flies. **Desktop only for now** (Kenny, 2026-12-31). Creatures are picture cards behind a small framework that 3D character models will plug into.
+**Being built: the 3D first-person map** ([docs/spec/map-3d.md](docs/spec/map-3d.md): the design and its stages). Stages 0 to 2 are in: a **3D** button on the map opens a first-person view with the player's own fog and the 2D map as the minimap; players walk their token about with keys and mouse (furniture is solid; Space jumps and climbs), the DM flies. The DM picks each map's sky and surroundings. **Desktop only for now** (Kenny, 2026-12-31). Creatures are picture cards behind a small framework that 3D character models will plug into.
 
 **What's built:** SPEC §6.1 is the list and docs/spec/ has each design. In short: transcript upload (or recording from Discord) → attendance → the archivist (an AI that owns the knowledge base) → per-player Q&A with privacy; notes; character sheets (several characters, Inventory, class/subclass/race features, Wild Shape, companions, item actions, level up, Review sheet); server-rolled 3D dice; maps (fog, walls, line of sight, heights, lights, combat, attacks and spells from the map, the world and travel, the map creator with realistic CC0 art); the DM's Bestiary, items and merchants; handouts, rests, campaign settings; the DM's wiki as its own space (stages 0 to 11), with a filtered Wiki tab for players; the phone layout; example data (`DATA_SET=example`).
 
@@ -28,7 +28,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 **Most recent work** (2026-10-28 to 2026-11-16, see the change log): the character sheet redesigned (one layout with a header and tabs, Play/Edit, conditions, a Spend list; a step-by-step builder where everything can be undone); a code review and tidy-up (dead code out, big files split, one list of shared modules); docs compacted and split; pick who to log in as on the example data; code in feature folders; Discord recording; the DM's own effects and NPC spells; spells that aren't attacks; casting from the sheet spends slots; the Bestiary; Items and Merchants moved into the wiki; level up; a shorter sheet; Ask's faster model (`MODEL_QA_FAST`).
 
-**Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **43**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **1,216 tests** (server 470, shared 309, web 437; all pass 2026-12-31, after 3D Stage 2). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
+**Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **43**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **1,223 tests** (server 470, shared 313, web 440; all pass 2026-12-31, after 3D skies and solid furniture). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
 
 **Live:** https://thepartyledger.fyi when the server runs on the owner's PC (Cloudflare Tunnel `thepartyledger` → `127.0.0.1:4400`, `cloudflared` as a Windows service, https forced). Merged PRs aren't live until his checkout is pulled and restarted (`npm run restart`); the permission check in a Remote Control session blocks that unless he says so in words. On 2026-10-28 `.env` had `DATA_SET=example` (the live server ran on the example data); take it out to go back to the real data. `API_key` in the repo root holds the Cloudflare token (git-ignored; never print or commit it). The in-app guide is ⚙ → About the app (`page/about-guide.js`; every feature PR updates it).
 
@@ -40,7 +40,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 ## Next steps
 
-0. **3D map** (docs/spec/map-3d.md): Stage 3, models for the things on the map (furniture is plain blocks today). Start from [docs/notes/3d-map/README.md](docs/notes/3d-map/README.md) (the pick-up guide, the full research and the prototypes). Kenny to try walking on his PC (docs/vscode-checks.md).
+0. **3D map** (docs/spec/map-3d.md): Stage 3, models for the things on the map (furniture is plain blocks today). Start from [docs/notes/3d-map/README.md](docs/notes/3d-map/README.md) (the pick-up guide, the full research and the prototypes). Kenny tried walking on 2026-12-31 and it works; his notes are done (change log).
 0. **3D character models, with an optional local AI to make them** (Kenny, 2026-12-30: "We will plot out the details later, but ensure there is a framework for that"): plan it with him; what's ready and what to decide is in docs/spec/map-3d.md, "Figures".
 
 0. **Campaign modules** (2026-11-30, stages 1 to 8 built; docs/spec/modules.md): Kenny to try them after a restart (docs/vscode-checks.md: the catalogue in play, the module builder with the real AI, badges, a page-changing module, ask_ai). Not heard yet: followers trailing a dragged leader, a companion's checks; the admin's Module requests will say what DMs want next.
@@ -197,6 +197,12 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-12-31: 3D map: skies, solid furniture, looking round the right way
+- From Kenny trying it on the Brined Eel. **Sky and surroundings** per map (Map settings → In 3D, or the creator's Look tab), Automatic by default; a ceiling now covers only rooms when there's a sky (`shared/map-sky.js`, `map/3d/sky.js`). **Furniture is solid** with jumping, climbing and standing on it, on the page only (`solidsOf` in shared/map-walk.js, `walk.rise`). Dragging no longer looks the wrong way.
+- What blocks tokens in 2D (barrels, the bar) still can't be climbed: the server refuses the move. Changing that is a rule for both maps; Kenny's call.
+- His 3D button was missing because his browser had old scripts (Cloudflare keeps .js for 4 hours, Next steps "Hosting"); clearing the browser's data fixed it. A lasting fix (a new address per version for every script) was offered, not answered yet.
+- Tests: shared map-sky; web map-3d-walk, map-3d-view, map-flying, creator-tools; server map-scene. Looked at in Chrome: every sky, the tavern inside and out, on and off a table.
 
 ### 2026-12-31: 3D map, Stage 2: walking, for desktops
 - Kenny: "just focus on desktop support". Keys and mouse only; the phone parts of the plan are dropped for now. Sharper picture on PCs (edges smoothed, up to 2x pixels).

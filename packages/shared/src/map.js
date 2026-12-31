@@ -13,6 +13,7 @@ import { normalizeDesign } from './map-design.js';
 import { normalizeSenses } from './senses.js';
 import { MAX_HEIGHT_FT, WALL_HEIGHT_FT, normalizeClimbs, normalizeRaised, normalizeRoofs } from './map-height.js';
 import { normalizeWalls, pointInPolygon, wallBetween } from './map-sight.js';
+import { normalizeOutside } from './map-sky.js';
 import { normalizeEncounters, normalizeJourney, normalizePlaces, normalizeRoads } from './map-world.js';
 export * from './map-world.js';
 export * from './map-sight.js';
@@ -427,6 +428,8 @@ export function normalizeMap(input = {}) {
     // A ceiling over the whole map (a dungeon, a cave), in feet; null for open sky outside the roofs.
     weather: WEATHER.includes(m.weather) ? m.weather : 'none',
     ceiling: m.ceiling == null ? null : round(num(m.ceiling, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1),
+    // The sky over it and the land round it in 3D: { sky, land }, null for Automatic.
+    outside: normalizeOutside(m.outside),
     // How tall its walls are (feet) for flyers going over them; null: WALL_HEIGHT_FT.
     wall_height: m.wall_height == null ? null : round(num(m.wall_height, { min: 1, max: MAX_HEIGHT_FT, fallback: WALL_HEIGHT_FT }), 1),
     // The AI drafting walls from the picture (the DM's; players never get it).

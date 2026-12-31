@@ -4,6 +4,7 @@
  */
 import { KIND_LABELS, noteOnMap, onGone, onMap, renderGrid, select, show, toImage } from './map.js';
 import { PIN_MAP_KINDS, TOKEN_COLORS, TOKEN_KINDS, TOKEN_KIND_NAMES, TOKEN_SIZES, TOKEN_SIZE_NAMES, UNITS } from '/shared/map.js';
+import { LANDS, SKIES } from '/shared/map-sky.js';
 import { api } from '../page/api.js';
 import { base, downloadUvtt, report, state, status } from './state.js';
 import { creatureList, creatureSaved } from '../creatures/creatures.js';
@@ -119,6 +120,14 @@ export function settingsDialog() {
   // Flying (owner, 2026-11-28): how tall the walls are, and a ceiling over the whole map (a dungeon, a cave).
   const wallHeight = h('input', { type: 'number', min: '1', max: '1000', step: '1', value: map.wall_height ?? '', placeholder: '10', 'aria-label': 'Wall height in feet' });
   const ceiling = h('input', { type: 'number', min: '1', max: '1000', step: '1', value: map.ceiling ?? '', placeholder: 'open sky', 'aria-label': 'Ceiling height in feet' });
+  // What 3D shows over the map and past its edge.
+  const outsidePick = (list, value, label) => {
+    const el = h('select', { 'aria-label': label }, new Option('Automatic', ''), ...Object.entries(list).map(([k, name]) => new Option(name, k)));
+    el.value = value ?? '';
+    return el;
+  };
+  const sky = outsidePick(SKIES, map.outside?.sky, 'Sky in 3D');
+  const land = outsidePick(LANDS, map.outside?.land, 'Beyond the edge in 3D');
   const feetOrNull = (el) => (Number(el.value) >= 1 ? Math.min(1000, Number(el.value)) : null);
 
   const draft = () => (hasGrid.checked && Number(size.value) >= 4 ? { size: Number(size.value), x: Number(gx.value) || 0, y: Number(gy.value) || 0 } : null);
@@ -178,7 +187,7 @@ export function settingsDialog() {
     const d = Number(distance.value);
     const scale = d > 0 && (per.value === 'width' || grid) ? { distance: d, unit: unit.value, per: per.value } : null;
     const seen = who.read();
-    const saved = await api('PATCH', `${base()}/${map.id}`, { name: name.value.trim() || map.name, kind: kind.value, shown: seen.shown, shown_to: seen.to, grid, scale, wall_height: feetOrNull(wallHeight), ceiling: feetOrNull(ceiling), ...(PIN_MAP_KINDS.includes(kind.value) && { encounters: enc.read() }) });
+    const saved = await api('PATCH', `${base()}/${map.id}`, { name: name.value.trim() || map.name, kind: kind.value, shown: seen.shown, shown_to: seen.to, grid, scale, wall_height: feetOrNull(wallHeight), ceiling: feetOrNull(ceiling), outside: { sky: sky.value || null, land: land.value || null }, ...(PIN_MAP_KINDS.includes(kind.value) && { encounters: enc.read() }) });
     onMap(saved);
   };
   dialog.replaceChildren(
@@ -200,6 +209,9 @@ export function settingsDialog() {
       h('h3', {}, 'Flying'),
       h('div', { class: 'map-row' }, field('Walls are (ft tall)', wallHeight), field('Ceiling over the whole map (ft)', ceiling)),
       h('p', { class: 'muted small' }, "Flyers go over walls they're higher than (obstacles are 5 ft). A ceiling (or a Roof in Edit map, for part of the map) keeps them below it and stops them flying over the walls under it. Leave the ceiling empty for open sky."),
+      h('h3', {}, 'In 3D'),
+      h('div', { class: 'map-row' }, field('Sky', sky), field('Beyond the edge', land)),
+      h('p', { class: 'muted small' }, "Automatic goes by the map's light and the ground along its edge. Under a sky, a ceiling only covers the rooms (what's closed in by walls and doors); No sky puts it over everything."),
       encSection,
       h('h3', {}, 'Other pictures'),
       h('p', { class: 'muted small' }, 'The same map at night, after a fire, with a secret door showing… Each is stretched to fit this map, so everything stays in place. Pick which one everyone sees in the map bar.'),

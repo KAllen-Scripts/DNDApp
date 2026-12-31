@@ -205,6 +205,41 @@ test('3D walk: E opens the door you face; the DM looking through a player\'s eye
   });
 });
 
+test('regression: in 3D, dragging the mouse looks the way it goes: right is right, up is up', async () => {
+  await withPage(table(), async (page) => {
+    const { view } = await enter(page);
+    const { canvas, view: eye } = view.inside();
+    const was = { ...eye };
+    page.pointer(canvas, 'pointerdown', { clientX: 100, clientY: 100, pointerType: 'mouse' });
+    page.pointer(canvas, 'pointermove', { clientX: 160, clientY: 80, pointerType: 'mouse' });
+    assert.ok(eye.yaw > was.yaw, 'right (clockwise on the map)');
+    assert.ok(eye.pitch > was.pitch, 'up');
+    page.pointer(canvas, 'pointerup', { clientX: 160, clientY: 80, pointerType: 'mouse' });
+  });
+});
+
+test('3D walk: a table stops you; held, Space takes you up onto it, and you stand there until you walk off; a tap jumps', async () => {
+  await withPage(table(), async (page) => {
+    const { view } = await enter(page);
+    const me = () => view.inside();
+    const foot = () => me().walk.foot(me().map, me().token);
+    me().walk.setSolids([{ x: 25, z: 37.5, hw: 3, hd: 3, cos: 1, sin: 0, round: false, bottom: 0, top: 3, flat: true, lines: [22.5, 35, 27.5, 35, 27.5, 35, 27.5, 40, 27.5, 40, 22.5, 40, 22.5, 40, 22.5, 35] }]);
+    me().view.yaw = Math.PI / 2;
+    key(page, 'keydown', 'w');
+    await until(() => /Hold Space to get on top/.test(page.$('#map-3d-hint').textContent), 'the table in the way');
+    assert.ok(me().view.x < 22 && foot() === 0);
+    key(page, 'keydown', ' ');
+    await until(() => foot() === 3 && me().walk.at.x * (5 / 35) > 23, 'standing on it');
+    key(page, 'keyup', ' ');
+    key(page, 'keyup', 'w');
+    key(page, 'keydown', ' ');
+    key(page, 'keyup', ' ');
+    await until(() => foot() > 4, 'a jump, however short the press');
+    await until(() => foot() === 3, 'landing on the table');
+    await hold(page, 'w', () => foot() === 0, 'walking off it');
+  });
+});
+
 test('3D view: the DM flies and sees everyone', async () => {
   await withPage(table({ as: 'dm' }), async (page) => {
     const { view } = await enter(page);

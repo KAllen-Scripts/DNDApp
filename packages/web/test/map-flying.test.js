@@ -94,10 +94,12 @@ test('the DM drags a roof at the height in the box, clicks it to change its heig
     page.click('#map-settings');
     page.type('#map-dialog [aria-label="Wall height in feet"]', '25');
     page.type('#map-dialog [aria-label="Ceiling height in feet"]', '30');
+    page.type('#map-dialog [aria-label="Sky in 3D"]', 'sunset');
     page.submit('#map-dialog form');
     await page.settle();
     const m = await mapOf(t, map);
     assert.deepEqual([m.wall_height, m.ceiling], [25, 30]);
+    assert.deepEqual(m.outside, { sky: 'sunset', land: null });
   });
 });
 

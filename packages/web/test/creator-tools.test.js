@@ -390,10 +390,14 @@ test('creator tools: the look (light, grid on the picture, shadows, glow, blendi
     page.type('#creator-preview-look', false);
     page.type('#creator-show-grid', false);
     assert.deepEqual(design().look, { void: '#203040', grid: 'dark', shadows: false, glow: false, mood: 'night', soft: false });
+    // The sky and the land round it in 3D.
+    page.type('#creator-sky', 'bloodmoon');
+    page.type('#creator-land', 'hills');
+    page.type('#creator-land', '');
     tool(page, 'room');
     drag(page, [2, 2], [6, 6]);
     await saveAndClose(page, 'Night');
-    assert.deepEqual(t.maps.list(t.campaign.id)[0].design.look, { void: '#203040', grid: 'dark', shadows: false, glow: false, mood: 'night', soft: false });
+    assert.deepEqual(t.maps.list(t.campaign.id)[0].design.look, { void: '#203040', grid: 'dark', shadows: false, glow: false, mood: 'night', soft: false, sky: 'bloodmoon' });
   });
 });
 
