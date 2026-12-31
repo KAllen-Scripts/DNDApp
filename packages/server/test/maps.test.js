@@ -964,7 +964,8 @@ test('doors players open, locked doors, obstacles they see over, and what player
     assert.equal(view.doors[0].open, true);
     // Over the roof to the goblin: obstacles don't block sight.
     assert.deepEqual(view.tokens.map((x) => x.name).sort(), ['Goblin', 'Thorin']);
-    // ...but he can't walk through it.
+    // ...but he can't walk through it once the DM says it can't be climbed.
+    await walls({ sheer: roof.id });
     const move = (x, y) => t.request('PATCH', `${base}/tokens/${thorin.id}`, { as: t.sam.token, body: { x, y } });
     assert.equal((await move(402.5, 245)).statusCode, 200);
     assert.equal((await move(472.5, 87.5)).statusCode, 400, 'through the roof line');

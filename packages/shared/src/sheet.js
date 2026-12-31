@@ -21,7 +21,7 @@ import { d20Rule, featsOf } from './feats.js';
 import { str, int, newId } from './clean.js';
 import { conditionEffects, normalizeConditions } from './conditions.js';
 import { normalizeDowntime } from './downtime.js';
-import { sheetFlight } from './flight.js';
+import { climbsBy, isAthlete, jumpHeight, sheetFlight } from './flight.js';
 import { moduleSheetEffects } from './module-sheet.js';
 import { normalizeLanguages, normalizeTools } from './tools.js';
 import { normalizeTimers } from './durations.js';
@@ -670,6 +670,10 @@ export function computeSheet(sheet, { weight = 'capacity', edition = '2014', she
   values.fly_hover = flight.hover;
   values.fly_from = flight.from;
   values.fly_sources = flight.sources;
+  // Climbing at no extra cost, and jumping (flight.js). A 2024 Thief may jump with Dexterity.
+  const secondStory = ed === '2024' && subOf('rogue') === 'thief' && levelIn('rogue') >= 3;
+  values.climbs_by = climbsBy(sheet, { edition: ed, levelIn, subOf });
+  values.jump = jumpHeight(secondStory ? Math.max(mod('str'), mod('dex')) : mod('str'), { from: isAthlete(sheet) ? 5 : 10 });
 
   // Rolls made with disadvantage: Stealth in noisy armour; Strength, Dexterity and Constitution when heavily encumbered.
   const disadvantage = [];

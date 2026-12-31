@@ -104,7 +104,7 @@ test('3D walk: which things are solid, what can be stood on, and nothing holds s
   // A pixel is half a foot. The barrel has its outline as walls, as on a map from the creator.
   const thing = (a, x, y, w = 20, h = 10, rot = 0) => ({ a, x, y, w, h, rot });
   const barrel = box(95, 95, 105, 105);
-  const map = mapOf({ walls: barrel.map(([x, y], i) => wall(x, y, ...barrel[(i + 1) % 4], { kind: 'low' })), raised: [{ points: box(140, 0, 200, 60), height: 10 }] });
+  const map = mapOf({ walls: barrel.map(([x, y], i) => wall(x, y, ...barrel[(i + 1) % 4], { kind: 'low', sheer: true })), raised: [{ points: box(140, 0, 200, 60), height: 10 }] });
   const things = [thing('table', 40, 40, 20, 10, 90), thing('barrel', 100, 100, 10, 10), thing('tall_grass', 40, 100), thing('chandelier', 40, 40), thing('tree', 40, 160, 20, 20), thing('chest', 170, 30, 10, 10)];
   const solids = solidsOf(map, things);
   assert.equal(solids.length, 3, "the table, the tree and the chest; not what's pushed through or hangs, nor what the map's walls keep everyone out of");
@@ -118,4 +118,18 @@ test('3D walk: which things are solid, what can be stood on, and nothing holds s
   assert.deepEqual(inTheWay(solids, 23.5, 20, 2), [], 'high enough in a jump');
   assert.deepEqual(inTheWay(solids, 20, 20, 0), [], 'already in it: free to walk out');
   assert.deepEqual([raisedBy(solids, 20, 20, 0), raisedBy(solids, 20, 80, 0), raisedBy(solids, 85, 15, 10)], [3, 0, 2], 'put down on the table, by the tree, on the chest up on the ledge');
+});
+
+test('3D walk: crates and fences are solids to climb over, and a crate walked round isn\'t climbed', () => {
+  const sides = box(95, 95, 105, 105);
+  const crate = sides.map(([x, y], i) => wall(x, y, ...sides[(i + 1) % 4], { kind: 'low', tall: 3, group: 'crate00' }));
+  const map = mapOf({ walls: [...crate, wall(60, 0, 60, 60, { kind: 'low' })] });
+  assert.equal(walkWalls(map, token).length, 0, 'no lines nobody can cross');
+  const [thing, fence] = solidsOf(map, [{ a: 'crate', x: 100, y: 100, w: 10, h: 10, rot: 0 }]);
+  assert.deepEqual([thing.top, fence.top, fence.flat], [3, 3, true]);
+  assert.deepEqual([standsOn([fence], 30, 15, 3), standsOn([fence], 32, 15, 3), inTheWay([fence], 29, 15, 0).length], [3, -Infinity, 1]);
+  const from = { ...token, x: 85, y: 105 };
+  const round = walkedMove(map, from, line([85, 105], [85, 85], [115, 85], [115, 105]));
+  assert.equal(pathCost(map, legs(from, round), from).climb, 0);
+  assert.equal(pathCost(map, legs(token, walkedMove(map, token, line([45, 45], [85, 45]))), token).climb, 3, 'over the fence, as they went');
 });

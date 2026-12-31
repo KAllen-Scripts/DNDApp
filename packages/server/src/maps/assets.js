@@ -22,7 +22,7 @@ export function normalizeMapAsset(x = {}) {
     // The picture's size in pixels, for its shape on the map.
     width: dim(x.width),
     height: dim(x.height),
-    // What it blocks when placed (the DM can change it on each one placed): nothing, movement (an obstacle), or sight and movement (a wall).
+    // What it blocks when placed (the DM can change it on each one placed): nothing, the way (an obstacle, climbed over), or sight and movement (a wall).
     blocks: BLOCKS.includes(x.blocks) ? x.blocks : 'none',
     created_by: x.created_by ?? null,
     created_at: String(x.created_at ?? ''),

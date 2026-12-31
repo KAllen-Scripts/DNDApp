@@ -154,10 +154,17 @@ export function sheetHeader(ctx) {
     flyingBy.value = choices.some((s) => s.id === state.sheet.flying) ? state.sheet.flying : '';
     flyStat.title = [state.calc.values.fly_from, ...sources.filter((s) => s.note && (s.always || s.id === state.sheet.flying)).map((s) => `${s.name}: ${s.note}`)].filter(Boolean).join('. ');
   });
+  // Resting on Speed says how high and far they jump, and what climbing costs them (flight.js).
+  const speedStat = stat(auto('speed', { label: 'Speed (feet)' }), 'Speed', 'big');
+  state.renders.push(() => {
+    const { jump, climbs_by } = state.calc.values;
+    const long = state.calc.scores?.str;
+    speedStat.title = jump ? `Jump: ${jump.run} ft up${long ? ` or ${long} ft along` : ''} after a ${jump.from} ft run, ${jump.stand}${long ? ` or ${Math.floor(long / 2)}` : ''} standing. Climbing costs ${climbs_by ? `1 ft a foot (${climbs_by})` : '2 ft a foot'}.` : '';
+  });
   const numbers = h('div', { class: 'sh-numbers' },
     stat(auto('ac', { label: 'Armour class' }), 'AC', 'big'),
     stat(auto('initiative', { kind: 'bonus', label: 'Initiative' }), 'Initiative', 'big', () => ({ ...check('initiative', 'Initiative', { ability: 'dex', initiative: true })(), advantage: ctx.rollAdvantage(state.calc, { initiative: true }), initiative: true })),
-    stat(auto('speed', { label: 'Speed (feet)' }), 'Speed', 'big'),
+    speedStat,
     flyStat,
     stat(auto('proficiency_bonus', { kind: 'bonus', label: 'Proficiency bonus' }), 'Prof', 'big'),
     dc,

@@ -14,7 +14,7 @@ import { tokenSenses } from './senses.js';
  * tokens). A door is a wall that can be open (blocks nothing) or closed,
  * and locked (players can't open it). A secret door looks like wall to
  * players until it's found (`revealed`: the DM revealed it, or it was
- * opened). An obstacle ('low') blocks only movement.
+ * opened). An obstacle ('low') doesn't block sight; it's climbed over (map-height.js), or stops movement if it's `sheer`.
  */
 export function normalizeWalls(list, image = {}) {
   const { width = 1, height = 1 } = image;
@@ -40,8 +40,11 @@ export function normalizeWalls(list, image = {}) {
       ...(door && w.secret === true ? { secret: true, revealed: open || w.revealed === true } : {}),
       // A one-way wall (not a door or obstacle) blocks sight only for someone on its blind side (see oneWayBlocks).
       ...(!door && w.kind !== 'low' && w.one_way === true ? { one_way: true } : {}),
+      // An obstacle: how tall it is (feet, a crate's or a bar's; else LOW_WALL_FT), and whether it can't be climbed (a window's can't).
+      ...(!door && w.kind === 'low' && num(w.tall, { min: 0.5, max: 100, fallback: null }) != null ? { tall: round(num(w.tall, { min: 0.5, max: 100 }), 1) } : {}),
+      ...(!door && w.kind === 'low' && typeof w.sheer === 'boolean' ? { sheer: w.sheer } : {}),
       source: pick(w.source, WALL_SOURCES, 'dm'),
-      // The pieces of one curved wall share a group, so they're erased together.
+      // The pieces of one curved wall, and the sides of one thing, share a group, so they're erased together.
       ...(typeof w.group === 'string' && isTokenId(w.group) ? { group: w.group } : {}),
     });
   }

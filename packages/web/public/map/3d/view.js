@@ -9,7 +9,7 @@ import { $ } from '../../page/dom.js';
 import { eyesOf, feetPerPx, knownDoors, doorKey, sceneNumbers } from '/shared/map-3d.js';
 import { isDark, outsideOf, roomsMask } from '/shared/map-sky.js';
 import { eyeOf, groundAt, moveBlocked, pathCost, sightPolygon, tokenGround } from '/shared/map.js';
-import { CLIMB_FT, raisedBy, solidsOf } from '/shared/map-walk.js';
+import { raisedBy, solidsOf } from '/shared/map-walk.js';
 import { base, state } from '../state.js';
 import { tokenPicture } from '../map.js';
 import { viewer } from '../view-as.js';
@@ -363,7 +363,7 @@ function hint(mine) {
     if (token.riding) parts.push("You're riding: move your mount on the 2D map, or get off first");
     else if (walk.edge?.sheer) parts.push('Too sheer to climb: go by the stairs or a ladder');
     else if (walk.edge) parts.push(`Hold Space to climb ${walk.edge.feet < 0 ? 'down' : 'up'} ${Math.abs(walk.edge.feet)} ft`);
-    else if (walk.push?.stops && walk.push.top - walk.foot(map, token) <= CLIMB_FT) parts.push('Hold Space to get on top');
+    else if (walk.push?.stops) parts.push('Hold Space to climb it');
     const entry = map.combat?.entries.find((x) => x.id === token.id);
     if (entry && token.move_speed) {
       const more = pathCost(map, [token, walk.at], token);

@@ -37,7 +37,7 @@ export const TOOLS = [
   ['area', 'Area', 'S', 'Drag a rectangle to copy, cut or clear a piece of the map, or keep it as a stamp.'],
 ];
 
-const BLOCK_NAMES = { none: 'Nothing', low: 'Movement (an obstacle)', wall: 'Sight and movement (a wall)' };
+const BLOCK_NAMES = { none: 'Nothing', low: 'The way (climbed over)', wall: 'Sight and movement (a wall)' };
 const LAYER_NAMES = [[0, 'On the floor (under walls)'], [1, 'Standing'], [2, 'Overhead (over everything)']];
 const OPENING_NAMES = { door: 'Door', secret: 'Secret door', window: 'Window', arch: 'Archway' };
 const WALL_TYPE_CHOICES = { wall: 'Wall', low: 'Low wall or fence' };

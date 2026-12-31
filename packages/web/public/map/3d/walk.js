@@ -3,21 +3,23 @@
  * moves the server checks (shared/map-walk.js), every half second and when you stop. If the server says no,
  * you're back where your token is. Where you are is `at`, in the map's pixels.
  *
- * Furniture is solid here and only here: you go round it, or jump or climb onto it. How high your feet are is
- * this page's own business; the server's token is on the same square either way.
+ * Furniture and obstacles are solid: you go round them, or jump or climb onto them. How high you jump is your
+ * token's (`jump`, by your Strength); how high your feet are is this page's own business: the server's token is
+ * on the same square either way, and pays for climbing obstacles (pathCost).
  */
 import { api } from '../../page/api.js';
 import { feetPerPx } from '/shared/map-3d.js';
 import { squarePx } from '/shared/map.js';
-import { isFlying, tokenGround, tokenTall } from '/shared/map.js';
-import { CLIMB_FT, inTheWay, overSolid, raisedBy, standsOn, STEP_OVER_FT, stepBetween, tokenAt, walkedMove, walkWalls } from '/shared/map-walk.js';
+import { FALL_CONDITIONS, isFlying, tokenGround, tokenTall } from '/shared/map.js';
+import { inTheWay, overSolid, raisedBy, standsOn, STEP_OVER_FT, stepBetween, tokenAt, walkedMove, walkWalls } from '/shared/map-walk.js';
 import { base, report, state } from '../state.js';
 import { onMap } from '../map.js';
 
 const WALK = 10; // feet a second
 const RUN = 20;
 const WIDE = 1.1; // feet from your middle to a wall: half its thickness, and a little
-const JUMP = 14.5; // feet a second upwards: about 3 ft high
+const USUAL = { run: 3, stand: 1, from: 10 }; // Strength 10
+const HOP = 0.5; // feet: a jump too weak to count still shows
 const FALL = 34; // feet a second, each second
 const CLIMB = 7; // feet a second
 const SEND_MS = 500;
@@ -41,6 +43,7 @@ export function createWalk(map3d) {
   let solids = []; // what stands on the map (solidsOf)
   let foot = null; // how high your feet are, in feet; null: where the token stands
   let speed = 0; // upwards
+  let runUp = 0; // feet walked without stopping: a jump goes higher after enough of them
   let trail = [];
   let known = null; // where the server has the token
   let sent = null; // where it will be once the server has taken what was sent
@@ -53,6 +56,7 @@ export function createWalk(map3d) {
     Object.assign(walk, { id: token.id, at: { x: token.x, y: token.y, under: !!token.under }, edge: null, push: null, air: false });
     foot = null;
     speed = 0;
+    runUp = 0;
     known = sent = { x: token.x, y: token.y };
     trail = [walk.at];
   };
@@ -89,12 +93,16 @@ export function createWalk(map3d) {
     const was = walk.foot(map, token);
     const ground = groundOf(map, token);
     const floor = Math.max(ground, standsOn(solids, walk.at.x * k, walk.at.y * k, was));
-    if (climb && !jump && walk.push && walk.push.top - ground <= CLIMB_FT && speed <= CLIMB) {
+    if (climb && !jump && walk.push && speed <= CLIMB) {
       foot = Math.min(walk.push.top, was + CLIMB * seconds);
       speed = 0;
     } else {
-      if (was - floor < 0.01 && jump) speed = JUMP;
-      else if (was <= floor || (speed === 0 && was - floor <= STEP_OVER_FT)) {
+      const held = (token.conditions ?? []).some((c) => FALL_CONDITIONS.includes(c)); // prone, grappled...: no jumping
+      if (was - floor < 0.01 && jump && !held) {
+        const high = token.jump ?? USUAL;
+        speed = Math.sqrt(2 * FALL * Math.max(HOP, runUp >= high.from ? high.run : high.stand));
+        runUp = 0;
+      } else if (was <= floor || (speed === 0 && was - floor <= STEP_OVER_FT)) {
         foot = floor;
         speed = 0;
         return false;
@@ -129,7 +137,10 @@ export function createWalk(map3d) {
   walk.step = (map, token, { forward, right, yaw, fast, climb, seconds, now }) => {
     walk.edge = null;
     walk.push = null;
-    if (!forward && !right) return null;
+    if (!forward && !right) {
+      runUp = 0;
+      return null;
+    }
     const k = feetPerPx(map);
     const feet = walk.foot(map, token);
     const blocks = inTheWay(solids, walk.at.x * k, walk.at.y * k, feet);
@@ -168,8 +179,10 @@ export function createWalk(map3d) {
       if (!last || Math.hypot(at.x - last.x, at.y - last.y) > squarePx(map) / 4) trail.push(walk.at);
       if (trail.length > LONGEST) trail = trail.filter((_, i) => i % 2 === 0);
       lastStep = now;
+      if (!walk.air) runUp += Math.hypot(moved.x, moved.y);
       return moved;
     }
+    runUp = 0;
     return null;
   };
 

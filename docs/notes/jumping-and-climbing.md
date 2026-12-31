@@ -239,6 +239,8 @@ Strictly, a Strength 8 or 10 character's standing jump is 1 ft, which is less th
 
 ## Questions for Kenny
 
+**Answered 2026-12-31:** "Let's build the basics for now. For your questions, use the rules as intended from the books." Built: real jumps, climbing over obstacles on both maps, the books' price, the DM's "can't be climbed" mark. On 3 the books give no highest climb, so height and Strength don't limit it. Rabbit Hop is to be "its separate thing, as a feature or ability", later, with the satyr's leap and question 7's extras. A centaur's dearer climbing (4 ft extra) isn't built either.
+
 1. **Should Space use each character's real jump, with a small hop for show?** Suggest yes (option C).
 2. **Can everyone climb over barrels, crates, bars and fences, on both maps, for extra movement?** Suggest yes, with no roll.
 3. **Should how high you can climb depend on your height and Strength, instead of 8 ft for everyone?** Suggest yes.

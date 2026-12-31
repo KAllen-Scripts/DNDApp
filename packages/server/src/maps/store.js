@@ -13,7 +13,8 @@
  */
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { MAX_CLIMBS, MAX_RAISED, MAX_ROOFS, MAX_LIGHTS, MAX_LINKS, MAX_TERRAIN, MAX_WALLS, PLAYER_KINDS, normalizeMap, normalizePins, blockingWalls, shownTo, placeRevealedTo, canSee, canSeeToken, doorKnown, parseHeight, healthOf, ownToken, speedFromText, hasClimbSpeed, flyFromText, flyMaxFromText, hoverFromText, stepTurn, LAIR_TURN } from '@dndapp/shared/map.js';
+import { abilityModifier, FALL_CONDITIONS, MAX_CLIMBS, MAX_RAISED, MAX_ROOFS, MAX_LIGHTS, MAX_LINKS, MAX_TERRAIN, MAX_WALLS, PLAYER_KINDS, normalizeMap, normalizePins, blockingWalls, shownTo, placeRevealedTo, canSee, canSeeToken, doorKnown, parseHeight, healthOf, ownToken, speedFromText, hasClimbSpeed, flyFromText, flyMaxFromText, hoverFromText, stepTurn, LAIR_TURN } from '@dndapp/shared/map.js';
+import { jumpHeight } from '@dndapp/shared/flight.js';
 import { DESIGN_CELL, designToMap } from '@dndapp/shared/map-design.js';
 import { computeSheet } from '@dndapp/shared/sheet.js';
 import { activeForm, formHasHp, setFormHp } from '@dndapp/shared/wild-shape.js';
@@ -61,7 +62,7 @@ function doorSeen(map, polygons, w) {
  * to other maps (`source: 'creator'`), replacing those from the design saved before. What
  * the DM drew on the map, or the AI or a file added, stays. A creator wall
  * that's the same as before keeps its id, and a door keeps whether it's open
- * or locked (a secret door, whether it's been found); a way to another map
+ * or locked (a secret door, whether it's been found) and an obstacle whether it can be climbed; a way to another map
  * from the same place to the same map keeps its id. `cell`: the pixels a
  * square of the map's picture.
  */
@@ -75,7 +76,7 @@ export function applyDesign(m, design, cell = DESIGN_CELL) {
     const old = before.get(key(w));
     const id = old && !used.has(old.id) ? old.id : newTokenId();
     used.add(id);
-    return { ...w, id, open: !!(w.door && old?.open), locked: !!(w.door && old?.locked), ...(w.secret && { revealed: !!old?.revealed }), source: 'creator' };
+    return { ...w, id, open: !!(w.door && old?.open), locked: !!(w.door && old?.locked), ...(w.secret && { revealed: !!old?.revealed }), ...(w.kind === 'low' && typeof old?.sheer === 'boolean' && { sheer: old.sheer }), source: 'creator' };
   });
   m.walls = [...own, ...walls.slice(0, Math.max(0, MAX_WALLS - own.length))];
   const linkKey = (l) => [l.x, l.y, l.to].join();
@@ -97,6 +98,21 @@ export function applyDesign(m, design, cell = DESIGN_CELL) {
   if (!m.scale?.distance) m.scale = g.scale;
   m.design = design;
   return m;
+}
+
+/**
+ * Maps saved before obstacles could be climbed (2026-12-31): what the design says about each obstacle that
+ * nothing is known about yet: how tall a thing is, its sides as one thing, and that windows aren't climbed.
+ */
+export function markObstacles(m) {
+  const unknown = m.design ? (m.walls ?? []).filter((w) => w.source === 'creator' && w.kind === 'low' && w.tall == null && w.sheer == null) : [];
+  if (!unknown.length) return;
+  const key = (w) => [w.x1, w.y1, w.x2, w.y2].join();
+  const known = new Map(designToMap(m.design, m.image.width / m.design.cols).walls.filter((w) => w.tall || w.sheer).map((w) => [key(w), w]));
+  for (const w of unknown) {
+    const { tall, sheer, group } = known.get(key(w)) ?? {};
+    Object.assign(w, { ...(tall && { tall, group }), ...(sheer && { sheer }) });
+  }
 }
 
 /** Which picture of a map this is: 1 for the first, 2 for image-r2.webp... (a map made in the creator gets a new one on each save). */
@@ -241,6 +257,19 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
       return write(campaignId, id, { doc: docOf(current), version: current.version }, after, { by, reason }) ?? current;
     },
 
+    /** At start: every map's obstacles as they're saved now (markObstacles). Nothing is written once they are. */
+    markObstacles({ log = null } = {}) {
+      for (const { id } of db.prepare('SELECT id FROM campaigns').all()) {
+        for (const map of maps.list(id)) {
+          try {
+            maps.change(id, map.id, markObstacles, { reason: 'obstacles can be climbed' });
+          } catch (err) {
+            log?.warn({ err, map: map.id }, "a map's obstacles couldn't be brought up to date"); // it still opens
+          }
+        }
+      }
+    },
+
     /** The image shown now (the chosen variant, if any), or with `base` the one imported. */
     imagePath(campaignId, id, { base = false } = {}) {
       const map = maps.get(campaignId, id);
@@ -348,13 +377,24 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
         }
         return speedFromText(t.stats?.speed) ?? null;
       };
-      // Climbs at no extra cost: a climbing speed in its stat block, or its player's Wild Shape form's.
+      // Climbs at no extra cost: its Wild Shape form's climbing speed or what's on its sheet (a player character: a
+      // tabaxi, a Thief, Athlete... climbsBy), else its stat block's (a companion kept on a sheet, its sheet's).
       const climberOf = (t) => {
         if (t.kind === 'pc' && t.user_id != null) {
-          const form = linked(t) && activeForm(linked(t).sheet);
-          return !!form?.speed.climb;
+          const l = linked(t);
+          const form = l && activeForm(l.sheet);
+          return form ? !!form.speed.climb : !!l?.calc.values.climbs_by;
         }
-        return hasClimbSpeed(t.stats?.speed);
+        return hasClimbSpeed((fromSheet(t).stats ?? t.stats)?.speed);
+      };
+      // How high it jumps, from its Strength (10 when nothing says): not at all while prone or held.
+      const jumpOf = (t) => {
+        if ((t.conditions ?? []).some((c) => FALL_CONDITIONS.includes(c))) return { run: 0, stand: 0, from: 10 };
+        if (t.kind === 'pc' && t.user_id != null && linked(t)) {
+          const form = activeForm(linked(t).sheet);
+          return form ? jumpHeight(Math.floor((form.abilities.str - 10) / 2)) : linked(t).calc.values.jump;
+        }
+        return jumpHeight(abilityModifier((fromSheet(t).stats ?? t.stats)?.text, 'STR'));
       };
       // Its flying speed (feet; null: it can't fly): the DM's or its player's Fly box, else its Wild Shape form's or its
       // sheet's (a player character: wings, a flying item or the Fly spell, flight.js), else its stat block's (a companion
@@ -406,7 +446,7 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
           // Flying, it moves at its flying speed in a fight (owner, 2026-11-28); the DM's speed is its walking speed.
           const walk = moveSpeed(t);
           const move_speed = fly_speed && (t.elevation ?? 0) > 0 ? fly_speed : walk;
-          return { ...t, ...nameOf(t), ...hpOf(t), ...fromSheet(t), picture: picture({ ...t, art: _art }), move_speed, walk_speed: walk, tall: tallOf(t), climber: climberOf(t), fly_speed, fly_max: flyMaxOf(t), hover: t.kind === 'pc' && linked(t) ? !!linked(t).calc.values.fly_hover : hoverFromText((fromSheet(t).stats ?? t.stats)?.speed) };
+          return { ...t, ...nameOf(t), ...hpOf(t), ...fromSheet(t), picture: picture({ ...t, art: _art }), move_speed, walk_speed: walk, tall: tallOf(t), climber: climberOf(t), jump: jumpOf(t), fly_speed, fly_max: flyMaxOf(t), hover: t.kind === 'pc' && linked(t) ? !!linked(t).calc.values.fly_hover : hoverFromText((fromSheet(t).stats ?? t.stats)?.speed) };
         }),
         links: links.map(({ target: m, ...l }) => ({ ...l, to_name: m?.name ?? null })),
         places: places.map(({ target: m, ...p }) => ({ ...p, to_name: m?.name ?? null })),
@@ -436,7 +476,7 @@ export function createMaps({ db, archive, store, pictures = null, sheets = null 
         reading: { status: map.reading.status, error: '', notes: '' },
         // What blocks sight and movement, so their page works out the fog itself (owner, 2026-10-14: what a
         // determined player could dig out of their browser doesn't matter). A secret door is plain wall to them.
-        walls: blockingWalls(map).map(({ x1, y1, x2, y2, kind, one_way }) => ({ x1, y1, x2, y2, kind, ...(one_way && { one_way }) })),
+        walls: blockingWalls(map).map(({ x1, y1, x2, y2, kind, one_way, tall, sheer, group }) => ({ x1, y1, x2, y2, kind, ...(one_way && { one_way }), ...(tall && { tall, group }), ...(sheer && { sheer }) })),
         // Placed lights, and lights carried by tokens they don't get (the ones they get carry their own).
         lights: [
           ...map.lights.map(({ x, y, bright, dim }) => ({ x, y, bright, dim })),

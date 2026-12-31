@@ -241,7 +241,7 @@ test('3D walk: a table stops you; held, Space takes you up onto it, and you stan
     me().walk.setSolids([{ x: 25, z: 37.5, hw: 3, hd: 3, cos: 1, sin: 0, round: false, bottom: 0, top: 3, flat: true, lines: [22.5, 35, 27.5, 35, 27.5, 35, 27.5, 40, 27.5, 40, 22.5, 40, 22.5, 40, 22.5, 35] }]);
     me().view.yaw = Math.PI / 2;
     key(page, 'keydown', 'w');
-    await until(() => /Hold Space to get on top/.test(page.$('#map-3d-hint').textContent), 'the table in the way');
+    await until(() => /Hold Space to climb it/.test(page.$('#map-3d-hint').textContent), 'the table in the way');
     assert.ok(me().view.x < 22 && foot() === 0);
     key(page, 'keydown', ' ');
     await until(() => foot() === 3 && me().walk.at.x * (5 / 35) > 23, 'standing on it');
@@ -249,7 +249,7 @@ test('3D walk: a table stops you; held, Space takes you up onto it, and you stan
     key(page, 'keyup', 'w');
     key(page, 'keydown', ' ');
     key(page, 'keyup', ' ');
-    await until(() => foot() > 4, 'a jump, however short the press');
+    await until(() => foot() > 3.5, 'a jump, however short the press');
     await until(() => foot() === 3, 'landing on the table');
     await hold(page, 'w', () => foot() === 0, 'walking off it');
   });
