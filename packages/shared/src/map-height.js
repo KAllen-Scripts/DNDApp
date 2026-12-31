@@ -502,16 +502,18 @@ function climbNear(map, x, y, reach) {
  * no more than BRIDGE_STEP_FT below the deck, or by stairs or a ladder;
  * otherwise it walks under it, and stays under (or on) until it leaves it.
  * Climbing as in pathCost: any change of height, except by stairs.
- * `step(x, y)` each point along the way; then `under`, `ground`, `climb`, `wall`.
+ * `step(x, y)` each point along the way; then `under`, `ground`, `climb`, `wall`, and for the last
+ * step, `rise` (feet climbed, down: less than 0) and `bare` (with no ladder).
  */
 export function levelWalker(map, start, under = false) {
   const heights = (map.raised ?? []).length > 0;
   const reach = squarePx(map) * 0.75;
   let deck = heights ? bridgeAt(map, start.x, start.y) : null;
   let on = !!deck && !under;
-  const w = { ground: heights ? groundAt(map, start.x, start.y, !on) : 0, climb: 0, wall: false, under: !!deck && !on };
+  const w = { ground: heights ? groundAt(map, start.x, start.y, !on) : 0, climb: 0, wall: false, rise: 0, bare: false, under: !!deck && !on };
   let last = start;
   w.step = (x, y) => {
+    w.rise = 0;
     if (!heights) return;
     const d = bridgeAt(map, x, y);
     const near = climbNear(map, (last.x + x) / 2, (last.y + y) / 2, reach);
@@ -520,7 +522,9 @@ export function levelWalker(map, start, under = false) {
     const g = nextOn ? Math.max(base, d.height) : base;
     if (g !== w.ground) {
       if (near?.kind !== 'stairs') {
-        w.climb += Math.abs(g - w.ground);
+        w.rise = g - w.ground;
+        w.bare = !near;
+        w.climb += Math.abs(w.rise);
         w.wall ||= !near;
       }
       w.ground = g;
@@ -551,31 +555,59 @@ export function walkLevels(map, points, token = {}) {
 
 /**
  * What a move along a path costs ({ value, unit, squares?, difficult, climb,
- * wall, under }), or null without a scale. points: where it starts, any waypoints,
+ * jump?, wall, under }), or null without a scale. points: where it starts, any waypoints,
  * where it ends. On a grid with a scale per square, each square entered
  * costs one square (diagonals too, the 5e way), two in difficult terrain;
  * otherwise it's the length of the path, doubled where it crosses difficult
  * terrain.
  *
  * Going up or down between raised areas (owner, 2026-10-16): by stairs it
- * costs nothing more; anywhere else it's climbing, and each foot climbed
- * costs a foot extra (5e), by a ladder or up a bare wall (`wall`: the DM may
- * want an Athletics check). `climb` is how many feet it climbs, up and down.
- * A token (optional) with a climbing speed (`climber`), or flying
- * (`elevation` above 0), climbs at no extra cost. Bridges as levelWalker
- * says; `under`: whether it ends under one.
+ * costs nothing more; anywhere else it's climbing, by a ladder or up a bare
+ * wall (`wall`: the DM may want an Athletics check). So is getting over an
+ * obstacle (obstaclesOver). By the books (both PHBs), each foot climbed costs
+ * 2 feet, 1 with a climbing speed (`climber`), and 1 more in difficult
+ * terrain. What the token (optional) can jump up (`jump`: how high from a
+ * run and standing, flight.js) costs 1 a foot, and dropping less than
+ * FALL_FT, which hurts nobody, nothing. `climb` and `jump` are how many feet
+ * it does of each. Flying (`elevation` above 0) it pays for neither. Bridges
+ * as levelWalker says; `under`: whether it ends under one.
  */
 export function pathCost(map, points, token = null) {
   const per = unitsPerPx(map);
   if (per == null || points.length < 2) return null;
   const { unit } = map.scale;
   let difficult = false;
-  // Climbing: where the ground under the path changes height, unless by stairs.
   const walker = levelWalker(map, points[0], !!token?.under);
-  const step = walker.step;
-  const free = !!(token && (token.climber || (token.elevation ?? 0) > 0));
-  const extra = () => (free ? 0 : walker.climb / (FEET_PER[unit] ?? 1));
-  const done = (out) => ({ ...out, difficult, climb: round(walker.climb, 1), wall: walker.wall && walker.climb > 0, under: walker.under });
+  const flying = (token?.elevation ?? 0) > 0;
+  const feetPerPx = per * (FEET_PER[unit] ?? 1);
+  let [climb, jump, cost, ran, wall] = [0, 0, 0, 0, false]; // feet; `ran`: walked so far, the run-up to a jump
+  const reach = (from) => (token?.jump ? (from >= token.jump.from ? token.jump.run : token.jump.stand) : 0);
+  const rise = (feet, { bare, hard, from }) => {
+    const tall = Math.abs(feet);
+    if (!tall || (feet < 0 && bare && tall < FALL_FT)) return false;
+    if (feet > 0 && bare && !flying && !token?.climber && tall <= reach(from)) {
+      jump += tall;
+      cost += tall;
+      return false;
+    }
+    climb += tall;
+    if (!flying) cost += tall * ((token?.climber ? 1 : 2) + (hard ? 1 : 0));
+    return true;
+  };
+  const step = (x, y, hard) => {
+    walker.step(x, y);
+    if (walker.rise && rise(walker.rise, { bare: walker.bare, hard, from: ran })) wall ||= walker.bare;
+  };
+  const over = (a, b) => {
+    if (flying) return;
+    for (const o of obstaclesOver(map, a, b)) {
+      const where = { bare: true, hard: isDifficult(map, o.x, o.y), from: ran + Math.hypot(o.x - a.x, o.y - a.y) * feetPerPx };
+      rise(o.up, where);
+      rise(-o.down, where);
+    }
+  };
+  const extra = () => cost / (FEET_PER[unit] ?? 1);
+  const done = (out) => ({ ...out, difficult, climb: round(climb, 1), ...(jump && { jump: round(jump, 1) }), wall, under: walker.under });
   if (map.grid && map.scale.per === 'square') {
     const g = map.grid.size;
     let squares = 0;
@@ -583,13 +615,16 @@ export function pathCost(map, points, token = null) {
       const a = points[i - 1];
       const b = points[i];
       const n = Math.max(Math.round(Math.abs(b.x - a.x) / g), Math.round(Math.abs(b.y - a.y) / g));
+      const far = Math.hypot(b.x - a.x, b.y - a.y) * feetPerPx;
+      over(a, b);
       for (let k = 1; k <= n; k++) {
         const x = a.x + ((b.x - a.x) * k) / n;
         const y = a.y + ((b.y - a.y) * k) / n;
         const hard = isDifficult(map, x, y);
         difficult ||= hard;
         squares += hard ? 2 : 1;
-        step(x, y);
+        step(x, y, hard);
+        ran += far / n;
       }
     }
     return done({ value: round(squares * map.scale.distance + extra(), 2), unit, squares });
@@ -601,11 +636,13 @@ export function pathCost(map, points, token = null) {
     const b = points[i];
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     const n = Math.max(1, Math.ceil(len / stepPx));
+    over(a, b);
     for (let k = 0; k < n; k++) {
       const hard = isDifficult(map, a.x + ((b.x - a.x) * (k + 0.5)) / n, a.y + ((b.y - a.y) * (k + 0.5)) / n);
       difficult ||= hard;
       px += (len / n) * (hard ? 2 : 1);
-      step(a.x + ((b.x - a.x) * (k + 1)) / n, a.y + ((b.y - a.y) * (k + 1)) / n);
+      step(a.x + ((b.x - a.x) * (k + 1)) / n, a.y + ((b.y - a.y) * (k + 1)) / n, hard);
+      ran += (len / n) * feetPerPx;
     }
   }
   return done({ value: px * per + extra(), unit });
@@ -631,8 +668,10 @@ export function speedFromText(text) {
 
 /** How tall a wall is (feet) when the map doesn't say: about one storey. */
 export const WALL_HEIGHT_FT = 10;
-/** How tall an obstacle (a fence, a hedge, a low wall) is, in feet. */
-export const LOW_WALL_FT = 5;
+/** How tall an obstacle (a fence, a low wall) is, in feet, when it has no height of its own (`tall`: a crate, a bar). */
+export const LOW_WALL_FT = 3;
+/** A fall this far (feet) hurts. */
+export const FALL_FT = 10;
 export const MAX_ROOFS = 300;
 /** What a roof looks like on the map (the page draws it as one: roofs.js). */
 export const ROOF_MATERIALS = ['thatch', 'shingle', 'slate', 'tile', 'stone'];
@@ -736,7 +775,7 @@ function crossingPoint(a, b, w) {
  * The top of a wall where something crosses it at p (feet above the map's
  * ground), and the roofs either side of it there. The wall stands on the
  * lower side and reaches at least the higher (a building's walls reach its
- * roof); a wall is the map's `wall_height` tall, an obstacle LOW_WALL_FT.
+ * roof); a wall is the map's `wall_height` tall, an obstacle its own height or LOW_WALL_FT.
  */
 export function wallTopAt(map, w, p) {
   const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) || 1;
@@ -745,12 +784,45 @@ export function wallTopAt(map, w, p) {
   const ny = ((w.x2 - w.x1) / len) * off;
   const sides = [{ x: p.x + nx, y: p.y + ny }, { x: p.x - nx, y: p.y - ny }];
   const grounds = sides.map((s) => groundAt(map, s.x, s.y));
-  const tall = w.kind === 'low' ? LOW_WALL_FT : map.wall_height ?? WALL_HEIGHT_FT;
+  const tall = w.kind === 'low' ? w.tall ?? LOW_WALL_FT : map.wall_height ?? WALL_HEIGHT_FT;
   return { top: Math.max(Math.max(...grounds), Math.min(...grounds) + tall), roofs: sides.map((s) => roofAt(map, s.x, s.y)) };
 }
 
+/** An obstacle anyone can climb over for the extra movement: not a window, nor one the DM says can't be climbed (`sheer`). */
+export const climbable = (w) => w.kind === 'low' && !w.sheer;
+
 /**
- * Is a straight move from a to b blocked by a wall, obstacle or closed door?
+ * The obstacles a straight move goes over: [{ x, y (where), up, down (feet) }]. A fence is up and down
+ * again; a thing with sides of its own (a crate: its sides share a `group`) counts once, and only up when
+ * the move ends on it, only down when it starts there. Moves joined end to end count each one once.
+ */
+export function obstaclesOver(map, a, b) {
+  const out = [];
+  const things = new Map();
+  const side = (w, p) => cross(w.x2 - w.x1, w.y2 - w.y1, p.x - w.x1, p.y - w.y1) >= 0;
+  const crossed = (w) => (side(w, a) === side(w, b) ? null : crossingPoint(a, b, w));
+  for (const w of map.walls ?? []) {
+    if (!climbable(w)) continue;
+    if (w.tall && w.group) {
+      if (!things.has(w.group)) things.set(w.group, []);
+      things.get(w.group).push(w);
+      continue;
+    }
+    const p = crossed(w);
+    // Where two pieces of a fence meet is one fence.
+    if (p && !out.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 2)) out.push({ ...p, up: w.tall ?? LOW_WALL_FT, down: w.tall ?? LOW_WALL_FT });
+  }
+  for (const sides of things.values()) {
+    const points = sides.map((w) => [w.x1, w.y1]);
+    const [from, to] = [a, b].map((p) => pointInPolygon(p.x, p.y, points));
+    const p = from && to ? null : sides.map(crossed).find(Boolean);
+    if (p) out.push({ ...p, up: from ? 0 : sides[0].tall, down: to ? 0 : sides[0].tall });
+  }
+  return out;
+}
+
+/**
+ * Is a straight move from a to b blocked by a wall, a closed door or an obstacle that can't be climbed?
  * A flying token (see isFlying; `token` as the views send it) keeps its
  * height above the map's ground as it goes, and goes over a wall it's higher
  * than, unless there's a roof over either side of it there that's higher
@@ -758,7 +830,7 @@ export function wallTopAt(map, w, p) {
  */
 export function moveBlocked(map, a, b, token = null) {
   const walls = blockingWalls(map);
-  if (!isFlying(token)) return walls.some((w) => segmentsCross(a, b, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 })) || sheerBlocked(map, a, b, token);
+  if (!isFlying(token)) return walls.some((w) => !climbable(w) && segmentsCross(a, b, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 })) || sheerBlocked(map, a, b, token);
   const altitude = groundAt(map, a.x, a.y, !!token.under) + token.elevation;
   return walls.some((w) => {
     const p = crossingPoint(a, b, w);

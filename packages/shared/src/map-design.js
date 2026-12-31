@@ -25,6 +25,7 @@
  *     look: { void, grid, shadows, glow, mood, soft, sky?, land? } }
  * Designs saved before ids, paths, labels and the look existed read the same way.
  */
+import { standing } from './map-3d.js';
 import { normalizeOutside } from './map-sky.js';
 
 export const DESIGN_VERSION = 2;
@@ -1515,8 +1516,8 @@ function rectanglesOf(cols, rows, valueAt) {
   return out;
 }
 
-/** The pieces of one curved wall share a group on the map (6 to 16 letters and digits). */
-const groupOf = (id) => `cw${id}`.padEnd(6, '0').slice(0, 16);
+/** The pieces of one curved wall, or the sides of one thing, share a group on the map (6 to 16 letters and digits). */
+const groupOf = (id, what = 'cw') => `${what}${id}`.padEnd(6, '0').slice(0, 16);
 
 /**
  * What the map gets from a design, in the picture's pixels: its size, the
@@ -1551,6 +1552,7 @@ export function designToMap(design, cell = DESIGN_CELL) {
         door,
         kind,
         ...(w.type === 'secret' && { secret: true }),
+        ...(w.type === 'window' && { sheer: true }), // nobody climbs through a window
         ...(group && { group }),
       });
     }
@@ -1560,7 +1562,7 @@ export function designToMap(design, cell = DESIGN_CELL) {
     const pts = assetOutline(a);
     pts.forEach((p, i) => {
       const q = pts[(i + 1) % pts.length];
-      walls.push({ x1: px(p[0]), y1: px(p[1]), x2: px(q[0]), y2: px(q[1]), door: false, kind: a.blocks === 'low' ? 'low' : 'wall' });
+      walls.push({ x1: px(p[0]), y1: px(p[1]), x2: px(q[0]), y2: px(q[1]), door: false, kind: a.blocks === 'low' ? 'low' : 'wall', ...(a.blocks === 'low' && { tall: standing(a.a).tall, group: groupOf(a.id, 'ob') }) });
     });
   }
   const lights = design.assets.filter((a) => a.light && ASSETS[a.a]?.light).map((a) => ({ x: px(a.x), y: px(a.y), ...ASSETS[a.a].light }));

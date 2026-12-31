@@ -18,7 +18,7 @@ const map = normalizeMap({
 });
 const flyer = (elevation, more = {}) => ({ size: 1, elevation, fly_speed: 30, ...more });
 
-test('a flyer goes over a wall it is higher than (10 ft, or the map\'s wall height), an obstacle over 5 ft, never one under a roof', () => {
+test('a flyer goes over a wall it is higher than (10 ft, or the map\'s wall height), an obstacle, never one under a roof', () => {
   const [a, b] = [{ x: 250, y: 750 }, { x: 650, y: 750 }];
   assert.equal(moveBlocked(map, a, b, { size: 1, elevation: 0 }), true, 'walking');
   assert.equal(moveBlocked(map, a, b, { size: 1, elevation: 20 }), true, 'up high without a flying speed');

@@ -1227,8 +1227,9 @@ function tokenMove(e) {
   const cost = pathCost(map, [drag.start, ...drag.waypoints, end], token);
   let distance = formatDistance(cost);
   if (cost?.difficult) distance += ' · difficult';
-  // Climbing (a ladder, or up or down a height with no stairs): 1 extra foot per foot, unless it climbs or flies.
-  if (cost?.climb) distance += token.climber || token.elevation > 0 ? ` · climbs ${cost.climb} ft (free)` : ` · climbs ${cost.climb} ft${cost.wall ? ', no ladder or stairs' : ''}`;
+  // Climbing (a ladder, a height with no stairs, a crate): 2 feet a foot, 1 with a climbing speed. What it can jump costs 1.
+  if (cost?.jump) distance += ` · jumps ${cost.jump} ft`;
+  if (cost?.climb) distance += token.climber || token.elevation > 0 ? ` · climbs ${cost.climb} ft` : ` · climbs ${cost.climb} ft${cost.wall ? ', no ladder or stairs' : ''}`;
   if (cost?.under) distance += ' · under the bridge';
   // Flying (owner, 2026-11-28): over walls it's higher than; a player sees when one's still in the way.
   if (isFlying(token)) distance += ` · flying ${token.elevation} ft up`;

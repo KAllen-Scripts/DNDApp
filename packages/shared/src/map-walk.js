@@ -3,19 +3,19 @@
  * comes to. The rules are the 2D map's own (moveBlocked, levelWalker...): the server checks the move with
  * the same ones. Points are in the map's pixels.
  */
-import { blockingWalls, flyingElevation, groundAt, isFlying, levelWalker, moveBlocked, sheerBlocked, snapToken, squarePx, wallTopAt } from './map.js';
+import { blockingWalls, climbable, flyingElevation, groundAt, isFlying, levelWalker, LOW_WALL_FT, moveBlocked, obstaclesOver, sheerBlocked, snapToken, squarePx, wallTopAt } from './map.js';
 import { feetPerPx, standing, THING_FILL, trunkWide } from './map-3d.js';
 
 /** Up or down this far (feet) is a step; further is a climb, which nobody does by accident. */
 export const STEP_FT = 4;
 export const MAX_WAYPOINTS = 50; // what the server takes in one move
 
-/** The lines this token can't walk through, for map3d: x1, y1, x2, y2 each, in feet. One flying goes over those it's higher than. */
+/** The lines this token can't walk through, for map3d: x1, y1, x2, y2 each, in feet. Obstacles are solids to climb over (solidsOf); one flying goes over what it's higher than. */
 export function walkWalls(map, token) {
   const k = feetPerPx(map);
   const altitude = isFlying(token) ? groundAt(map, token.x, token.y, !!token.under) + token.elevation : null;
   const stops = (w) => {
-    if (altitude == null) return true;
+    if (altitude == null) return !climbable(w);
     const { top, roofs } = wallTopAt(map, w, { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2 });
     return altitude < top || roofs.some((r) => r != null && r > altitude);
   };
@@ -35,9 +35,11 @@ export function stepBetween(map, token, a, b) {
   return { feet, climb: w.wall && !token.climber && Math.abs(feet) > STEP_FT, sheer: sheerBlocked(map, a, b, token), under: w.under };
 }
 
-/** Does a straight line go up or down a bare wall (a pit walked round, not through)? */
+/** Does a straight line go up or down a bare wall, or over an obstacle (a pit or a crate walked round, not through)? */
 function overLedge(map, token, a, b) {
-  if (!map.raised?.length || isFlying(token)) return false;
+  if (isFlying(token)) return false;
+  if (obstaclesOver(map, a, b).length) return true;
+  if (!map.raised?.length) return false;
   const w = levelWalker(map, a, !!token.under);
   const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (squarePx(map) / 4)));
   for (let k = 1; k <= n; k += 1) w.step(a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n);
@@ -73,13 +75,13 @@ export function walkedMove(map, token, trail) {
   return find((a, b) => open(a, b) && !overLedge(map, token, a, b)) ?? find(open);
 }
 
-// ---------- furniture: solid in 3D, though the 2D map lets anyone through ----------
+// ---------- furniture and obstacles: solid in 3D, to climb onto ----------
 
 /** Things up to this high (feet) are walked over; higher ones are jumped or climbed onto, or walked round. */
 export const STEP_OVER_FT = 1.25;
-/** The highest thing that can be climbed (feet), and the highest someone put down on it stands on rather than in. */
-export const CLIMB_FT = 8;
+/** The highest thing someone put down on it stands on rather than in (feet). There's no highest that can be climbed: the books give none. */
 export const STAND_FT = 4.5;
+const FENCE_FT = 0.4; // half as thick as a fence is to someone standing on it
 const BODY_FT = 5; // how much of someone has to fit under a thing
 const INSET = 0.5; // map3d keeps people half a wall's thickness further from a line than from a thing
 // Pushed through, or not really there.
@@ -95,8 +97,9 @@ export function overSolid(s, x, z, more = 0) {
 
 /**
  * What stands on the map as solid shapes, from the scene list's things: [{ x, z, hw, hd (half its size), cos,
- * sin, round, bottom, top, flat (you can stand on it), lines }], in feet. Not what the map's own walls already
- * keep everyone out of (a barrel, a pillar): the server wouldn't let a token onto those either.
+ * sin, round, bottom, top, flat (you can stand on it), lines }], in feet, and the map's fences and low walls
+ * with them. Not what the map's own walls already keep everyone out of (a pillar): the server wouldn't let a
+ * token onto those either.
  */
 export function solidsOf(map, things) {
   const k = feetPerPx(map);
@@ -116,6 +119,13 @@ export function solidsOf(map, things) {
     const corners = round ? Array.from({ length: 10 }, (_, i) => [Math.cos((i * Math.PI) / 5) * iw, Math.sin((i * Math.PI) / 5) * id]) : [[-iw, -id], [iw, -id], [iw, id], [-iw, id]];
     const at = corners.map(([a, b]) => [t.x * k + a * cos - b * sin, t.y * k + a * sin + b * cos]);
     out.push({ x: t.x * k, z: t.y * k, hw, hd, cos, sin, round, bottom: ground, top: ground + s.tall, flat: !tree, lines: at.flatMap((p, i) => [...p, ...at[(i + 1) % at.length]]) });
+  }
+  for (const w of blockingWalls(map)) {
+    if (!climbable(w) || (w.tall && things.length)) continue; // a crate's sides: the crate is one of the things
+    const [x1, y1, x2, y2] = [w.x1, w.y1, w.x2, w.y2].map((v) => v * k);
+    const long = Math.hypot(x2 - x1, y2 - y1);
+    const ground = Math.min(...[[w.x1, w.y1], [(w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2], [w.x2, w.y2]].map(([x, y]) => groundAt(map, x, y)));
+    out.push({ x: (x1 + x2) / 2, z: (y1 + y2) / 2, hw: long / 2, hd: FENCE_FT, cos: (x2 - x1) / long, sin: (y2 - y1) / long, round: false, bottom: ground, top: ground + (w.tall ?? LOW_WALL_FT), flat: true, lines: [x1, y1, x2, y2] });
   }
   return out;
 }

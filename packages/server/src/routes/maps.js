@@ -983,12 +983,12 @@ export function registerMaps(app, r) {
   const CIRCLE = z.object({ x: POINT, y: POINT, r: z.number().positive().max(100_000), kind: z.enum(WALL_KINDS).default('wall') });
 
   /**
-   * Walls and doors (DM): { add?: {x1, y1, x2, y2, door?, kind?: wall | low, one_way?}, flip?: id (a one-way wall's blind side swaps), curve?: {x1, y1, mx, my, x2, y2, kind?}
+   * Walls and doors (DM): { add?: {x1, y1, x2, y2, door?, kind?: wall | low, one_way?}, flip?: id (a one-way wall's blind side swaps), sheer?: id (an obstacle can't be climbed, or can again), curve?: {x1, y1, mx, my, x2, y2, kind?}
    * (a curved wall through the middle point), circle?: {x, y, r, kind?} (a round wall), remove?: id (with the rest of
    * its curve), toggle?: id (open or close a door), lock?: id (lock or unlock a door), secret?: id (make a door a
    * secret door, or an ordinary one again), reveal?: id (a secret door found, or hidden again and shut), clear?: ai |
    * all }. Curves are stored as short straight pieces sharing a `group`. Walls block line of sight and players' tokens,
-   * obstacles ('low') only tokens. Players never get walls, only the doors they can see (not secret doors they haven't
+   * obstacles ('low') only what climbs over them (or tokens too, when they're `sheer`). Players never get walls, only the doors they can see (not secret doors they haven't
    * found; opening one finds it).
    */
   app.patch('/campaigns/:cid/maps/:mid/walls', async (request) => {
@@ -998,7 +998,7 @@ export function registerMaps(app, r) {
       .object({
         add: WALL.optional(), curve: CURVE.optional(), circle: CIRCLE.optional(), remove: z.string().max(20).optional(), toggle: z.string().max(20).optional(),
         lock: z.string().max(20).optional(), secret: z.string().max(20).optional(), reveal: z.string().max(20).optional(), clear: z.enum(['ai', 'all']).optional(),
-        flip: z.string().max(20).optional(),
+        flip: z.string().max(20).optional(), sheer: z.string().max(20).optional(),
       })
       .parse(request.body ?? {});
     // A curve or circle, as its pieces.
@@ -1011,7 +1011,7 @@ export function registerMaps(app, r) {
     }
     const adding = body.add ? 1 : pieces ? pieces.length - 1 : 0;
     if (adding && map.walls.length + adding > MAX_WALLS) throw new BadRequestError(`A map can have at most ${MAX_WALLS} walls.`);
-    for (const id of [body.remove, body.toggle, body.lock, body.secret, body.reveal, body.flip]) {
+    for (const id of [body.remove, body.toggle, body.lock, body.secret, body.reveal, body.flip, body.sheer]) {
       if (id !== undefined && !map.walls.some((w) => w.id === id)) throw new NotFoundError('No such wall');
     }
     for (const id of [body.toggle, body.lock, body.secret, body.reveal]) {
@@ -1019,6 +1019,7 @@ export function registerMaps(app, r) {
     }
     if (body.reveal && !map.walls.find((w) => w.id === body.reveal).secret) throw new BadRequestError("That isn't a secret door.");
     if (body.flip && !map.walls.find((w) => w.id === body.flip).one_way) throw new BadRequestError("That isn't a one-way wall.");
+    if (body.sheer && map.walls.find((w) => w.id === body.sheer).kind !== 'low') throw new BadRequestError("That isn't an obstacle.");
     const saved = maps.change(a.cid, map.id, (m) => {
       if (body.clear === 'all') m.walls = [];
       if (body.clear === 'ai') m.walls = m.walls.filter((w) => w.source !== 'ai');
@@ -1051,6 +1052,12 @@ export function registerMaps(app, r) {
         // The other side becomes the blind one: the same wall drawn the other way.
         const w = m.walls.find((x) => x.id === body.flip);
         [w.x1, w.y1, w.x2, w.y2] = [w.x2, w.y2, w.x1, w.y1];
+      }
+      if (body.sheer) {
+        // All of it: every side of a crate, every piece of a curve.
+        const one = m.walls.find((w) => w.id === body.sheer);
+        const sheer = !one.sheer;
+        for (const w of m.walls) if (w === one || (one.group && w.group === one.group)) w.sheer = sheer;
       }
       if (body.add) m.walls.push({ ...body.add, id: newTokenId(), open: false, source: 'dm' });
       if (pieces) {

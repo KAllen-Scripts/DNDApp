@@ -73,6 +73,7 @@ export async function createContext({ config = defaultConfig, paths = defaultPat
   const sheets = createSheets({ db, archive, store, onSave: (cid) => jobs.scheduleUpdates(cid), onSwitch: (cid, uid, sheet) => auth.setCharacterName(cid, uid, sheet.name) });
   const pictures = createPictures({ db, archive, store });
   const maps = createMaps({ db, archive, store, pictures, sheets });
+  maps.markObstacles({ log });
   // A character's token shows the sheet's hit points: maps with it are sent again when the sheet changes.
   sheets.events.on('save', ({ campaign_id, user_id }) => maps.sheetChanged(campaign_id, user_id));
   // Places and tokens linked to a wiki page follow its title, and lose the link when it's deleted.

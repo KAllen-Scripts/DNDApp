@@ -69,8 +69,8 @@ export const MAX_WALLS = 2000;
 export const WALL_SOURCES = ['dm', 'ai', 'file', 'creator']; // drawn by the DM, drafted by the AI, from a map maker's file (.dd2vtt), or from a map made in the app's creator
 /**
  * What a wall stops: 'wall' blocks sight and movement; 'low' (an obstacle:
- * a building seen from above, a cliff, a fence) only blocks movement, so
- * players see over it but can't cross it.
+ * a fence, a crate, a bar) doesn't block sight, and is climbed over for extra
+ * movement unless it's `sheer` (map-height.js: climbable).
  */
 export const WALL_KINDS = ['wall', 'low'];
 /**

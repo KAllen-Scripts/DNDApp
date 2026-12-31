@@ -20,7 +20,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 ## Current state (2026-12-30)
 
-**Being built: the 3D first-person map** ([docs/spec/map-3d.md](docs/spec/map-3d.md): the design and its stages). Stages 0 to 2 are in: a **3D** button on the map opens a first-person view with the player's own fog and the 2D map as the minimap; players walk their token about with keys and mouse (furniture is solid; Space jumps and climbs), the DM flies. The DM picks each map's sky and surroundings. **Desktop only for now** (Kenny, 2026-12-31). Creatures are picture cards behind a small framework that 3D character models will plug into.
+**Being built: the 3D first-person map** ([docs/spec/map-3d.md](docs/spec/map-3d.md): the design and its stages). Stages 0 to 2 are in: a **3D** button on the map opens a first-person view with the player's own fog and the 2D map as the minimap; players walk their token about with keys and mouse (furniture, crates and fences are solid; Space jumps, by Strength, and climbs), the DM flies. The DM picks each map's sky and surroundings. **Desktop only for now** (Kenny, 2026-12-31). Creatures are picture cards behind a small framework that 3D character models will plug into.
 
 **What's built:** SPEC §6.1 is the list and docs/spec/ has each design. In short: transcript upload (or recording from Discord) → attendance → the archivist (an AI that owns the knowledge base) → per-player Q&A with privacy; notes; character sheets (several characters, Inventory, class/subclass/race features, Wild Shape, companions, item actions, level up, Review sheet); server-rolled 3D dice; maps (fog, walls, line of sight, heights, lights, combat, attacks and spells from the map, the world and travel, the map creator with realistic CC0 art); the DM's Bestiary, items and merchants; handouts, rests, campaign settings; the DM's wiki as its own space (stages 0 to 11), with a filtered Wiki tab for players; the phone layout; example data (`DATA_SET=example`).
 
@@ -28,7 +28,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 **Most recent work** (2026-10-28 to 2026-11-16, see the change log): the character sheet redesigned (one layout with a header and tabs, Play/Edit, conditions, a Spend list; a step-by-step builder where everything can be undone); a code review and tidy-up (dead code out, big files split, one list of shared modules); docs compacted and split; pick who to log in as on the example data; code in feature folders; Discord recording; the DM's own effects and NPC spells; spells that aren't attacks; casting from the sheet spends slots; the Bestiary; Items and Merchants moved into the wiki; level up; a shorter sheet; Ask's faster model (`MODEL_QA_FAST`).
 
-**Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **43**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **1,227 tests** (server 473, shared 313, web 441; all pass 2026-12-31, after /check-books). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
+**Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **43**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **1,238 tests** (server 477, shared 319, web 442; all pass 2026-12-31, after jumping and climbing). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
 
 **Live:** https://thepartyledger.fyi when the server runs on the owner's PC (Cloudflare Tunnel `thepartyledger` → `127.0.0.1:4400`, `cloudflared` as a Windows service, https forced). Merged PRs aren't live until his checkout is pulled and restarted (`npm run restart`); the permission check in a Remote Control session blocks that unless he says so in words. On 2026-10-28 `.env` had `DATA_SET=example` (the live server ran on the example data); take it out to go back to the real data. `API_key` in the repo root holds the Cloudflare token (git-ignored; never print or commit it). The in-app guide is ⚙ → About the app (`page/about-guide.js`; every feature PR updates it).
 
@@ -41,7 +41,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 ## Next steps
 
 0. **3D map** (docs/spec/map-3d.md): Stage 3, models for the things on the map (furniture is plain blocks today). Start from [docs/notes/3d-map/README.md](docs/notes/3d-map/README.md) (the pick-up guide, the full research and the prototypes). Kenny tried walking on 2026-12-31 and it works; his notes are done (change log).
-0. **Jump heights and climbing** (Kenny, 2026-12-31): how high each character jumps, and getting over barrels, crates and bars, by the rules. Researched: docs/notes/jumping-and-climbing.md, with 7 questions for Kenny; build it once he's answered. Today everyone jumps 3 ft and obstacles block everyone. Two bugs found on the way, to fix with it: `climberOf` (maps/store.js) ignores a player's climbing speed outside Wild Shape, and `pathCost` charges half the books' price for climbing.
+0. **Jumping, later** (Kenny, 2026-12-31: basics first): Rabbit Hop and the satyr's leap as their own abilities to use in 3D, long jumps over gaps, the Jump spell, Step of the Wind and the boots, a centaur's dearer climbing. Numbers and pages: docs/notes/jumping-and-climbing.md.
 0. **The books against the app:** `/check-books all` (or an area, e.g. `/check-books combat`) when Kenny wants to spend the tokens.
 0. **3D character models, with an optional local AI to make them** (Kenny, 2026-12-30: "We will plot out the details later, but ensure there is a framework for that"): plan it with him; what's ready and what to decide is in docs/spec/map-3d.md, "Figures".
 
@@ -199,6 +199,11 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-12-31: Jumping and climbing, by the books
+- Kenny: "Let's build the basics for now… use the rules as intended from the books." Everyone's jump comes from Strength (3D uses it, the sheet's Speed says it); barrels, crates, bars and fences are climbed over on both maps instead of blocking; climbing costs 2 ft a foot (1 with a climbing speed). The DM clicks an obstacle with the Obstacle tool to say it can't be climbed; windows never are. Saved maps get their things' heights when the server starts. docs/spec/maps.md, map-3d.md; `flight.js`, `map-height.js`.
+- Fixed: climbing was half price, and a player's climbing speed only counted in Wild Shape (docs/regressions.md).
+- **Tell the DM:** obstacles they drew as cliff edges or roofs can now be climbed until they mark them.
 
 ### 2026-12-31: Checking the rulebooks; running in 3D
 - **`/check-books`** (Kenny: "read through all the books we have for any updates to the rules, in case new books are added"): a Claude Code skill that finds new books, reads them one at a time with the `book-reader` worker, and puts what's missing or wrong into the app. `scripts/books.js` + `docs/notes/books-ledger.json` keep what's been read. So far the 14 books were only read for classes, races and backgrounds (some feats): the combat, movement, exploration, item, spell and optional rules haven't been compared with the app. No book has been read with it yet.

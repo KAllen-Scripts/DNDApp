@@ -208,7 +208,7 @@ export function settingsDialog() {
       h('div', { class: 'map-row' }, field('Distance', distance), field('Unit', unit), field('Measured', per)),
       h('h3', {}, 'Flying'),
       h('div', { class: 'map-row' }, field('Walls are (ft tall)', wallHeight), field('Ceiling over the whole map (ft)', ceiling)),
-      h('p', { class: 'muted small' }, "Flyers go over walls they're higher than (obstacles are 5 ft). A ceiling (or a Roof in Edit map, for part of the map) keeps them below it and stops them flying over the walls under it. Leave the ceiling empty for open sky."),
+      h('p', { class: 'muted small' }, "Flyers go over walls they're higher than (a fence is 3 ft). A ceiling (or a Roof in Edit map, for part of the map) keeps them below it and stops them flying over the walls under it. Leave the ceiling empty for open sky."),
       h('h3', {}, 'In 3D'),
       h('div', { class: 'map-row' }, field('Sky', sky), field('Beyond the edge', land)),
       h('p', { class: 'muted small' }, "Automatic goes by the map's light and the ground along its edge. Under a sky, a ceiling only covers the rooms (what's closed in by walls and doors); No sky puts it over everything."),

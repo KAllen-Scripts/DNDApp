@@ -23,7 +23,10 @@
  *   flying speed, so they aren't here.
  * - The Fly spell (60 ft, 10 minutes), for anyone it's cast on.
  *
- * Plain JS, used by the sheet (computeSheet) and the map (a token's flying speed).
+ * Also what else gets a character off the ground, without magic that's switched on: how high they
+ * jump (jumpHeight) and what lets them climb at no extra cost (climbsBy).
+ *
+ * Plain JS, used by the sheet (computeSheet) and the map (a token's flying speed, jump and climbing).
  */
 import { racesOf } from './race-features.js';
 
@@ -72,6 +75,37 @@ export function flySources(sheet, { walk = 30, edition = '2014', level = 1, armo
   }
   out.push({ id: 'fly_spell', name: 'Fly (the spell)', speed: 60, hover: false, always: false, note: '10 minutes, concentration' });
   return out;
+}
+
+/**
+ * How high someone jumps, in feet (both PHBs: 3 + the Strength modifier after a run-up, half that standing,
+ * rounded down): { run, stand, from (feet of run-up) }. Everyone's is worked out this way, whatever their race;
+ * a harengon's Rabbit Hop is a feature of its own (race-features.js).
+ */
+export function jumpHeight(modifier, { from = 10 } = {}) {
+  const run = Math.max(0, 3 + (Number(modifier) || 0));
+  return { run, stand: Math.floor(run / 2), from };
+}
+
+// "Athlete" among the feats, not the Champion's Remarkable Athlete.
+const ATHLETE = /(?<!remarkable\s)\bathlete\b/i;
+/** Has the character the Athlete feat? It halves a jump's run-up, and climbs at no extra cost. */
+export const isAthlete = (sheet) => ATHLETE.test(`${sheet?.features ?? ''}\n${sheet?.additional_features ?? ''}`);
+
+/** Worn (and attuned) to climb at no extra cost: DMG 2014 pp. 158, 172, 200; 2024 pp. 244, 265, 304. */
+const CLIMB_ITEMS = /slippers\s+of\s+spider\s*climb|cloak\s+of\s+arachnida|gloves\s+of\s+swimming\s+and\s+climbing/i;
+
+/**
+ * What lets this character climb at no extra cost, always on, or '': a tabaxi's claws (MotM), a level 3
+ * Thief's Second-Story Work (both PHBs), a level 6 ranger's Roving (2024, or Tasha's when it's among their
+ * features), Athlete, or an item. `levelIn`, `subOf`: by class (computeSheet's).
+ */
+export function climbsBy(sheet, { edition = '2014', levelIn = () => 0, subOf = () => '' } = {}) {
+  if (racesOf(String(sheet?.race ?? '')).includes('tabaxi')) return "Cat's Claws";
+  if (subOf('rogue') === 'thief' && levelIn('rogue') >= 3) return 'Second-Story Work';
+  if (levelIn('ranger') >= 6 && (edition === '2024' || /\broving\b/i.test(`${sheet?.features ?? ''}\n${sheet?.additional_features ?? ''}`))) return 'Roving';
+  if (isAthlete(sheet)) return 'Athlete';
+  return (sheet?.inventory ?? []).find((g) => CLIMB_ITEMS.test(g.name ?? '') && g.equipped && (!g.attunement || g.attuned))?.name ?? '';
 }
 
 /** The sheet's flying speed now: { speed (feet, null: none), hover, from (the source's name), sources (flySources) }. */

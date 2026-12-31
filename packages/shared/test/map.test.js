@@ -522,7 +522,7 @@ test('pathCost: squares the 5e way along waypoints, double in difficult terrain;
   assert.equal(pathCost(normalizeMap({ image: { width: 10, height: 10 } }), [{ x: 0, y: 0 }, { x: 5, y: 5 }]), null);
 });
 
-test('pathCost: climbing a ladder costs a foot per foot, up and down; stairs are free; no ladder flags a wall', () => {
+test('pathCost: climbing a ladder costs 2 feet a foot, up and down; stairs are free; no ladder flags a wall', () => {
   const roof = [[175, 0], [350, 0], [350, 490], [175, 490]]; // columns 5 to 9, 10 ft up
   const map = (climbs) => normalizeMap({
     image: { width: 700, height: 490 }, grid: { size: 35, x: 0, y: 0 }, scale: { distance: 5, unit: 'ft', per: 'square' },
@@ -533,21 +533,21 @@ test('pathCost: climbing a ladder costs a foot per foot, up and down; stairs are
   const there = [p(2, 1), p(7, 1)];
   const back = [p(7, 1), p(2, 1)];
   const ladder = map([{ id: 'llllll', kind: 'ladder', x1: 170, y1: 30, x2: 180, y2: 30 }]);
-  assert.deepEqual(pathCost(ladder, there), { value: 35, unit: 'ft', squares: 5, difficult: false, climb: 10, wall: false, under: false });
-  assert.equal(pathCost(ladder, back).value, 35);
+  assert.deepEqual(pathCost(ladder, there), { value: 45, unit: 'ft', squares: 5, difficult: false, climb: 10, wall: false, under: false });
+  assert.equal(pathCost(ladder, back).value, 45);
   const stairs = map([{ id: 'ssssss', kind: 'stairs', x1: 170, y1: 30, x2: 180, y2: 30 }]);
   assert.deepEqual(pathCost(stairs, there), { value: 25, unit: 'ft', squares: 5, difficult: false, climb: 0, wall: false, under: false });
   // Nothing to climb by: still climbing, flagged so the DM can ask for a check.
-  assert.deepEqual(pathCost(map([]), there), { value: 35, unit: 'ft', squares: 5, difficult: false, climb: 10, wall: true, under: false });
+  assert.deepEqual(pathCost(map([]), there), { value: 45, unit: 'ft', squares: 5, difficult: false, climb: 10, wall: true, under: false });
   // A ladder elsewhere on the roof doesn't help.
   assert.equal(pathCost(map([{ id: 'llllll', kind: 'stairs', x1: 170, y1: 400, x2: 180, y2: 400 }]), there).wall, true);
-  // A climbing speed or flying makes it free.
-  assert.equal(pathCost(ladder, there, { climber: true }).value, 25);
+  // A climbing speed makes it a foot a foot; flying, it's free.
+  assert.equal(pathCost(ladder, there, { climber: true }).value, 35);
   assert.equal(pathCost(ladder, there, { elevation: 5 }).value, 25);
-  assert.equal(pathCost(ladder, there, { climber: false, elevation: 0 }).value, 35);
+  assert.equal(pathCost(ladder, there, { climber: false, elevation: 0 }).value, 45);
   // In metres the extra is converted: 10 ft is about 3.05 m.
   const metres = normalizeMap({ image: { width: 700, height: 490 }, grid: { size: 35, x: 0, y: 0 }, scale: { distance: 1.5, unit: 'm', per: 'square' }, raised: [{ id: 'rrrrrr', points: roof, height: 10 }] });
-  assert.equal(pathCost(metres, there).value, 10.55);
+  assert.equal(pathCost(metres, there).value, 13.6);
   assert.ok(hasClimbSpeed('30 ft., climb 30 ft.'));
   assert.ok(!hasClimbSpeed('30 ft., fly 60 ft.'));
 });

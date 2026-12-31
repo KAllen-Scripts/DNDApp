@@ -86,7 +86,7 @@ test('a player character is as tall as the Height on its sheet', async () => {
   }
 });
 
-test('stairs and ladders: the DM draws them; climbing a ladder or a bare wall costs a foot per foot in a fight, stairs nothing', async () => {
+test('stairs and ladders: the DM draws them; climbing a ladder or a bare wall costs 2 feet a foot in a fight, stairs nothing', async () => {
   const t = await setup({ llm: createFakeLLM({ structured: async () => readOut }) });
   try {
     const png = await terrain(700, 490, { size: 35 });
@@ -113,18 +113,18 @@ test('stairs and ladders: the DM draws them; climbing a ladder or a bare wall co
     await t.request('POST', `${base}/combat`, { body: { action: 'set', id: spider.id, init: 10 } });
     await t.request('POST', `${base}/combat`, { body: { action: 'next' } });
     const moved = async (tid) => (await view()).combat.entries.find((e) => e.id === tid).moved;
-    // Up the ladder onto the 10 ft roof, 2 squares: 10 ft plus 10 ft climbing.
+    // Up the ladder onto the 10 ft roof, 2 squares: 10 ft, and 10 ft climbed at 2 feet a foot.
     await t.request('PATCH', `${base}/tokens/${sam.id}`, { as: t.sam.token, body: { x: 297.5, y: 227.5 } });
-    assert.equal(await moved(sam.id), 20);
-    // Up the bare wall: the spider climbs at no extra cost.
+    assert.equal(await moved(sam.id), 30);
+    // Up the bare wall: the spider climbs, a foot a foot.
     await t.request('PATCH', `${base}/tokens/${spider.id}`, { body: { x: 297.5, y: 297.5 } });
-    assert.equal(await moved(spider.id), 10);
+    assert.equal(await moved(spider.id), 20);
 
     // Stairs instead: down again costs only the walk.
     await t.request('PATCH', `${base}/climbs`, { body: { remove: dm.climbs[0].id } });
     await t.request('PATCH', `${base}/climbs`, { body: { add: { ...ladder, kind: 'stairs' } } });
     await t.request('PATCH', `${base}/tokens/${sam.id}`, { as: t.sam.token, body: { x: 227.5, y: 227.5 } });
-    assert.equal(await moved(sam.id), 30);
+    assert.equal(await moved(sam.id), 40);
     assert.deepEqual((await t.request('PATCH', `${base}/climbs`, { body: { clear: 'all' } })).json().climbs, []);
   } finally {
     await t.cleanup();

@@ -167,7 +167,7 @@ export function renderWalls() {
   // A secret door players haven't found shows the DM where it is, dashed.
   const cls = (w) => (w.door || !state.canEdit
     ? `door${w.open ? ' open' : ''}${w.locked ? ' locked' : ''}${w.secret && !w.revealed ? ' secret' : ''}`
-    : `wall${w.kind === 'low' ? ' low' : ''}${w.one_way ? ' one-way' : ''}${w.source === 'ai' ? ' ai' : ''}`);
+    : `wall${w.kind === 'low' ? ` low${w.sheer ? ' sheer' : ''}` : ''}${w.one_way ? ' one-way' : ''}${w.source === 'ai' ? ' ai' : ''}`);
   // Lights (the DM's): the dim reach, the bright reach and the source.
   if (state.canEdit && !hidden) {
     const k = pxPerUnit(map);
@@ -618,6 +618,7 @@ export function wallUp(e) {
     }
     else if (state.wallMode === 'door' && door) walls({ toggle: door.id });
     else if (state.wallMode === 'oneway' && near?.one_way) walls({ flip: near.id });
+    else if (state.wallMode === 'low' && near?.kind === 'low') walls({ sheer: near.id });
     else if (state.wallMode === 'lock' && door) walls({ lock: door.id });
     return;
   }
