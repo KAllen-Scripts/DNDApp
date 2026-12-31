@@ -28,7 +28,7 @@ Where the project stands, what to do next, open questions, decisions and lessons
 
 **Most recent work** (2026-10-28 to 2026-11-16, see the change log): the character sheet redesigned (one layout with a header and tabs, Play/Edit, conditions, a Spend list; a step-by-step builder where everything can be undone); a code review and tidy-up (dead code out, big files split, one list of shared modules); docs compacted and split; pick who to log in as on the example data; code in feature folders; Discord recording; the DM's own effects and NPC spells; spells that aren't attacks; casting from the sheet spends slots; the Bestiary; Items and Merchants moved into the wiki; level up; a shorter sheet; Ask's faster model (`MODEL_QA_FAST`).
 
-**Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **43**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **1,223 tests** (server 470, shared 313, web 440; all pass 2026-12-31, after 3D skies and solid furniture). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
+**Numbers** (2026-11-16; schema since 2026-11-30): schema **v22**, `PIPELINE_VERSION` **43**. Tests are offline and free (fake AI; the page in jsdom against a real test server). **1,227 tests** (server 473, shared 313, web 441; all pass 2026-12-31, after /check-books). There's no CI: `npm test` is the check, `npm run test:regressions` the quick one.
 
 **Live:** https://thepartyledger.fyi when the server runs on the owner's PC (Cloudflare Tunnel `thepartyledger` → `127.0.0.1:4400`, `cloudflared` as a Windows service, https forced). Merged PRs aren't live until his checkout is pulled and restarted (`npm run restart`); the permission check in a Remote Control session blocks that unless he says so in words. On 2026-10-28 `.env` had `DATA_SET=example` (the live server ran on the example data); take it out to go back to the real data. `API_key` in the repo root holds the Cloudflare token (git-ignored; never print or commit it). The in-app guide is ⚙ → About the app (`page/about-guide.js`; every feature PR updates it).
 
@@ -41,6 +41,8 @@ Where the project stands, what to do next, open questions, decisions and lessons
 ## Next steps
 
 0. **3D map** (docs/spec/map-3d.md): Stage 3, models for the things on the map (furniture is plain blocks today). Start from [docs/notes/3d-map/README.md](docs/notes/3d-map/README.md) (the pick-up guide, the full research and the prototypes). Kenny tried walking on 2026-12-31 and it works; his notes are done (change log).
+0. **Jump heights and climbing** (Kenny, 2026-12-31): how high each character jumps, and getting over barrels, crates and bars, by the rules. Researched: docs/notes/jumping-and-climbing.md, with 7 questions for Kenny; build it once he's answered. Today everyone jumps 3 ft and obstacles block everyone. Two bugs found on the way, to fix with it: `climberOf` (maps/store.js) ignores a player's climbing speed outside Wild Shape, and `pathCost` charges half the books' price for climbing.
+0. **The books against the app:** `/check-books all` (or an area, e.g. `/check-books combat`) when Kenny wants to spend the tokens.
 0. **3D character models, with an optional local AI to make them** (Kenny, 2026-12-30: "We will plot out the details later, but ensure there is a framework for that"): plan it with him; what's ready and what to decide is in docs/spec/map-3d.md, "Figures".
 
 0. **Campaign modules** (2026-11-30, stages 1 to 8 built; docs/spec/modules.md): Kenny to try them after a restart (docs/vscode-checks.md: the catalogue in play, the module builder with the real AI, badges, a page-changing module, ask_ai). Not heard yet: followers trailing a dragged leader, a companion's checks; the admin's Module requests will say what DMs want next.
@@ -197,6 +199,11 @@ Don't pursue these unless the owner raises them again.
 ## Change log
 
 Newest first. Older entries: [docs/archive/changelog.md](docs/archive/changelog.md).
+
+### 2026-12-31: Checking the rulebooks; running in 3D
+- **`/check-books`** (Kenny: "read through all the books we have for any updates to the rules, in case new books are added"): a Claude Code skill that finds new books, reads them one at a time with the `book-reader` worker, and puts what's missing or wrong into the app. `scripts/books.js` + `docs/notes/books-ledger.json` keep what's been read. So far the 14 books were only read for classes, races and backgrounds (some feats): the combat, movement, exploration, item, spell and optional rules haven't been compared with the app. No book has been read with it yet.
+- Fixed: in 3D, Shift pressed while walking took seconds to run (docs/regressions.md).
+- Tests: server books-ledger; web map-3d-view.
 
 ### 2026-12-31: 3D map: skies, solid furniture, looking round the right way
 - From Kenny trying it on the Brined Eel. **Sky and surroundings** per map (Map settings → In 3D, or the creator's Look tab), Automatic by default; a ceiling now covers only rooms when there's a sky (`shared/map-sky.js`, `map/3d/sky.js`). **Furniture is solid** with jumping, climbing and standing on it, on the page only (`solidsOf` in shared/map-walk.js, `walk.rise`). Dragging no longer looks the wrong way.

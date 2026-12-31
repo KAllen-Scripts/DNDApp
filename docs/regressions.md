@@ -15,6 +15,7 @@ Every bug that was found and fixed, and the test that keeps it fixed. The **regr
 
 | Date | What was wrong | Test |
 |---|---|---|
+| 2026-12-31 | In the 3D view, pressing Shift while already walking took a couple of seconds to run (or never did): only the walking keys' own events were looked at for Shift. | `web/test/map-3d-view.test.js`: regression: in 3D, Shift pressed while already walking makes you run at once, and letting go walks again |
 | 2026-12-31 | In the 3D view, dragging the mouse looked the wrong way: right turned left and up looked down (Kenny: "inverted which is yucky"). | `web/test/map-3d-view.test.js`: regression: in 3D, dragging the mouse looks the way it goes: right is right, up is up |
 | 2026-12-31 | In the 3D view, a map with a ceiling (the Brined Eel) had it over the garden too, with black past the edge of the map. A ceiling is now over the rooms, and outside has a sky and land. | `shared/test/map-sky.test.js`: regression: in 3D a tavern's ceiling is over its rooms, not over the garden, which has a sky |
 | 2026-12-31 | Maps the server makes (dungeon, docks, castle, sewer) could have furniture standing right across a door, such as a weapon rack in a room's only doorway, so no player could go through. Now it's slid along the wall, or left out if there's no room. | `shared/test/map-generate.test.js`: regression: made maps have no furniture standing across a door |

@@ -214,10 +214,11 @@ DNDApp/
   example/        the example campaign (owner, 2026-10-28): campaign/ (its data as JS: accounts, settings, sheets, creatures, items, merchants, maps, wiki),
                   pictures/ (public domain or CC0, credits.json), transcripts/ (four sessions to feed in, with a README), ask-checks.md, README.md
   docs/notes/     design notes, research and checklists from the first Claude project (README.md lists them)
-  scripts/        restart-server.js (npm run restart); class-features-audit.js (writes docs/notes/class-features-audit.md); browser.js (real-browser checks: Playwright with the installed Chrome on a throwaway copy of data/, fake AI); art/ (build.js, picks.js, render-props.js: the map creator's CC0 art, see §6.6 Map art)
+  scripts/        restart-server.js (npm run restart); books.js (which rulebooks have been read, docs/notes/books-ledger.json); class-features-audit.js (writes docs/notes/class-features-audit.md); browser.js (real-browser checks: Playwright with the installed Chrome on a throwaway copy of data/, fake AI); art/ (build.js, picks.js, render-props.js: the map creator's CC0 art, see §6.6 Map art)
   docs/regressions.md  every bug found and fixed, and the `regression: …` test that keeps it fixed
   docs/hosting.md, features.md, api.md, testing.md  the detail behind the short README: setup and hosting, each feature for its users, the API, tests
   .claude/        Claude Code set-up: agents/regression-keeper.md (the worker that writes and checks regression tests),
+                  skills/check-books (/check-books: read new rulebooks for rules the app lacks) + agents/book-reader.md (reads one book),
                   settings.json + hooks/regressions.mjs (regression tests run before every commit touching packages/)
   SPEC.md  HANDOFF.md  README.md  AGENTS.md  CLAUDE.md
 ```
