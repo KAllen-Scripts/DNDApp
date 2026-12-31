@@ -218,6 +218,21 @@ test('regression: in 3D, dragging the mouse looks the way it goes: right is righ
   });
 });
 
+test('regression: in 3D, Shift pressed while already walking makes you run at once, and letting go walks again', async () => {
+  await withPage(table(), async (page) => {
+    const { view } = await enter(page);
+    const shift = (type, on) => page.document.dispatchEvent(new page.window.KeyboardEvent(type, { key: 'Shift', shiftKey: on, bubbles: true, cancelable: true }));
+    const fast = () => view.inside().look.held(0).fast;
+    key(page, 'keydown', 'w');
+    assert.equal(fast(), false);
+    shift('keydown', true);
+    assert.equal(fast(), true);
+    shift('keyup', false);
+    assert.equal(fast(), false);
+    key(page, 'keyup', 'w');
+  });
+});
+
 test('3D walk: a table stops you; held, Space takes you up onto it, and you stand there until you walk off; a tap jumps', async () => {
   await withPage(table(), async (page) => {
     const { view } = await enter(page);

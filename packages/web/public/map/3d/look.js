@@ -75,6 +75,7 @@ export function createLook(canvas, view, { active, onChange, onPress, onMouse })
 
   const typing = (e) => e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]');
   on(document, 'keydown', (e) => {
+    fast = e.shiftKey; // by itself too: Shift often goes down after W, and no other key follows it
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e) || !active()) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (key === ' ' && e.target.closest?.('button, a, summary')) return; // that presses it
@@ -88,13 +89,15 @@ export function createLook(canvas, view, { active, onChange, onPress, onMouse })
     }
     down.add(HOLD[key]);
     if (key === ' ' && !e.repeat) jump = true;
-    fast = e.shiftKey;
   }, { capture: true });
   on(document, 'keyup', (e) => {
     fast = e.shiftKey;
     down.delete(HOLD[e.key.length === 1 ? e.key.toLowerCase() : e.key]);
   });
-  on(window, 'blur', () => down.clear());
+  on(window, 'blur', () => {
+    down.clear();
+    fast = false;
+  });
   // The buttons work while they're held.
   for (const b of $('#map-3d-pad').querySelectorAll('[data-fly]')) {
     on(b, 'pointerdown', (e) => {

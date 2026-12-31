@@ -1,5 +1,7 @@
 # Books worked through for the sheet's features
 
+To read a new book, or see what hasn't been read: `/check-books` in Claude Code, or `node scripts/books.js` ([books-ledger.json](books-ledger.json), every area of the rules). This file keeps the detail for the sheet.
+
 Which books in Kenny's `DND books` folder have been read for the character sheet's Class features box: its class, subclass and race rows (`packages/shared/src/class-features.js`, `subclass-features.js`, `subclass-features-books.js`, `race-features.js`). When a new book goes into the folder, add it here, work through it the same way and tick it off.
 
 **Done** means every class, subclass, race and racial feat in that book that has uses, a pool or worked-out numbers is in the box, checked against the PDF (page numbers in the rows' `page`). **Nothing to add** means the book has no character options of that kind. The [book checklist](5e-book-checklist.md) is the list of every official book; this file is only about the sheet.

@@ -1,0 +1,128 @@
+{
+  "areas": {
+    "classes": "Classes, subclasses and their features: shared/src/class-traits.js, class-features.js, subclass-features.js, subclass-features-books.js, subclass-traits.js, attack-extras.js, manoeuvres.js, companions.js, wild-shape.js, level-up.js, creation-help.js",
+    "races": "Races, species and their traits: shared/src/race-features.js, creation-help.js, senses.js",
+    "feats": "Feats: shared/src/feats.js",
+    "backgrounds": "Backgrounds: shared/src/backgrounds.js",
+    "spells": "How spells are cast, prepared and counted, and their effects on the map: shared/src/spell-slots.js, spell-counts.js, spell-lists.js, spell-effects.js, durations.js, buffs.js (the spells themselves are looked up in the books as they are)",
+    "items": "Equipment, weapon properties and mastery, tools, magic item rules, prices: shared/src/gear.js, starting-gear.js, tools.js, item-actions.js, item-names.js, prices.js, coins.js",
+    "combat": "Actions, attacks, cover, opportunity attacks, initiative, dying, conditions, encounter building: shared/src/attacks.js, attack-riders.js, cover.js, opportunity.js, dying.js, conditions.js, encounter.js, turn-effects.js, monster-actions.js",
+    "movement": "Moving, difficult terrain, climbing, jumping, flying, falling, sight and light: shared/src/map.js, map-height.js, map-sight.js, map-walk.js, flight.js, senses.js, docs/notes/jumping-and-climbing.md",
+    "exploration": "Travel, rests, weather, vision, food, downtime and bastions: shared/src/map-world.js, downtime.js, settings.js, calendar.js",
+    "optional": "Optional and variant rules a table can switch on (each a candidate for a module): shared/src/module-catalogue.js"
+  },
+  "books": {
+    "Dungeon Masters Guide (2014).pdf": {
+      "print": "1b9996a4dc1bbf11",
+      "read": {
+        "classes": "2026-10-15",
+        "races": "2026-10-15",
+        "backgrounds": "2026-10-22"
+      }
+    },
+    "Dungeon Masters Guide (2024).pdf": {
+      "print": "a3e7dda7120735e2",
+      "read": {
+        "classes": "2026-10-15",
+        "races": "2026-10-15",
+        "backgrounds": "2026-10-22"
+      }
+    },
+    "Fizbans Treasury of Dragons.pdf": {
+      "print": "adab4a0654736a30",
+      "read": {
+        "classes": "2026-10-15",
+        "races": "2026-10-15",
+        "backgrounds": "2026-10-22"
+      }
+    },
+    "Glory of Giants.pdf": {
+      "print": "6504912e9ce161b5",
+      "read": {},
+      "note": "A picture-only scan with no text: what the app has from it is from Claude's knowledge. Look at its pages as pictures (node scripts/books.js page), or read an OCR'd copy."
+    },
+    "Monster Manual (2014).pdf": {
+      "print": "30793180d7a1a295",
+      "read": {
+        "classes": "2026-10-15",
+        "races": "2026-10-15",
+        "backgrounds": "2026-10-22"
+      }
+    },
+    "Monster Manual (2025).pdf": {
+      "print": "e8bb124f26982c0c",
+      "read": {
+        "classes": "2026-10-15",
+        "races": "2026-10-15",
+        "backgrounds": "2026-10-22"
+      }
+    },
+    "Monsters of the Multiverse.pdf": {
+      "print": "807d4ed6bdf7c5d4",
+      "read": {
+        "classes": "2026-10-15",
+        "races": "2026-10-15",
+        "backgrounds": "2026-10-22"
+      }
+    },
+    "Mordenkainen’s Tome of Foes.pdf": {
+      "print": "3eb4835503372dd3",
+      "read": {
+        "classes": "2026-10-15",
+        "races": "2026-10-15",
+        "backgrounds": "2026-10-22"
+      }
+    },
+    "Player's Handbook (2024).pdf": {
+      "print": "f363ce869cffb7c5",
+      "read": {
+        "classes": "2026-10-22",
+        "races": "2026-10-15",
+        "backgrounds": "2026-10-22"
+      },
+      "note": "Feats: only Alert, Lucky, Savage Attacker, Tavern Brawler and Tough were checked against the page. Subclasses were written from Claude's knowledge."
+    },
+    "Players Handbook 5th Edition (2014).pdf": {
+      "print": "98da286e4bb7ce92",
+      "read": {
+        "classes": "2026-10-22",
+        "races": "2026-10-22",
+        "feats": "2026-10-26",
+        "backgrounds": "2026-10-22"
+      }
+    },
+    "Tashas Cauldron of Everything.pdf": {
+      "print": "fdd619e0d2a5d765",
+      "read": {
+        "classes": "2026-10-15",
+        "races": "2026-10-15",
+        "backgrounds": "2026-10-22"
+      }
+    },
+    "The Book of Many Things.pdf": {
+      "print": "66c893dce713ff9f",
+      "read": {
+        "classes": "2026-10-15",
+        "races": "2026-10-15"
+      },
+      "note": "The backgrounds' tools and equipment aren't in the PDF."
+    },
+    "Volo’s Guide to Monsters.pdf": {
+      "print": "1e51908a3a8c5a42",
+      "read": {
+        "classes": "2026-10-15",
+        "races": "2026-10-15",
+        "backgrounds": "2026-10-22"
+      }
+    },
+    "Xanathars Guide to Everything.pdf": {
+      "print": "f6b29d07a7ced3da",
+      "read": {
+        "classes": "2026-10-15",
+        "races": "2026-10-15",
+        "backgrounds": "2026-10-22",
+        "feats": "2026-10-15"
+      }
+    }
+  }
+}
