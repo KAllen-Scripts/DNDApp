@@ -2,17 +2,24 @@
  * Walking in the 3D view. You move at once, kept out of the walls by map3d; your token follows as ordinary
  * moves the server checks (shared/map-walk.js), every half second and when you stop. If the server says no,
  * you're back where your token is. Where you are is `at`, in the map's pixels.
+ *
+ * Furniture is solid here and only here: you go round it, or jump or climb onto it. How high your feet are is
+ * this page's own business; the server's token is on the same square either way.
  */
 import { api } from '../../page/api.js';
 import { feetPerPx } from '/shared/map-3d.js';
 import { squarePx } from '/shared/map.js';
-import { stepBetween, tokenAt, walkedMove, walkWalls } from '/shared/map-walk.js';
+import { isFlying, tokenGround, tokenTall } from '/shared/map.js';
+import { CLIMB_FT, inTheWay, overSolid, raisedBy, standsOn, STEP_OVER_FT, stepBetween, tokenAt, walkedMove, walkWalls } from '/shared/map-walk.js';
 import { base, report, state } from '../state.js';
 import { onMap } from '../map.js';
 
 const WALK = 10; // feet a second
 const RUN = 20;
 const WIDE = 1.1; // feet from your middle to a wall: half its thickness, and a little
+const JUMP = 14.5; // feet a second upwards: about 3 ft high
+const FALL = 34; // feet a second, each second
+const CLIMB = 7; // feet a second
 const SEND_MS = 500;
 const STILL_MS = 250;
 const LONGEST = 400; // spots kept of the way walked
@@ -26,7 +33,14 @@ export function createWalk(map3d) {
     at: null, // { x, y, under }
     /** Why you've stopped at an edge: { feet, sheer }, or null. */
     edge: null,
+    /** The thing you're walking into: { top (feet), stops (too high to step onto) }, or null. */
+    push: null,
+    /** In the air: jumping, falling or climbing. */
+    air: false,
   };
+  let solids = []; // what stands on the map (solidsOf)
+  let foot = null; // how high your feet are, in feet; null: where the token stands
+  let speed = 0; // upwards
   let trail = [];
   let known = null; // where the server has the token
   let sent = null; // where it will be once the server has taken what was sent
@@ -36,13 +50,67 @@ export function createWalk(map3d) {
   let wallsFor = '';
 
   const land = (token) => {
-    Object.assign(walk, { id: token.id, at: { x: token.x, y: token.y, under: !!token.under }, edge: null });
+    Object.assign(walk, { id: token.id, at: { x: token.x, y: token.y, under: !!token.under }, edge: null, push: null, air: false });
+    foot = null;
+    speed = 0;
     known = sent = { x: token.x, y: token.y };
     trail = [walk.at];
   };
 
   /** Start again from the token (another map). */
   walk.forget = () => { walk.id = null; };
+
+  /** What stands on the map now. */
+  walk.setSolids = (list) => {
+    solids = list;
+    wallsFor = '';
+  };
+
+  const groundOf = (map, token) => tokenGround(map, { ...token, ...walk.at }) + (token.elevation ?? 0);
+
+  /** How high your feet are, in feet. */
+  walk.foot = (map, token) => {
+    if (foot != null && !isFlying(token)) return foot;
+    const ground = groundOf(map, token);
+    if (isFlying(token)) return ground;
+    const k = feetPerPx(map);
+    foot = ground + raisedBy(solids, walk.at.x * k, walk.at.y * k, ground);
+    return foot;
+  };
+
+  /** One frame of going up and down: a jump, a climb, a fall. `jump`: Space was just pressed; `climb`: it's held. True while you do. */
+  walk.rise = (map, token, { jump, climb, seconds }) => {
+    walk.air = false;
+    if (isFlying(token)) {
+      foot = null;
+      return false;
+    }
+    const k = feetPerPx(map);
+    const was = walk.foot(map, token);
+    const ground = groundOf(map, token);
+    const floor = Math.max(ground, standsOn(solids, walk.at.x * k, walk.at.y * k, was));
+    if (climb && !jump && walk.push && walk.push.top - ground <= CLIMB_FT && speed <= CLIMB) {
+      foot = Math.min(walk.push.top, was + CLIMB * seconds);
+      speed = 0;
+    } else {
+      if (was - floor < 0.01 && jump) speed = JUMP;
+      else if (was <= floor || (speed === 0 && was - floor <= STEP_OVER_FT)) {
+        foot = floor;
+        speed = 0;
+        return false;
+      }
+      speed -= FALL * seconds;
+      foot = Math.max(floor, was + speed * seconds);
+      if (foot === floor) speed = 0;
+    }
+    const lid = map.ceiling == null ? Infinity : Math.max(floor, map.ceiling - tokenTall(token) - 0.3);
+    if (foot > lid) {
+      foot = lid;
+      speed = Math.min(0, speed);
+    }
+    walk.air = foot > floor;
+    return true;
+  };
 
   /** Go by the server's token: true when someone else moved it (or it's another token), and you with it. */
   walk.sync = (token) => {
@@ -60,16 +128,27 @@ export function createWalk(map3d) {
   /** One frame of walking. `forward`, `right`: -1 to 1. Returns how far you went, in feet: { x, y }, or null. */
   walk.step = (map, token, { forward, right, yaw, fast, climb, seconds, now }) => {
     walk.edge = null;
+    walk.push = null;
     if (!forward && !right) return null;
     const k = feetPerPx(map);
-    const key = [token.id, map.version, token.elevation, map.id].join();
+    const feet = walk.foot(map, token);
+    const blocks = inTheWay(solids, walk.at.x * k, walk.at.y * k, feet);
+    const key = [token.id, map.version, token.elevation, map.id, ...blocks.map((s) => solids.indexOf(s))].join();
     if (key !== wallsFor) {
       wallsFor = key;
-      map3d.setWalls(walkWalls(map, token));
+      const walls = walkWalls(map, token);
+      const lines = new Float32Array(walls.length + blocks.reduce((n, s) => n + s.lines.length, 0));
+      lines.set(walls);
+      lines.set(blocks.flatMap((s) => s.lines), walls.length);
+      map3d.setWalls(lines);
     }
     const far = ((fast ? RUN : WALK) * seconds) / Math.max(1, Math.hypot(forward, right));
     const way = [Math.sin(yaw) * forward + Math.cos(yaw) * right, -Math.cos(yaw) * forward + Math.sin(yaw) * right].map((v) => v * far);
     const from = walk.at;
+    const ahead = (d) => [from.x * k + (way[0] / far) * d, from.y * k + (way[1] / far) * d];
+    // Still pushing when it's low enough to step onto, so a climb goes all the way up.
+    const into = solids.find((s) => s.flat && s.top > feet + 0.01 && s.bottom <= feet + 0.01 && [0.6, 1.2].some((d) => overSolid(s, ...ahead(d), 0.1)));
+    if (into) walk.push = { top: into.top, stops: blocks.includes(into) };
     for (const turn of map.raised?.length ? TURNS : [0]) {
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
       // Turned aside, only as far as that still goes the way you meant.
@@ -84,6 +163,7 @@ export function createWalk(map3d) {
         continue;
       }
       walk.at = { ...at, under: step.under };
+      if (step.climb) foot = groundOf(map, token); // down a ledge by climbing, not falling
       const last = trail.at(-1);
       if (!last || Math.hypot(at.x - last.x, at.y - last.y) > squarePx(map) / 4) trail.push(walk.at);
       if (trail.length > LONGEST) trail = trail.filter((_, i) => i % 2 === 0);

@@ -10,6 +10,7 @@
  */
 import crypto from 'node:crypto';
 import { designToMap, layerOf } from '@dndapp/shared/map-design.js';
+import { landRound } from '@dndapp/shared/map-sky.js';
 
 const TOUCH = 0.6; // pixels: map coordinates are rounded to a tenth, so ends that meet can be this far apart
 const tenth = (v) => Math.round(v * 10) / 10;
@@ -82,8 +83,8 @@ const inOrder = (list) => list.sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1 || a.y2
 
 /**
  * The scene list: { walls: [{ x1, y1, x2, y2, type: wall | low | window | arch | one_way, style }],
- * doors: [{ x1, y1, x2, y2, style, secret? }], things: [{ a, x, y, w, h, rot, flip?, tint? }], mood (the design's, or underground), floor },
- * in the map picture's pixels. `floor`: the key of the floor-only picture, or null to use the map's own.
+ * doors: [{ x1, y1, x2, y2, style, secret? }], things: [{ a, x, y, w, h, rot, flip?, tint? }], mood (the design's, or underground),
+ * sky?, land? (picked in the creator), round? (the land its edge ends in), floor }, in the map picture's pixels. `floor`: the key of the floor-only picture, or null to use the map's own.
  */
 export function mapScene(map, { dm }) {
   const { design } = map;
@@ -107,6 +108,8 @@ export function mapScene(map, { dm }) {
   // A secret door looks like the wall it's in, whatever style it was drawn with.
   for (const s of secrets) s.style = plain.find((w) => joined(w, s))?.style ?? s.style;
   const shown = showsDesign(map);
+  const { sky, land } = design?.look ?? {};
+  const round = design && landRound(design);
   const things = !shown ? [] : design.assets.filter((a) => layerOf(a) > 0).map((a) => ({
     a: a.a.startsWith('u:') ? 'upload' : a.a,
     x: tenth(a.x * cell), y: tenth(a.y * cell), w: tenth(a.w * cell), h: tenth(a.h * cell), rot: a.rot,
@@ -118,6 +121,9 @@ export function mapScene(map, { dm }) {
     doors: inOrder(doors),
     things,
     mood: !design ? 'day' : isUnderground(design) ? 'underground' : design.look.mood,
+    ...(sky && { sky }),
+    ...(land && { land }),
+    ...(round && { round }),
     floor: shown ? floorKey(design) : null,
   };
 }

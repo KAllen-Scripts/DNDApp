@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import { MAX_CLOCK } from '@dndapp/shared/settings.js';
 import { WEATHER, MAP_KINDS, PACES, TRAVEL_BY, MAX_ENCOUNTER_LINES, MAX_ROADS, ROAD_KINDS, journeyAt, CLIMB_KINDS, EFFORTS, FOG_MAP, FOG_OPS, MAX_FOG_SHAPES, MAX_CLIMBS, MAX_LIGHTS, MAX_LINKS, MAX_PLACES, MAX_PLACE_POINTS, placeProblem, shownTo, arrivalSpots, followGroup, nearPlace, parentOf, MAX_RAISED, MAX_ROOFS, ROOF_MATERIALS, MAX_TERRAIN, MAX_HEIGHT_FT, MAX_TOKENS, MAX_VARIANTS, MAX_WALLS, PERSON_KIND, arcThrough, circlePoints, SCALE_PER, UNITS, WALL_KINDS, canSee, distanceToWall, doorReach, nearLink, ownToken, snapToken, stepTurn } from '@dndapp/shared/map.js';
+import { LANDS, SKIES } from '@dndapp/shared/map-sky.js';
 import { expireAtDawn, passedDawn } from '@dndapp/shared/companions.js';
 import { expireTimers } from '@dndapp/shared/durations.js';
 import sharp from 'sharp';
@@ -668,7 +669,7 @@ export function registerMaps(app, r) {
     const a = access(request, { dm: true });
     const { map } = viewableMap(request);
     const body = z
-      .object({ encounters: ENCOUNTERS.nullable().optional(), name: z.string().trim().min(1).max(100).optional(), kind: z.enum(MAP_KINDS).optional(), shown: z.boolean().optional(), shown_to: WHO.optional(), grid: GRID.optional(), scale: SCALE.optional(), variant: z.string().nullable().optional(), wall_height: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), ceiling: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), weather: z.enum(WEATHER).optional() })
+      .object({ encounters: ENCOUNTERS.nullable().optional(), name: z.string().trim().min(1).max(100).optional(), kind: z.enum(MAP_KINDS).optional(), shown: z.boolean().optional(), shown_to: WHO.optional(), grid: GRID.optional(), scale: SCALE.optional(), variant: z.string().nullable().optional(), wall_height: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), ceiling: z.number().min(1).max(MAX_HEIGHT_FT).nullable().optional(), weather: z.enum(WEATHER).optional(), outside: z.object({ sky: z.enum(Object.keys(SKIES)).nullable(), land: z.enum(Object.keys(LANDS)).nullable() }).partial().optional() })
       .parse(request.body ?? {});
     if (body.variant != null && !map.variants.some((v) => v.id === body.variant)) throw new NotFoundError('No such variant');
     checkPlayers(a.cid, body.shown_to);
@@ -688,6 +689,8 @@ export function registerMaps(app, r) {
       if (body.wall_height !== undefined) m.wall_height = body.wall_height;
       if (body.ceiling !== undefined) m.ceiling = body.ceiling;
       if (body.weather !== undefined) m.weather = body.weather;
+      // The sky over it and the land round it in 3D (null: Automatic).
+      if (body.outside !== undefined) m.outside = { ...m.outside, ...body.outside };
     }, { by: request.user.id });
     return maps.view(saved, a);
   });

@@ -4,7 +4,7 @@
  * the same ones. Points are in the map's pixels.
  */
 import { blockingWalls, flyingElevation, groundAt, isFlying, levelWalker, moveBlocked, sheerBlocked, snapToken, squarePx, wallTopAt } from './map.js';
-import { feetPerPx } from './map-3d.js';
+import { feetPerPx, standing, THING_FILL, trunkWide } from './map-3d.js';
 
 /** Up or down this far (feet) is a step; further is a climb, which nobody does by accident. */
 export const STEP_FT = 4;
@@ -72,6 +72,62 @@ export function walkedMove(map, token, trail) {
   // Round a pit as they walked it; straight over a ledge only when that's where they went.
   return find((a, b) => open(a, b) && !overLedge(map, token, a, b)) ?? find(open);
 }
+
+// ---------- furniture: solid in 3D, though the 2D map lets anyone through ----------
+
+/** Things up to this high (feet) are walked over; higher ones are jumped or climbed onto, or walked round. */
+export const STEP_OVER_FT = 1.25;
+/** The highest thing that can be climbed (feet), and the highest someone put down on it stands on rather than in. */
+export const CLIMB_FT = 8;
+export const STAND_FT = 4.5;
+const BODY_FT = 5; // how much of someone has to fit under a thing
+const INSET = 0.5; // map3d keeps people half a wall's thickness further from a line than from a thing
+// Pushed through, or not really there.
+const SOFT = new Set('tall_grass ferns crops reeds bush bush_berry sunflowers thorns portal waterfall banner tapestry web'.split(' '));
+
+/** Is a spot (feet) over a thing's footprint, grown by `more` feet? */
+export function overSolid(s, x, z, more = 0) {
+  const [dx, dz] = [x - s.x, z - s.z];
+  const [a, b] = [dx * s.cos + dz * s.sin, dz * s.cos - dx * s.sin];
+  const [hw, hd] = [Math.max(0.01, s.hw + more), Math.max(0.01, s.hd + more)];
+  return s.round ? (a / hw) ** 2 + (b / hd) ** 2 <= 1 : Math.abs(a) <= hw && Math.abs(b) <= hd;
+}
+
+/**
+ * What stands on the map as solid shapes, from the scene list's things: [{ x, z, hw, hd (half its size), cos,
+ * sin, round, bottom, top, flat (you can stand on it), lines }], in feet. Not what the map's own walls already
+ * keep everyone out of (a barrel, a pillar): the server wouldn't let a token onto those either.
+ */
+export function solidsOf(map, things) {
+  const k = feetPerPx(map);
+  const out = [];
+  for (const t of things) {
+    const s = standing(t.a);
+    if (s.from > 0 || SOFT.has(t.a)) continue;
+    const tree = s.shape === 'tree' || s.shape === 'pine';
+    const angle = (t.rot * Math.PI) / 180;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const [hw, hd] = tree ? Array(2).fill(trunkWide(t.w * k) / 2) : [t.w, t.h].map((v) => (v * k * THING_FILL) / 2);
+    const ways = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [a * (hw + 0.5), b * (hd + 0.5)]);
+    if (ways.every(([a, b]) => moveBlocked(map, t, { x: t.x + (a * cos - b * sin) / k, y: t.y + (a * sin + b * cos) / k }))) continue;
+    const ground = groundAt(map, t.x, t.y);
+    const round = tree || s.shape === 'round';
+    const [iw, id] = [hw, hd].map((v) => Math.max(0.02, v - INSET));
+    const corners = round ? Array.from({ length: 10 }, (_, i) => [Math.cos((i * Math.PI) / 5) * iw, Math.sin((i * Math.PI) / 5) * id]) : [[-iw, -id], [iw, -id], [iw, id], [-iw, id]];
+    const at = corners.map(([a, b]) => [t.x * k + a * cos - b * sin, t.y * k + a * sin + b * cos]);
+    out.push({ x: t.x * k, z: t.y * k, hw, hd, cos, sin, round, bottom: ground, top: ground + s.tall, flat: !tree, lines: at.flatMap((p, i) => [...p, ...at[(i + 1) % at.length]]) });
+  }
+  return out;
+}
+
+/** The top of what's under someone's feet (feet), when they're at `foot` or high enough to step onto it; -Infinity for only the ground. */
+export const standsOn = (solids, x, z, foot) => solids.reduce((best, s) => (s.flat && s.top <= foot + STEP_OVER_FT && s.top > best && overSolid(s, x, z) ? s.top : best), -Infinity);
+
+/** What's in the way of someone with their feet at `foot`, of the things near them. A thing they're already in doesn't hold them there. */
+export const inTheWay = (solids, x, z, foot) => solids.filter((s) => s.top > foot + STEP_OVER_FT && s.bottom < foot + BODY_FT && overSolid(s, x, z, 6) && !overSolid(s, x, z, -INSET));
+
+/** How far above the ground someone put down here stands: on a table or a chair, not in it (feet). */
+export const raisedBy = (solids, x, z, ground) => Math.max(0, standsOn(solids, x, z, ground + STAND_FT - STEP_OVER_FT) - ground);
 
 /** The token as it is with its feet somewhere else: how high it flies there, and whether it's under a bridge. */
 export const tokenAt = (map, token, { x, y, under }) => ({ ...token, x, y, under, ...(isFlying(token) && { elevation: flyingElevation(map, token, token, { x, y }) }) });

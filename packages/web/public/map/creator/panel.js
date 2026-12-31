@@ -12,6 +12,7 @@ import { drawBuiltIn, drawDesign, drawFloorSwatch, drawPathSwatch, drawWallSwatc
 import { MAP_ART, artRef, floorArt, propArt, wallArt } from '/shared/map-art-library.js';
 import { artImage, loadArt } from './art-loader.js';
 import { levelName } from '/shared/map.js';
+import { LANDS, SKIES } from '/shared/map-sky.js';
 import { state } from '../state.js';
 import { renderLevels } from './start.js';
 import { $, h } from '../../page/dom.js';
@@ -398,6 +399,8 @@ function stampsTab(c, act) {
 
 // ---------- the look ----------
 
+const outside = (list, picked) => [new Option('Automatic', '', false, !picked), ...Object.entries(list).map(([k, l]) => new Option(l, k, false, picked === k))];
+
 function lookTab(c, act) {
   const look = normalizeLook(c.design.look);
   const set = (fields) => act.change({ ...c.design, look: normalizeLook({ ...normalizeLook(c.design.look), ...fields }) }, { keepSelection: true });
@@ -409,6 +412,9 @@ function lookTab(c, act) {
     check('Lights glow', look.glow, (v) => set({ glow: v }), { id: 'creator-look-glow' }),
     check('Natural floors blend into each other', look.soft, (v) => set({ soft: v }), { id: 'creator-look-soft' }),
     field('Colour where there is no floor', h('input', { type: 'color', id: 'creator-look-void', value: look.void, onchange: (e) => set({ void: e.target.value }) })),
+    heading('In 3D'),
+    field('Sky', h('select', { id: 'creator-sky', onchange: (e) => set({ sky: e.target.value }) }, ...outside(SKIES, look.sky))),
+    field('Beyond the edge', h('select', { id: 'creator-land', onchange: (e) => set({ land: e.target.value }) }, ...outside(LANDS, look.land))),
     heading('While drawing'),
     check('Show the light and grid as players will see them', c.previewLook, (v) => { c.previewLook = v; act.redraw(); }, { id: 'creator-preview-look' }),
     check('Show squares to count by', c.showGrid, (v) => { c.showGrid = v; act.redraw(); }, { id: 'creator-show-grid' }),

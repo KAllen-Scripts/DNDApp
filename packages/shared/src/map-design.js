@@ -22,9 +22,10 @@
  *       to (a map id: a way to that map, or null), label }],
  *     paths: [{ id, kind (PATH_KINDS), w (squares across), pts: [[x, y], ...] }],
  *     labels: [{ id, text, x, y, size (squares high), rot, colour, font (LABEL_FONTS), italic, halo }],
- *     look: { void, grid, shadows, glow, mood, soft } }
+ *     look: { void, grid, shadows, glow, mood, soft, sky?, land? } }
  * Designs saved before ids, paths, labels and the look existed read the same way.
  */
+import { normalizeOutside } from './map-sky.js';
 
 export const DESIGN_VERSION = 2;
 export const DESIGN_CELL = 70; // pixels per square in the map's picture, at least (and for maps made before sharper pictures)
@@ -543,9 +544,10 @@ export function emptyDesign(cols = 30, rows = 20, fill = EMPTY) {
   return normalizeDesign({ cols, rows, floor: Array.from({ length: rows }, () => fill.repeat(cols)) });
 }
 
-/** The look, cleaned up. */
+/** The look, cleaned up. `sky` and `land` (what's over and round it in 3D, map-sky.js) are only there when picked. */
 export function normalizeLook(l) {
   const src = l && typeof l === 'object' ? l : {};
+  const { sky, land } = normalizeOutside(src);
   return {
     void: colour(src.void, LOOK.void),
     grid: pick(src.grid, Object.keys(GRID_LOOKS), LOOK.grid),
@@ -553,6 +555,8 @@ export function normalizeLook(l) {
     glow: src.glow !== false,
     mood: pick(src.mood, Object.keys(MOODS), LOOK.mood),
     soft: src.soft !== false,
+    ...(sky && { sky }),
+    ...(land && { land }),
   };
 }
 

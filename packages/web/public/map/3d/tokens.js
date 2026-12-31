@@ -53,8 +53,8 @@ export function createTokens(draw, { pictureOf, onChange }) {
   }
 
   return {
-    /** Put the map's tokens where they are. `me`: whose eyes these are (not drawn); `seen(x, y)`: 0 to 255; `light(x, y)`: how bright, 0 to 1; `through`: show them faintly behind things. */
-    update(map, { me, seen, light, through }) {
+    /** Put the map's tokens where they are. `me`: whose eyes these are (not drawn); `seen(x, y)`: 0 to 255; `light(x, y)`: how bright, 0 to 1; `through`: show them faintly behind things; `raised(x, z, ground)`: how far up what's under them puts them, all in feet. */
+    update(map, { me, seen, light, through, raised = () => 0 }) {
       const k = feetPerPx(map);
       for (const id of [...drawn.keys()]) if (id === me || !map.tokens.some((t) => t.id === id)) remove(id);
       for (const t of map.tokens) {
@@ -64,7 +64,8 @@ export function createTokens(draw, { pictureOf, onChange }) {
         const figure = figureFor(t);
         figure.update(t, { wide, tall, light: light(t.x, t.y), through });
         const one = drawn.get(t.id);
-        one.to = [t.x * k, tokenGround(map, t) + (t.elevation ?? 0), t.y * k];
+        const ground = tokenGround(map, t);
+        one.to = [t.x * k, ground + (t.elevation || raised(t.x * k, t.y * k, ground)), t.y * k];
         const { position } = figure.object;
         // Where it was, for a figure just put in place of another; there at once when it has only just appeared.
         if (one.at) position.set(...one.at);

@@ -99,6 +99,14 @@ test('3D scene: who gets it, unchanged answers and the floor picture', async () 
     assert.deepEqual([meta.width, meta.height], [1680, 1400], '140 pixels a square, like the map');
     assert.equal((await get(`/${id}/floor?size=9999`, sam)).statusCode, 400);
 
+    // The sky and the land round it: the DM's to pick, for players' 3D too.
+    const outside = (body, as) => t.request('PATCH', `${base}/${id}`, { body: { outside: body }, ...(as && { as }) });
+    assert.equal((await outside({ sky: 'sunset' })).statusCode, 200);
+    assert.deepEqual((await outside({ land: 'sea' })).json().outside, { sky: 'sunset', land: 'sea' });
+    assert.deepEqual((await get(`/${id}`, sam)).json().outside, { sky: 'sunset', land: 'sea' });
+    assert.equal((await outside({ sky: 'green' })).statusCode, 400);
+    assert.equal((await outside({ sky: null }, sam)).statusCode, 403);
+
     // An imported map has walls and doors, and no floor picture of its own.
     const png = await terrain(700, 490, { size: 35 });
     const plain = (await t.request('POST', base, { body: { filename: 'cellar.png', data: png.toString('base64') } })).json();
@@ -114,4 +122,6 @@ test('3D scene: a map that is mostly solid rock is underground, whatever its moo
   const mood = (more) => mapScene(mapOf(designOf([], { look: { mood: 'night' }, ...more })), { dm: false }).mood;
   assert.equal(mood({ floor }), 'underground');
   assert.equal(mood({}), 'night');
+  const made = mapScene(mapOf(designOf([], { floor: Array(10).fill('g'.repeat(12)), look: { sky: 'storm', land: 'hills' } })), { dm: false });
+  assert.deepEqual([made.sky, made.land, made.round], ['storm', 'hills', 'grass'], "the creator's picks, and what its edge is");
 });

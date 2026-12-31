@@ -3,7 +3,7 @@
  * with its own picture from the map on top, and simple trees. One draw call per shape, however many there are.
  */
 import * as THREE from '/vendor/three/three.module.js';
-import { standing, feetPerPx } from '/shared/map-3d.js';
+import { standing, feetPerPx, THING_FILL as FILL, trunkWide } from '/shared/map-3d.js';
 import { groundAt } from '/shared/map.js';
 import { drawAsset } from '/shared/map-art.js';
 import { artRef, propArt } from '/shared/map-art-library.js';
@@ -11,7 +11,6 @@ import { loadArt } from '../creator/art-loader.js';
 import { surface } from './surface.js';
 
 const TRUNK = 0x5a4030;
-const FILL = 0.88; // things are a little smaller than their squares, like the outlines that block
 
 /** A key for things that look the same from above; an uploaded one is cut from the map's own picture where it stands. */
 const looksLike = (t) => (t.a === 'upload' ? `upload ${t.x},${t.y}` : [t.a, t.tint ?? '', t.flip ? 'f' : '', (t.w / t.h).toFixed(2)].join(' '));
@@ -113,7 +112,7 @@ export function buildThings(shared, map, things, { sheetSize, mapPicture, onChan
     round: [() => new THREE.CylinderGeometry(0.5, 0.5, 1, 12).translate(0, 0.5, 0), ({ t, from, tall }) => [from, tall, t.w * k * FILL, t.h * k * FILL]],
     tree: [() => new THREE.IcosahedronGeometry(0.5, 1).translate(0, 0.5, 0), ({ t, tall }) => [tall * 0.3, tall * 0.7, t.w * k * 0.95, t.h * k * 0.95]],
     pine: [() => new THREE.ConeGeometry(0.5, 1, 9).translate(0, 0.5, 0), ({ t, tall }) => [tall * 0.15, tall * 0.85, t.w * k * 0.95, t.h * k * 0.95]],
-    trunk: [() => new THREE.CylinderGeometry(0.4, 0.5, 1, 7).translate(0, 0.5, 0), ({ t, tall }) => [0, tall * 0.45, ...Array(2).fill(Math.min(3, Math.max(0.7, t.w * k * 0.12)))]],
+    trunk: [() => new THREE.CylinderGeometry(0.4, 0.5, 1, 7).translate(0, 0.5, 0), ({ t, tall }) => [0, tall * 0.45, ...Array(2).fill(trunkWide(t.w * k))]],
   };
   const meshes = [];
   for (const [shape, [geometry, place]] of Object.entries(SHAPES)) {

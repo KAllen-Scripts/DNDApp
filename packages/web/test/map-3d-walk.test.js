@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { startMap3d } from '../public/map/3d/module.js';
 import { WASM } from '../../map3d/build.mjs';
-import { stepBetween, tokenAt, walkedMove, walkWalls } from '@dndapp/shared/map-walk.js';
+import { inTheWay, raisedBy, solidsOf, standsOn, stepBetween, tokenAt, walkedMove, walkWalls } from '@dndapp/shared/map-walk.js';
 import { moveBlocked, pathCost } from '@dndapp/shared/map.js';
 import { generateDesign } from '@dndapp/shared/map-generate.js';
 import { designToMap } from '@dndapp/shared/map-design.js';
@@ -98,4 +98,24 @@ test('3D walk: one flying high enough goes over a wall and keeps its height abov
   assert.equal(walkWalls(map, { ...bird, elevation: 5 }).length, 4);
   assert.equal(tokenAt(map, bird, { x: 150, y: 45, under: false }).elevation, 20);
   assert.equal(walkWalls(mapOf({ walls: [wall(60, 0, 60, 200, { door: true, open: true })] }), token).length, 0, 'an open door');
+});
+
+test('3D walk: which things are solid, what can be stood on, and nothing holds someone who is in it', () => {
+  // A pixel is half a foot. The barrel has its outline as walls, as on a map from the creator.
+  const thing = (a, x, y, w = 20, h = 10, rot = 0) => ({ a, x, y, w, h, rot });
+  const barrel = box(95, 95, 105, 105);
+  const map = mapOf({ walls: barrel.map(([x, y], i) => wall(x, y, ...barrel[(i + 1) % 4], { kind: 'low' })), raised: [{ points: box(140, 0, 200, 60), height: 10 }] });
+  const things = [thing('table', 40, 40, 20, 10, 90), thing('barrel', 100, 100, 10, 10), thing('tall_grass', 40, 100), thing('chandelier', 40, 40), thing('tree', 40, 160, 20, 20), thing('chest', 170, 30, 10, 10)];
+  const solids = solidsOf(map, things);
+  assert.equal(solids.length, 3, "the table, the tree and the chest; not what's pushed through or hangs, nor what the map's walls keep everyone out of");
+  const [table, tree, chest] = solids;
+  assert.deepEqual([table.top, table.flat, tree.flat, chest.bottom, chest.top], [3, true, false, 10, 12]);
+  // Turned a quarter, the table is 4.4 ft across and 8.8 ft down, in the middle at (20, 20).
+  assert.equal(standsOn(solids, 20, 24, 3), 3);
+  assert.equal(standsOn(solids, 24, 20, 3), -Infinity, 'beside it');
+  assert.equal(standsOn(solids, 20, 24, 0), -Infinity, 'too high to step onto');
+  assert.deepEqual(inTheWay(solids, 23.5, 20, 0), [table]);
+  assert.deepEqual(inTheWay(solids, 23.5, 20, 2), [], 'high enough in a jump');
+  assert.deepEqual(inTheWay(solids, 20, 20, 0), [], 'already in it: free to walk out');
+  assert.deepEqual([raisedBy(solids, 20, 20, 0), raisedBy(solids, 20, 80, 0), raisedBy(solids, 85, 15, 10)], [3, 0, 2], 'put down on the table, by the tree, on the chest up on the ledge');
 });

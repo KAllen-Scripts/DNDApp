@@ -25,6 +25,7 @@ export function eyesOf(map, userId, picked = null) {
 const TALL = {
   1: 'rubble pottery saddle treasure gold_bars crown bread cheese dishes tankards bottles jugs cutting_board book_pile offering_bowl cannonballs',
   1.5: 'log driftwood hollow_log skull harp skull_pile egg_nest potion bucket candle ferns sacks sack weapon_pile',
+  1.8: 'chair armchair sofa bench pew',
   2: 'stump crops tall_grass rock rowboat canoe bed bed_double cot chopping_block stool chest sea_chest trunk campfire cooking_pot orb idol skull_candles planter manure',
   4: 'boulder thorns hedge barricade handcart cart cannon capstan target well bar lectern font throne mine_cart egg_sacs hay_bale crate_stack barrel_stack mimic candelabra',
   6: 'outcrop bamboo cactus scarecrow dummy wagon signpost notice_board market_stall bunk_bed bookshelf wardrobe shelves clock coat_stand armour_stand weapon_rack scroll_rack wine_rack cask_rack dresser haystack beehives iron_maiden sunflowers vineyard crystal rune_stone oven tent stocks throne_grand golem candle_stand grave_cross tapestry banner mirror magic_mirror portal fountain cage torch',
@@ -36,6 +37,11 @@ const GROUP_TALL = { Nature: 2.5, Rocks: 3, Water: 2, Ships: 3, Camp: 3, Town: 3
 const TREES = { tree: 25, tree_big: 35, pine: 30, pine_small: 12, birch: 25, willow: 25, palm: 22, dead_tree: 18, giant_mushroom: 14, blossom_tree: 18, jungle_tree: 40, snowy_pine: 30, orchard_tree: 14 };
 const PINES = ['pine', 'pine_small', 'snowy_pine'];
 const heights = new Map(Object.entries(TALL).flatMap(([feet, keys]) => keys.split(' ').map((k) => [k, Number(feet)])));
+
+/** Things are drawn a little smaller than their squares, like the outlines that block. */
+export const THING_FILL = 0.88;
+/** How thick a tree's trunk is (feet), by how wide the tree is. */
+export const trunkWide = (wide) => Math.min(3, Math.max(0.7, wide * 0.12));
 
 /**
  * How a thing stands in 3D until it has a model: { shape: box | round | tree | pine, from, tall }, in
